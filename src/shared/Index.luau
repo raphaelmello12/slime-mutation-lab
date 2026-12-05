@@ -40,6 +40,10 @@ function Index.build(parts: {
 	Tutorial: any?,
 	Cosmetics: { any }?,
 	RarityAuras: { any }?,
+	Skills: any?,
+	Fusion: any?,
+	Pacing: any?,
+	SlimeLooks: any?,
 }): any
 	-- Os quatro últimos são opcionais para os testes montarem configs parciais.
 	local hunting = parts.Hunting or { biomes = {} }
@@ -48,6 +52,17 @@ function Index.build(parts: {
 	local rarityAurasByRarity: { [string]: any } = {}
 	for _, aura in rarityAuras do
 		rarityAurasByRarity[aura.rarityId] = aura
+	end
+	local skills = parts.Skills or { list = {}, statuses = {}, unlock = {}, basePower = 40 }
+	-- elementId → { basic = def, strong = def, utility = def }
+	local skillsByElement: { [string]: { [string]: any } } = {}
+	for _, skill in skills.list do
+		local kit = skillsByElement[skill.elementId]
+		if kit == nil then
+			kit = {}
+			skillsByElement[skill.elementId] = kit
+		end
+		kit[skill.kind] = skill
 	end
 	return {
 		Rarities = parts.Rarities,
@@ -68,6 +83,12 @@ function Index.build(parts: {
 		Tutorial = parts.Tutorial or { choices = {} },
 		Cosmetics = cosmetics,
 		RarityAuras = rarityAuras,
+		Skills = skills,
+		Fusion = parts.Fusion or { maxStars = 5, byRarity = {}, robuxBrackets = {} },
+		Pacing = parts.Pacing or {},
+		SlimeLooks = parts.SlimeLooks or {},
+		skillsById = Index.byId(skills.list, "Golpe"),
+		skillsByElement = skillsByElement,
 		biomesById = Index.byId(hunting.biomes, "Bioma"),
 		cosmeticsById = Index.byId(cosmetics, "Cosmético"),
 		rarityAurasByRarity = rarityAurasByRarity,

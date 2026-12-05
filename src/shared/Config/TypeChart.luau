@@ -1,122 +1,85 @@
 --!strict
 
--- Multiplicador quando o elemento da esquerda ataca o da direita.
--- O que não está aqui vale `defaultMultiplier` (1).
--- 2 = forte, 0.5 = resistido. Tabela original de placeholder, para o designer afinar.
+-- Tabela de vantagens entre os 18 elementos, como MATRIZ.
+-- Linha = elemento que ataca; coluna = elemento que defende (mesma ordem de `order`).
+-- Valores: X = 2 (super eficaz), 1 = normal, H = 0,5 (pouco eficaz), Z = 0 (sem efeito).
+-- A estrutura segue o modelo clássico de 18 tipos de RPG de monstros (só a mecânica).
+-- Sugestões de identidade própria (nomes e 2-3 confrontos) estão em NOTES-RODADA-4.md;
+-- nada daquilo foi aplicado aqui.
+--
+-- `chart` (mapa atacante → defensor → multiplicador) é derivado da matriz no fim do
+-- arquivo; TypeChart.multiplier lê o mapa.
+
+local X = 2
+local H = 0.5
+local Z = 0
+
+local order = {
+	"Normal",
+	"Fogo",
+	"Agua",
+	"Planta",
+	"Eletrico",
+	"Gelo",
+	"Lutador",
+	"Veneno",
+	"Terra",
+	"Voador",
+	"Psiquico",
+	"Inseto",
+	"Pedra",
+	"Fantasma",
+	"Dragao",
+	"Sombrio",
+	"Metal",
+	"Fada",
+}
+
+-- stylua: ignore
+local matrix = {
+	--No Fo Ag Pl El Ge Lu Ve Te Vo Ps In Pe Fa Dr So Me Fd  (defensor)
+	{ 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, H, Z, 1, 1, H, 1 }, -- Normal
+	{ 1, H, H, X, 1, X, 1, 1, 1, 1, 1, X, H, 1, H, 1, X, 1 }, -- Fogo
+	{ 1, X, H, H, 1, 1, 1, 1, X, 1, 1, 1, X, 1, H, 1, 1, 1 }, -- Agua
+	{ 1, H, X, H, 1, 1, 1, H, X, H, 1, H, X, 1, H, 1, H, 1 }, -- Planta
+	{ 1, 1, X, H, H, 1, 1, 1, Z, X, 1, 1, 1, 1, H, 1, 1, 1 }, -- Eletrico
+	{ 1, H, H, X, 1, H, 1, 1, X, X, 1, 1, 1, 1, X, 1, H, 1 }, -- Gelo
+	{ X, 1, 1, 1, 1, X, 1, H, 1, H, H, H, X, Z, 1, X, X, H }, -- Lutador
+	{ 1, 1, 1, X, 1, 1, 1, H, H, 1, 1, 1, H, H, 1, 1, Z, X }, -- Veneno
+	{ 1, X, 1, H, X, 1, 1, X, 1, Z, 1, H, X, 1, 1, 1, X, 1 }, -- Terra
+	{ 1, 1, 1, X, H, 1, X, 1, 1, 1, 1, X, H, 1, 1, 1, H, 1 }, -- Voador
+	{ 1, 1, 1, 1, 1, 1, X, X, 1, 1, H, 1, 1, 1, 1, Z, H, 1 }, -- Psiquico
+	{ 1, H, 1, X, 1, 1, H, H, 1, H, X, 1, 1, H, 1, X, H, H }, -- Inseto
+	{ 1, X, 1, 1, 1, X, H, 1, H, X, 1, X, 1, 1, 1, 1, H, 1 }, -- Pedra
+	{ Z, 1, 1, 1, 1, 1, 1, 1, 1, 1, X, 1, 1, X, 1, H, 1, 1 }, -- Fantasma
+	{ 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, X, 1, H, Z }, -- Dragao
+	{ 1, 1, 1, 1, 1, 1, H, 1, 1, 1, X, 1, 1, X, 1, H, 1, H }, -- Sombrio
+	{ 1, H, H, 1, H, X, 1, 1, 1, 1, 1, 1, X, 1, 1, 1, H, X }, -- Metal
+	{ 1, H, 1, 1, 1, 1, X, H, 1, 1, 1, 1, 1, 1, X, X, H, 1 }, -- Fada
+}
+
+local chart: { [string]: { [string]: number } } = {}
+for row, attacker in order do
+	local line: { [string]: number } = {}
+	for column, defender in order do
+		local value = matrix[row][column]
+		if value ~= 1 then
+			line[defender] = value
+		end
+	end
+	chart[attacker] = line
+end
 
 local TypeChartConfig = {
 	defaultMultiplier = 1,
-	chart = {
-		Normal = { Pedra = 0.5, Metal = 0.5 },
-		Fogo = {
-			Planta = 2,
-			Gelo = 2,
-			Inseto = 2,
-			Metal = 2,
-			Agua = 0.5,
-			Terra = 0.5,
-			Pedra = 0.5,
-			Dragao = 0.5,
-		},
-		Agua = { Fogo = 2, Terra = 2, Pedra = 2, Planta = 0.5, Dragao = 0.5 },
-		Planta = {
-			Agua = 2,
-			Terra = 2,
-			Pedra = 2,
-			Fogo = 0.5,
-			Veneno = 0.5,
-			Inseto = 0.5,
-			Voador = 0.5,
-		},
-		Eletrico = { Agua = 2, Voador = 2, Planta = 0.5, Terra = 0.5, Eletrico = 0.5, Dragao = 0.5 },
-		Gelo = {
-			Planta = 2,
-			Terra = 2,
-			Voador = 2,
-			Dragao = 2,
-			Fogo = 0.5,
-			Agua = 0.5,
-			Metal = 0.5,
-			Gelo = 0.5,
-		},
-		Lutador = {
-			Normal = 2,
-			Pedra = 2,
-			Metal = 2,
-			Sombrio = 2,
-			Gelo = 2,
-			Voador = 0.5,
-			Veneno = 0.5,
-			Psiquico = 0.5,
-			Inseto = 0.5,
-			Fada = 0.5,
-		},
-		Veneno = {
-			Planta = 2,
-			Fada = 2,
-			Lutador = 2,
-			Veneno = 0.5,
-			Terra = 0.5,
-			Pedra = 0.5,
-			Fantasma = 0.5,
-			Metal = 0.5,
-		},
-		Terra = {
-			Fogo = 2,
-			Eletrico = 2,
-			Veneno = 2,
-			Pedra = 2,
-			Metal = 2,
-			Planta = 0.5,
-			Agua = 0.5,
-			Voador = 0.5,
-		},
-		Voador = {
-			Planta = 2,
-			Lutador = 2,
-			Inseto = 2,
-			Eletrico = 0.5,
-			Pedra = 0.5,
-			Metal = 0.5,
-			Gelo = 0.5,
-		},
-		Psiquico = { Lutador = 2, Veneno = 2, Psiquico = 0.5, Metal = 0.5, Sombrio = 0.5 },
-		Inseto = {
-			Planta = 2,
-			Psiquico = 2,
-			Sombrio = 2,
-			Fogo = 0.5,
-			Voador = 0.5,
-			Pedra = 0.5,
-			Fantasma = 0.5,
-			Metal = 0.5,
-		},
-		Pedra = {
-			Fogo = 2,
-			Gelo = 2,
-			Voador = 2,
-			Inseto = 2,
-			Agua = 0.5,
-			Planta = 0.5,
-			Lutador = 0.5,
-			Terra = 0.5,
-			Metal = 0.5,
-		},
-		Fantasma = { Psiquico = 2, Sombrio = 2, Normal = 0.5, Metal = 0.5 },
-		Dragao = { Sombrio = 2, Metal = 2, Dragao = 0.5, Fada = 0.5, Gelo = 0.5 },
-		Sombrio = { Psiquico = 2, Fantasma = 2, Lutador = 0.5, Fada = 0.5, Sombrio = 0.5 },
-		Metal = {
-			Fada = 2,
-			Gelo = 2,
-			Pedra = 2,
-			Planta = 2,
-			Fogo = 0.5,
-			Agua = 0.5,
-			Eletrico = 0.5,
-			Lutador = 0.5,
-			Terra = 0.5,
-		},
-		Fada = { Lutador = 2, Dragao = 2, Sombrio = 2, Fogo = 0.5, Veneno = 0.5, Metal = 0.5 },
+	order = order,
+	matrix = matrix,
+	chart = chart,
+	-- Textos do pop-up de eficácia na luta.
+	labels = {
+		super = "Super eficaz!",
+		weak = "Pouco eficaz",
+		immune = "Sem efeito",
 	},
 }
 

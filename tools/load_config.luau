@@ -21,4 +21,8 @@ return Index.build({
 	Tutorial = require("../src/shared/Config/Tutorial"),
 	Cosmetics = require("../src/shared/Config/Cosmetics"),
 	RarityAuras = require("../src/shared/Config/RarityAuras"),
+	Skills = require("../src/shared/Config/Skills"),
+	Fusion = require("../src/shared/Config/Fusion"),
+	Pacing = require("../src/shared/Config/Pacing"),
+	SlimeLooks = require("../src/shared/Config/SlimeLooks"),
 })

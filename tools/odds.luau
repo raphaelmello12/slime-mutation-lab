@@ -285,7 +285,7 @@ function Odds.simulate(hatches: number, seed: number): { ok: boolean, lines: { s
 	end
 
 	table.insert(lines, "")
-	table.insert(lines, "Multiplicadores de tipo (tabela original, não copiada de franquia)")
+	table.insert(lines, "Multiplicadores de tipo (matriz no modelo clássico de 18 tipos, só a mecânica)")
 	expectMultiplier("Fogo", "Planta", 2)
 	expectMultiplier("Fogo", "Agua", 0.5)
 	expectMultiplier("Normal", "Fogo", 1)

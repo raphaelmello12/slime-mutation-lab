@@ -1,7 +1,9 @@
 --!strict
 
--- Luta automática. O mesmo seed gera o mesmo log.
--- Dano mínimo 1, então a luta termina. Aura não entra nos atributos.
+-- Luta automática com golpes por elemento (Config/Skills). O mesmo seed gera o mesmo log.
+-- Cada slime escolhe o golpe da vez (SkillRules.choose): suporte útil, forte
+-- pronto ou básico. Dano mínimo 1 (exceto "sem efeito" = 0), então a luta termina
+-- (ou acaba no maxTurns). Aura não entra nos atributos.
 
 local function load(name: string): any
 	local ok, className = pcall(function()
@@ -16,6 +18,7 @@ end
 local Power = load("Power")
 local TypeChart = load("TypeChart")
 local RNG = load("RNG")
+local SkillRules = load("SkillRules")
 
 local Battle = {}
 
@@ -31,12 +34,14 @@ function Battle.damage(
 end
 
 local function makeUnit(source: any, config: any): any
+	local stars = if type(source.stars) == "number" then source.stars else 0
 	local stats = Power.effectiveStats(
 		source.baseStats,
 		source.level,
 		source.rarityId,
 		source.mutationIds,
-		config
+		config,
+		stars
 	)
 	return {
 		key = source.key,
@@ -44,12 +49,25 @@ local function makeUnit(source: any, config: any): any
 		elementId = source.elementId,
 		side = source.side,
 		capturable = source.capturable == true,
+		stars = stars,
 		atk = stats.atk,
 		def = stats.def,
 		spd = stats.spd,
 		maxHp = math.max(1, stats.hp),
 		hp = math.max(1, stats.hp),
 		poder = Power.value(stats, config.Combat.weights),
+		skills = SkillRules.learned(
+			config,
+			source.elementId,
+			source.rarityId,
+			stars,
+			source.allSkills == true
+		),
+		cooldowns = {},
+		buffs = {},
+		debuffs = {},
+		shield = 0,
+		status = nil,
 	}
 end
 
@@ -63,6 +81,7 @@ function Battle.fighterFromSlime(instance: any, config: any, key: string): any
 		rarityId = definition.rarityId,
 		mutationIds = instance.mutations,
 		baseStats = definition.baseStats,
+		stars = if type(instance.stars) == "number" then instance.stars else 0,
 		side = "player",
 		capturable = false,
 	}
@@ -104,6 +123,8 @@ function Battle.bossFighter(encounter: any): any
 		rarityId = encounter.rarityId,
 		mutationIds = {},
 		baseStats = encounter.baseStats,
+		stars = 0,
+		allSkills = true,
 		side = "enemy",
 		capturable = false,
 	}
@@ -119,11 +140,34 @@ local function living(units: { any }): { any }
 	return alive
 end
 
-local function bySpeed(a: any, b: any): boolean
-	if a.spd ~= b.spd then
-		return a.spd > b.spd
+-- Fator de um atributo com buffs e debuffs ativos (1 = sem mudança).
+local function statFactor(unit: any, stat: string, cap: number): number
+	local up = unit.buffs[stat]
+	local down = unit.debuffs[stat]
+	local value = 1
+		+ (if up ~= nil then up.amount else 0)
+		- (if down ~= nil then down.amount else 0)
+	return math.clamp(value, 1 - cap, 1 + cap)
+end
+
+local function capOf(config: any): number
+	local cap = config.Skills.maxStatChange
+	return if type(cap) == "number" then cap else 0.6
+end
+
+local function speedOf(unit: any, config: any): number
+	return unit.spd * statFactor(unit, "spd", capOf(config))
+end
+
+local function bySpeedWith(config: any): (any, any) -> boolean
+	return function(a: any, b: any): boolean
+		local aSpeed = speedOf(a, config)
+		local bSpeed = speedOf(b, config)
+		if aSpeed ~= bSpeed then
+			return aSpeed > bSpeed
+		end
+		return a.key < b.key
 	end
-	return a.key < b.key
 end
 
 local function byWound(a: any, b: any): boolean
@@ -186,14 +230,163 @@ function Battle.outcome(sim: any): string
 	return if playerWins then "player" else "enemy"
 end
 
+-- Dano no alvo: escudo absorve primeiro. Dormindo acorda ao apanhar.
+local function applyDamage(sim: any, target: any, amount: number)
+	if amount <= 0 then
+		return
+	end
+	local fractionBefore = target.hp / target.maxHp
+	local absorbed = math.min(target.shield, amount)
+	target.shield -= absorbed
+	target.hp = math.max(0, target.hp - (amount - absorbed))
+	if target.status ~= nil then
+		local status = sim.config.Skills.statuses[target.status.id]
+		if status ~= nil and status.wakeOnHit == true then
+			target.status = nil
+		end
+	end
+	if target.capturable and target.hp <= 0 then
+		sim.captureHpFraction = fractionBefore
+	end
+end
+
+local function applyModifier(unit: any, bag: string, effect: any, cap: number)
+	local amount = math.min(effect.amount or 0, cap)
+	local current = unit[bag][effect.stat]
+	if current == nil or current.amount <= amount then
+		unit[bag][effect.stat] = { amount = amount, turns = effect.turns or 1 }
+	else
+		current.turns = math.max(current.turns, effect.turns or 1)
+	end
+end
+
+-- Aplica o efeito do golpe. Devolve o texto curto para a UI ("" se nada).
+local function applyEffect(
+	sim: any,
+	actor: any,
+	target: any,
+	skill: any,
+	effect: any,
+	multiplier: number
+): string
+	local config = sim.config
+	local skillsConfig = config.Skills
+	local kind = effect.type
+	if type(effect.chance) == "number" and effect.chance < 1 then
+		if sim.rng() >= effect.chance then
+			return if skill.kind == "utility" then "Falhou" else ""
+		end
+	end
+	if kind == "heal" then
+		local amount = actor.maxHp * (effect.amount or 0)
+		actor.hp = math.min(actor.maxHp, actor.hp + amount)
+		return `+{math.floor(amount + 0.5)} HP`
+	elseif kind == "shield" then
+		local cap = if type(skillsConfig.maxShieldFraction) == "number"
+			then skillsConfig.maxShieldFraction
+			else 0.5
+		actor.shield =
+			math.min(actor.maxHp * cap, actor.shield + actor.maxHp * (effect.amount or 0))
+		return "Escudo"
+	elseif kind == "buff" then
+		applyModifier(actor, "buffs", effect, capOf(config))
+		return SkillRules.effectText(
+			config,
+			{ type = "buff", stat = effect.stat, amount = effect.amount }
+		)
+	end
+	if target == nil or target.hp <= 0 then
+		return ""
+	end
+	if multiplier <= 0 then
+		return "Sem efeito"
+	end
+	if kind == "debuff" then
+		applyModifier(target, "debuffs", effect, capOf(config))
+		return SkillRules.effectText(
+			config,
+			{ type = "debuff", stat = effect.stat, amount = effect.amount }
+		)
+	elseif kind == "status" then
+		if target.status ~= nil then
+			return if skill.kind == "utility" then "Já tem status" else ""
+		end
+		local status = skillsConfig.statuses[effect.status]
+		if status == nil then
+			return ""
+		end
+		target.status = { id = effect.status, turns = effect.turns or 1 }
+		return status.displayName
+	end
+	return ""
+end
+
+local function tickModifiers(unit: any)
+	for _, bag in { unit.buffs, unit.debuffs } do
+		for stat, entry in bag do
+			entry.turns -= 1
+			if entry.turns <= 0 then
+				bag[stat] = nil
+			end
+		end
+	end
+	for skillId, left in unit.cooldowns do
+		if left > 0 then
+			unit.cooldowns[skillId] = left - 1
+		end
+	end
+end
+
+-- Início do turno: dano de status e chance de perder a vez. Devolve (perdeu a vez, golpe de status).
+local function tickStatus(sim: any, unit: any): (boolean, any?)
+	local current = unit.status
+	if current == nil then
+		return false, nil
+	end
+	local status = sim.config.Skills.statuses[current.id]
+	current.turns -= 1
+	if current.turns <= 0 then
+		unit.status = nil
+	end
+	if status == nil then
+		return false, nil
+	end
+	local hit: any = nil
+	if (status.damagePerTurn or 0) > 0 then
+		local amount = math.max(1, math.floor(unit.maxHp * status.damagePerTurn))
+		unit.hp = math.max(0, unit.hp - amount)
+		if unit.capturable and unit.hp <= 0 then
+			sim.captureHpFraction = 0
+		end
+		hit = {
+			from = unit.key,
+			to = unit.key,
+			skillId = "",
+			skillName = status.displayName,
+			amount = amount,
+			multiplier = 1,
+			effectText = status.displayName,
+			kind = "status",
+		}
+	end
+	local skip = (status.skipChance or 0) > 0 and sim.rng() < status.skipChance
+	return skip, hit
+end
+
 -- Uma rodada: todo mundo vivo age uma vez, do mais rápido ao mais lento.
--- Devolve os golpes desta rodada ({ from, to, amount, multiplier }).
+-- Devolve os golpes desta rodada:
+-- { from, to, skillId, skillName, amount, multiplier, effectText, kind }.
 function Battle.stepRound(sim: any): { any }
 	local hits = {}
+	sim.lastHits = hits
 	if Battle.outcome(sim) ~= "ongoing" then
 		return hits
 	end
-	local combat = sim.config.Combat
+	local config = sim.config
+	local combat = config.Combat
+	local basePower = if type(config.Skills.basePower) == "number"
+		then config.Skills.basePower
+		else 40
 	sim.rounds += 1
 	local actors = {}
 	for _, unit in living(sim.players) do
@@ -202,7 +395,7 @@ function Battle.stepRound(sim: any): { any }
 	for _, unit in living(sim.enemies) do
 		table.insert(actors, unit)
 	end
-	table.sort(actors, bySpeed)
+	table.sort(actors, bySpeedWith(config))
 
 	for _, actor in actors do
 		if actor.hp <= 0 then
@@ -212,29 +405,88 @@ function Battle.stepRound(sim: any): { any }
 		if #foes == 0 then
 			break
 		end
+		local skipped, statusHit = tickStatus(sim, actor)
+		if statusHit ~= nil then
+			table.insert(hits, statusHit)
+		end
+		if actor.hp <= 0 then
+			continue
+		end
+		if skipped then
+			table.insert(hits, {
+				from = actor.key,
+				to = actor.key,
+				skillId = "",
+				skillName = "",
+				amount = 0,
+				multiplier = 1,
+				effectText = "Perdeu a vez",
+				kind = "skip",
+			})
+			table.insert(sim.log, `{actor.name} perdeu a vez.`)
+			tickModifiers(actor)
+			continue
+		end
 		table.sort(foes, byWound)
 		local target = foes[1]
-		local fractionBefore = target.hp / target.maxHp
-		local spread = combat.varianceMax - combat.varianceMin
-		local variance = combat.varianceMin + sim.rng() * spread
-		local typeMultiplier =
-			TypeChart.multiplier(sim.config.TypeChart, actor.elementId, target.elementId)
-		local amount =
-			Battle.damage(actor.atk, target.def, typeMultiplier, variance, combat.defenseFactor)
-		target.hp = math.max(0, target.hp - amount)
-		if target.capturable and target.hp <= 0 then
-			sim.captureHpFraction = fractionBefore
+		local skill = SkillRules.choose(actor, target, config)
+		local multiplier = 1
+		local amount = 0
+		local effectText = ""
+		local skillId = ""
+		local skillName = "Ataque"
+		local kind = "basic"
+		local selfCast = false
+		if skill ~= nil then
+			skillId = skill.id
+			skillName = skill.displayName
+			kind = skill.kind
+			selfCast = SkillRules.selfTarget(skill)
+			if (skill.cooldown or 0) > 0 then
+				-- +1 porque o fim deste turno já desconta uma rodada.
+				actor.cooldowns[skill.id] = skill.cooldown + 1
+			end
+			multiplier = if selfCast
+				then 1
+				else TypeChart.multiplier(config.TypeChart, skill.elementId, target.elementId)
+		else
+			multiplier = TypeChart.multiplier(config.TypeChart, actor.elementId, target.elementId)
+		end
+		local power = if skill ~= nil then skill.power else basePower
+		if power > 0 then
+			local cap = capOf(config)
+			local spread = combat.varianceMax - combat.varianceMin
+			local variance = combat.varianceMin + sim.rng() * spread
+			local attack = actor.atk * statFactor(actor, "atk", cap) * (power / basePower)
+			local defense = target.def * statFactor(target, "def", cap)
+			if multiplier <= 0 then
+				amount = 0
+			else
+				amount = Battle.damage(attack, defense, multiplier, variance, combat.defenseFactor)
+			end
+			applyDamage(sim, target, amount)
+		end
+		if skill ~= nil and skill.effect ~= nil then
+			effectText = applyEffect(sim, actor, target, skill, skill.effect, multiplier)
 		end
 		table.insert(hits, {
 			from = actor.key,
-			to = target.key,
+			to = if selfCast then actor.key else target.key,
+			skillId = skillId,
+			skillName = skillName,
 			amount = amount,
-			multiplier = typeMultiplier,
+			multiplier = multiplier,
+			effectText = effectText,
+			kind = kind,
 		})
 		table.insert(
 			sim.log,
-			`{actor.name} causa {amount} em {target.name} (x{string.format("%.2f", typeMultiplier)}).`
+			`{actor.name} usa {skillName} em {target.name}: {amount} (x{string.format(
+				"%.2f",
+				multiplier
+			)}){if effectText ~= "" then " " .. effectText else ""}.`
 		)
+		tickModifiers(actor)
 	end
 	return hits
 end
@@ -253,12 +505,25 @@ function Battle.view(sim: any): any
 	local function side(units: { any }): { any }
 		local list = {}
 		for _, unit in units do
+			local skills = {}
+			for _, skill in unit.skills do
+				table.insert(skills, {
+					id = skill.id,
+					name = skill.displayName,
+					kind = skill.kind,
+					cooldown = unit.cooldowns[skill.id] or 0,
+				})
+			end
 			table.insert(list, {
 				key = unit.key,
 				name = unit.name,
 				elementId = unit.elementId,
+				stars = unit.stars,
 				hp = math.floor(unit.hp + 0.5),
 				maxHp = math.floor(unit.maxHp + 0.5),
+				shield = math.floor(unit.shield + 0.5),
+				status = if unit.status ~= nil then unit.status.id else "",
+				skills = skills,
 			})
 		end
 		return list
@@ -269,6 +534,7 @@ function Battle.view(sim: any): any
 		rounds = sim.rounds,
 		poderPlayer = sim.poderPlayer,
 		poderEnemy = sim.poderEnemy,
+		hits = sim.lastHits or {},
 	}
 end
 

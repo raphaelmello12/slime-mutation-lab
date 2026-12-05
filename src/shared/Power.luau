@@ -2,6 +2,7 @@
 
 -- Poder de combate. Aura não entra: esta função nem lê esse campo.
 -- Atributo efetivo = base * (1 + (nível - 1) * crescimento) * raridade * mutações.
+-- Estrelas (fusão) multiplicam só HP e ATK: 1 + statPerStar da raridade × estrelas.
 
 local Power = {}
 
@@ -28,18 +29,33 @@ function Power.levelFactor(level: number, growth: number): number
 	return 1 + (safe - 1) * growth
 end
 
+-- Bônus linear das estrelas (HP e ATK). 0 estrelas = 1.
+function Power.starFactor(rarityId: string, stars: number?, config: any): number
+	local count = if type(stars) == "number" then math.max(0, stars) else 0
+	if count == 0 or type(config.Fusion) ~= "table" then
+		return 1
+	end
+	local entry = config.Fusion.byRarity[rarityId]
+	local perStar = if entry ~= nil and type(entry.statPerStar) == "number"
+		then entry.statPerStar
+		else 0
+	return 1 + perStar * count
+end
+
 function Power.effectiveStats(
 	base: any,
 	level: number,
 	rarityId: string,
 	mutationIds: { string },
-	config: any
+	config: any,
+	stars: number?
 ): any
 	local scale = Power.levelFactor(level, config.Combat.levelGrowth)
 		* Power.statMultiplier(rarityId, mutationIds, config)
+	local starred = scale * Power.starFactor(rarityId, stars, config)
 	return {
-		hp = base.hp * scale,
-		atk = base.atk * scale,
+		hp = base.hp * starred,
+		atk = base.atk * starred,
 		def = base.def * scale,
 		spd = base.spd * scale,
 	}
@@ -60,9 +76,10 @@ function Power.of(
 	level: number,
 	rarityId: string,
 	mutationIds: { string },
-	config: any
+	config: any,
+	stars: number?
 ): number
-	local stats = Power.effectiveStats(base, level, rarityId, mutationIds, config)
+	local stats = Power.effectiveStats(base, level, rarityId, mutationIds, config, stars)
 	return Power.value(stats, config.Combat.weights)
 end
 
