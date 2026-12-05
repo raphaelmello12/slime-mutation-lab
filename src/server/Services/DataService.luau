@@ -21,17 +21,10 @@ local ProfileStore = require(ServerPackages:WaitForChild("ProfileStore")) :: any
 local TEMPLATE = {
 	coins = Constants.STARTING_COINS,
 	coinRemainder = 0,
-	inventory = {
-		{
-			uid = "starter",
-			slimeId = "slime_normal_01",
-			mutations = {},
-			level = 1,
-			obtainedAt = 0,
-			auraId = "",
-			inFlask = true,
-		},
-	},
+	-- Perfil novo começa vazio: o primeiro slime sai do tutorial (elemento escolhido).
+	-- `tutorialDone` NÃO fica no template de propósito: o Reconcile não pode criar
+	-- o campo em perfis antigos. Onboarding.initFlag decide no carregamento.
+	inventory = {},
 	maxSlots = Constants.MAX_SLOTS,
 	unlockedZones = { "clareira" },
 	lastSeen = 0,
@@ -53,7 +46,7 @@ local TEMPLATE = {
 	catalysts = {},
 	cosmetics = {},
 	shelfSlots = 3,
-	shelf = { "starter", "", "" },
+	shelf = { "", "", "" },
 	-- uids escolhidos para lutar. Vazio = os primeiros do inventário.
 	team = {},
 	-- PurchaseIds já creditados (mais novo primeiro). Ver ReceiptService.
@@ -62,6 +55,10 @@ local TEMPLATE = {
 	luckBoostBonus = 0,
 	-- Slimes cujo id saiu da config. Ficam guardados, fora do jogo.
 	quarantine = {},
+	-- Cosméticos equipados: uid → { cabeca = id, rosto = id, costas = id, rastro = id }.
+	equipped = {},
+	-- Materiais raros de chefe (ainda sem uso; vão para fusão/forja).
+	materials = {},
 }
 
 local DataService = {}

@@ -15,6 +15,8 @@ local Shelf = require(Shared:WaitForChild("Shelf")) :: any
 local Team = require(Shared:WaitForChild("Team")) :: any
 local RNG = require(Shared:WaitForChild("RNG")) :: any
 local Receipts = require(Shared:WaitForChild("Receipts")) :: any
+local Spawning = require(Shared:WaitForChild("Spawning")) :: any
+local CosmeticRules = require(Shared:WaitForChild("CosmeticRules")) :: any
 
 local Snapshot = {}
 
@@ -82,7 +84,169 @@ local function pityRows(data: any, config: any): { any }
 	return rows
 end
 
-function Snapshot.build(data: any, config: any, luck: number, pending: any, extras: any): any
+local MATERIAL_NAMES: { [string]: string } = {
+	nucleo_magma = "Núcleo de Magma",
+	perola_lodo = "Pérola do Lodo",
+	cristal_ancestral = "Cristal Ancestral",
+}
+
+function Snapshot.tutorial(data: any, config: any): any
+	local choices = {}
+	for _, choice in config.Tutorial.choices do
+		local element = config.elementsById[choice.elementId]
+		local slime = config.slimesById[choice.slimeId]
+		table.insert(choices, {
+			elementId = choice.elementId,
+			elementName = if element ~= nil then element.displayName else choice.elementId,
+			elementColor = if element ~= nil then element.color else nil,
+			slimeName = if slime ~= nil then slime.displayName else choice.slimeId,
+		})
+	end
+	local zone = config.biomesById[config.Tutorial.firstZoneId]
+	return {
+		done = data.tutorialDone == true,
+		choices = choices,
+		firstZoneId = config.Tutorial.firstZoneId,
+		firstZoneName = if zone ~= nil then zone.displayName else "",
+		guideSeconds = config.Tutorial.guideSeconds,
+	}
+end
+
+local function dropRows(drops: { any }, luck: number): { any }
+	local rows = {}
+	for _, row in RNG.probabilities(drops, luck) do
+		local name = row.id
+		for _, drop in drops do
+			if drop.id == row.id then
+				name = drop.displayName
+			end
+		end
+		table.insert(rows, { displayName = name, probability = row.probability })
+	end
+	return rows
+end
+
+-- Chances de spawn por bioma (com os super raros) e dados dos chefes.
+local biomeCache: { any }? = nil
+function Snapshot.biomes(config: any, luck: number): { any }
+	if biomeCache == nil then
+		local list = {}
+		for _, biome in config.Hunting.biomes do
+			local encounter = config.encountersById[biome.encounterId]
+			local rows = {}
+			for _, odd in Spawning.odds(encounter, config) do
+				local slime = config.slimesById[odd.slimeId]
+				local rarity = config.raritiesById[slime.rarityId]
+				table.insert(rows, {
+					displayName = slime.displayName,
+					rarityName = rarity.displayName,
+					rarityColor = rarity.color,
+					probability = odd.probability,
+					superRare = odd.superRare,
+				})
+			end
+			local elementNames = {}
+			for _, elementId in biome.elementIds do
+				local element = config.elementsById[elementId]
+				table.insert(
+					elementNames,
+					if element ~= nil then element.displayName else elementId
+				)
+			end
+			table.insert(list, {
+				id = biome.id,
+				displayName = biome.displayName,
+				order = biome.order,
+				level = encounter.level,
+				elementNames = elementNames,
+				spawns = rows,
+				bossEncounterId = biome.bossEncounterId,
+			})
+		end
+		biomeCache = list
+	end
+	local result = {}
+	for _, cached in biomeCache :: { any } do
+		local entry = table.clone(cached)
+		local boss = config.encountersById[cached.bossEncounterId]
+		if boss ~= nil then
+			entry.boss = {
+				displayName = boss.displayName,
+				level = boss.level,
+				respawnSeconds = boss.boss.respawnSeconds,
+				capturable = false,
+				drops = dropRows(boss.drops, luck),
+			}
+		end
+		table.insert(result, entry)
+	end
+	return result
+end
+
+function Snapshot.captureRules(config: any): any
+	local rules = config.Combat.capture
+	local superRare = config.Hunting.superRare
+	local rarities = {}
+	for _, rarity in config.Rarities do
+		table.insert(rarities, {
+			rarityName = rarity.displayName,
+			rarityColor = rarity.color,
+			base = rarity.captureBase,
+		})
+	end
+	return {
+		hpFactorFull = rules.hpFactorFull,
+		hpFactorLow = rules.hpFactorLow,
+		stunnedFactor = rules.stunnedFactor,
+		chanceCap = rules.chanceCap,
+		premiumAffectsChance = rules.premiumAffectsChance == true,
+		superRareSpawnChance = superRare.spawnChance,
+		superRareCaptureMultiplier = superRare.captureMultiplier,
+		stunSeconds = config.Hunting.stunSeconds,
+		rarities = rarities,
+	}
+end
+
+function Snapshot.cosmetics(data: any, config: any): { any }
+	local list = {}
+	for _, item in config.Cosmetics do
+		local product = if item.productKey ~= ""
+			then config.devProductsById[item.productKey]
+			else nil
+		table.insert(list, {
+			id = item.id,
+			displayName = item.displayName,
+			slot = item.slot,
+			slotName = CosmeticRules.SLOT_NAMES[item.slot] or item.slot,
+			source = item.source,
+			coins = item.coins,
+			robuxLabel = item.robuxLabel,
+			productId = if product ~= nil then product.productId else 0,
+			productKey = item.productKey,
+			description = item.description,
+			owned = CosmeticRules.owns(data, item.id),
+		})
+	end
+	return list
+end
+
+function Snapshot.materials(data: any): { any }
+	local list = {}
+	if type(data.materials) == "table" then
+		for materialId, amount in data.materials do
+			if type(amount) == "number" and amount > 0 then
+				table.insert(list, {
+					id = materialId,
+					displayName = MATERIAL_NAMES[materialId] or materialId,
+					amount = amount,
+				})
+			end
+		end
+	end
+	return list
+end
+
+function Snapshot.build(data: any, config: any, luck: number, _pending: any, extras: any): any
 	local teamSize = config.Combat.teamSize
 	local fighters = Team.resolve(data.inventory, data.team, teamSize)
 	local explicitTeam = if type(data.team) == "table" then data.team else {}
@@ -124,6 +288,12 @@ function Snapshot.build(data: any, config: any, luck: number, pending: any, extr
 			fighting = table.find(fighters, slime) ~= nil,
 			onShelf = table.find(placed, slime.uid) ~= nil,
 			obtainedAt = if type(slime.obtainedAt) == "number" then slime.obtainedAt else 0,
+			visual = CosmeticRules.visual(slime, data, config),
+			equipped = CosmeticRules.equippedFor(data, slime.uid),
+			rarityAuraName = if definition ~= nil
+					and config.rarityAurasByRarity[definition.rarityId] ~= nil
+				then config.rarityAurasByRarity[definition.rarityId].displayName
+				else "",
 		}
 		table.insert(inventory, row)
 		byUid[slime.uid] = row
@@ -184,6 +354,8 @@ function Snapshot.build(data: any, config: any, luck: number, pending: any, extr
 				auraId = row.auraId,
 				auraName = row.auraName,
 				inFlask = row.inFlask,
+				visual = row.visual,
+				rarityAuraName = row.rarityAuraName,
 			})
 		end
 	end
@@ -213,7 +385,10 @@ function Snapshot.build(data: any, config: any, luck: number, pending: any, extr
 			id = product.id,
 			displayName = product.displayName,
 			productId = product.productId,
-			description = Receipts.describe(product, config.chargesById),
+			description = Receipts.describe(product, config.chargesById, config.cosmeticsById),
+			kind = if type(product.cosmeticIds) == "table" and #product.cosmeticIds > 0
+				then "cosmetico"
+				else "geral",
 		})
 	end
 
@@ -228,67 +403,6 @@ function Snapshot.build(data: any, config: any, luck: number, pending: any, extr
 				})
 			end
 		end
-	end
-	if type(data.cosmetics) == "table" then
-		for _, cosmeticId in data.cosmetics do
-			table.insert(items, {
-				displayName = `Cosmético: {cosmeticId}`,
-				id = cosmeticId,
-				amount = 1,
-			})
-		end
-	end
-
-	local pendingCapture = nil
-	if type(pending) == "table" then
-		local rarity = config.raritiesById[pending.rarityId]
-		local definition = config.slimesById[pending.slimeId]
-		local element = if definition ~= nil then config.elementsById[definition.elementId] else nil
-		local pityCount = 0
-		if
-			type(data.capturePity) == "table"
-			and type(data.capturePity[pending.rarityId]) == "number"
-		then
-			pityCount = data.capturePity[pending.rarityId]
-		end
-		local chances = {}
-		if rarity ~= nil then
-			for _, charge in config.Charges do
-				local chance = Capture.chance(
-					rarity.captureBase,
-					charge.multiplier,
-					pending.hpFraction,
-					luck,
-					gunLevel,
-					config.Combat,
-					config.Gun
-				)
-				local shown = Capture.displayed(chance, pityCount, rarity.capturePity)
-				local aura = config.aurasById[charge.auraId]
-				table.insert(chances, {
-					chargeId = charge.id,
-					displayName = charge.displayName,
-					chance = shown,
-					auraName = if aura ~= nil then aura.displayName else "",
-					owned = if type(data.charges) == "table"
-						then data.charges[charge.id] or 0
-						else 0,
-				})
-			end
-		end
-		pendingCapture = {
-			slimeId = pending.slimeId,
-			displayName = if definition ~= nil then definition.displayName else pending.slimeId,
-			rarityName = if rarity ~= nil then rarity.displayName else "",
-			rarityColor = if rarity ~= nil then rarity.color else { 255, 255, 255 },
-			elementName = if element ~= nil then element.displayName else "",
-			elementColor = if element ~= nil then element.color else nil,
-			level = pending.level,
-			hpFraction = pending.hpFraction,
-			position = pending.position,
-			pityLeft = if rarity ~= nil then math.max(1, rarity.capturePity - pityCount) else 0,
-			chances = chances,
-		}
 	end
 
 	local encounters = {}
@@ -341,7 +455,11 @@ function Snapshot.build(data: any, config: any, luck: number, pending: any, extr
 		charges = charges,
 		products = products,
 		items = items,
-		pendingCapture = pendingCapture,
+		tutorial = Snapshot.tutorial(data, config),
+		biomes = Snapshot.biomes(config, luck),
+		captureRules = Snapshot.captureRules(config),
+		cosmetics = Snapshot.cosmetics(data, config),
+		materials = Snapshot.materials(data),
 		encounters = encounters,
 	}
 end

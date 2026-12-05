@@ -74,7 +74,7 @@ local function waitForSave(profile: any, purchaseId: string): boolean
 end
 
 local function grantedMessage(product: any): string
-	local contents = Receipts.describe(product, Config.chargesById)
+	local contents = Receipts.describe(product, Config.chargesById, Config.cosmeticsById)
 	return `Compra recebida: {product.displayName} ({contents}).`
 end
 

@@ -1,5 +1,6 @@
 --!strict
 
+local HttpService = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
@@ -10,17 +11,13 @@ local Luck = require(script.Parent.Services.Luck)
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config")) :: any
 local Income = require(Shared:WaitForChild("Income")) :: any
+local Team = require(Shared:WaitForChild("Team")) :: any
+local CosmeticRules = require(Shared:WaitForChild("CosmeticRules")) :: any
 
 local Remotes = {}
 
 local stateEvent: RemoteEvent? = nil
-local pendingProvider: (Player) -> any = function(_player: Player): any
-	return nil
-end
-
-function Remotes.setPendingProvider(provider: (Player) -> any)
-	pendingProvider = provider
-end
+local battleEvent: RemoteEvent? = nil
 
 local function ensureFolder(): Folder
 	local existing = ReplicatedStorage:FindFirstChild("Remotes")
@@ -77,6 +74,28 @@ function Remotes.requestStateEvent(): RemoteEvent
 	return event
 end
 
+-- Acompanhantes = o time de luta (até 3). Vai num atributo do jogador para
+-- todos os clientes desenharem os slimes seguindo o dono (sem modelo no servidor).
+local function refreshFollowers(player: Player, data: any)
+	local fighters = Team.resolve(data.inventory, data.team, Config.Combat.teamSize)
+	local list = {}
+	if data.tutorialDone == true then
+		for _, slime in fighters do
+			local visual = CosmeticRules.visual(slime, data, Config)
+			table.insert(list, {
+				s = visual.slimeId,
+				a = visual.auraId,
+				r = visual.rarityAuraId,
+				c = visual.cosmetics,
+			})
+		end
+	end
+	local encoded = HttpService:JSONEncode(list)
+	if player:GetAttribute("Acompanhantes") ~= encoded then
+		player:SetAttribute("Acompanhantes", encoded)
+	end
+end
+
 function Remotes.push(player: Player, message: string?)
 	local event = stateEvent
 	if event == nil or player.Parent == nil then
@@ -86,18 +105,13 @@ function Remotes.push(player: Player, message: string?)
 	if profile == nil or not profile:IsActive() then
 		return
 	end
+	refreshFollowers(player, profile.Data)
 	event:FireClient(player, {
 		message = message or "",
-		state = Snapshot.build(
-			profile.Data,
-			Config,
-			Luck.multiplier(player),
-			pendingProvider(player),
-			{
-				isStudio = RunService:IsStudio(),
-				luckBoostSeconds = Luck.boostSeconds(player),
-			}
-		),
+		state = Snapshot.build(profile.Data, Config, Luck.multiplier(player), nil, {
+			isStudio = RunService:IsStudio(),
+			luckBoostSeconds = Luck.boostSeconds(player),
+		}),
 	})
 end
 
@@ -121,11 +135,24 @@ function Remotes.pushCoins(player: Player)
 	})
 end
 
+-- Estado da luta em andamento (HP, chance de captura). Leve, a cada rodada.
+function Remotes.pushBattle(player: Player, payload: any)
+	local event = battleEvent
+	if event == nil or player.Parent == nil then
+		return
+	end
+	event:FireClient(player, payload)
+end
+
 function Remotes.start()
 	local folder = ensureFolder()
 	ensureEvent(folder, "HatchEgg")
 	ensureEvent(folder, "RequestState")
-	ensureEvent(folder, "StartEncounter")
+	ensureEvent(folder, "FleeBattle")
+	ensureEvent(folder, "TutorialHatch")
+	ensureEvent(folder, "BuyCosmetic")
+	ensureEvent(folder, "EquipCosmetic")
+	battleEvent = ensureEvent(folder, "Battle")
 	ensureEvent(folder, "AttemptCapture")
 	ensureEvent(folder, "BuyCharge")
 	ensureEvent(folder, "UpgradeGun")

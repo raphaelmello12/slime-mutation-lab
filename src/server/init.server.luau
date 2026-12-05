@@ -19,6 +19,8 @@ local BattleService = require(script.Services.BattleService)
 local LabService = require(script.Services.LabService)
 local ReceiptService = require(script.Services.ReceiptService)
 local WorldService = require(script.Services.WorldService)
+local TutorialService = require(script.Services.TutorialService)
+local CosmeticService = require(script.Services.CosmeticService)
 local RateLimiter = require(script.Services.RateLimiter)
 local Remotes = require(script.Remotes)
 
@@ -26,14 +28,21 @@ Remotes.start()
 -- ProcessReceipt primeiro: o Roblox pode reenviar recibos assim que o servidor sobe.
 ReceiptService.start()
 WorldService.start()
-Remotes.setPendingProvider(function(player)
-	return BattleService.getPending(player)
-end)
 BattleService.start()
 LabService.start()
+TutorialService.start()
+CosmeticService.start()
 
 DataService.onPlayerReady(function(player)
-	Remotes.push(player, "Bem-vindo ao laboratório.")
+	local profile = DataService.getProfile(player)
+	if profile ~= nil and profile.Data.tutorialDone ~= true then
+		Remotes.push(
+			player,
+			"Bem-vindo, cientista! Vá até a incubadora e escolha o elemento do seu primeiro slime."
+		)
+	else
+		Remotes.push(player, "Bem-vindo de volta ao laboratório.")
+	end
 end)
 
 local stateLimiter =

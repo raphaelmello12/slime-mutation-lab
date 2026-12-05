@@ -79,6 +79,10 @@ local function hatch(player: Player, eggId: any)
 	end
 
 	local data = profile.Data
+	if data.tutorialDone ~= true then
+		Remotes.push(player, "Escolha o elemento do seu primeiro ovo no painel da incubadora.")
+		return
+	end
 	local tokens = 0
 	if type(data.eggTokens) == "table" and type(data.eggTokens[egg.id]) == "number" then
 		tokens = data.eggTokens[egg.id]

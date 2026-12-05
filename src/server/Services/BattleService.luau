@@ -1,8 +1,14 @@
 --!strict
 
--- Luta, drop e aspiração. O cliente manda só ids. Moeda, carga, pity e frasco ficam aqui.
+-- Lutas em tempo real: time de slimes do jogador contra um selvagem ou um chefe.
+-- O servidor roda uma rodada por `Hunting.battleRoundSeconds` e manda o HP para
+-- a UI (remote "Battle"). Durante a luta, ou com o selvagem atordoado depois
+-- da vitória, a Pistola de Vácuo tenta a captura. Menos HP = mais chance.
+-- Chefes não são capturáveis: só dão drop e voltam depois de um tempo.
+-- O cliente manda só ids. Moeda, carga, pity e frasco ficam aqui.
 
 local HttpService = game:GetService("HttpService")
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local DataService = require(script.Parent.DataService)
@@ -16,36 +22,41 @@ local Config = require(Shared:WaitForChild("Config")) :: any
 local Constants = require(Shared:WaitForChild("Constants")) :: any
 local RNG = require(Shared:WaitForChild("RNG")) :: any
 local Battle = require(Shared:WaitForChild("Battle")) :: any
-local CoopBoss = require(Shared:WaitForChild("CoopBoss")) :: any
 local Drops = require(Shared:WaitForChild("Drops")) :: any
 local Capture = require(Shared:WaitForChild("Capture")) :: any
-local HatchRules = require(Shared:WaitForChild("HatchRules")) :: any
 local Team = require(Shared:WaitForChild("Team")) :: any
+local CosmeticRules = require(Shared:WaitForChild("CosmeticRules")) :: any
 
 local BattleService = {}
 
-local function inPool(encounter: any, slimeId: any): boolean
-	if type(slimeId) ~= "string" or type(encounter.slimePool) ~= "table" then
-		return false
-	end
-	for _, entry in encounter.slimePool do
-		if entry.slimeId == slimeId then
-			return true
-		end
-	end
-	return false
-end
+-- Distância (studs) em que o jogador desiste da luta se se afastar.
+local LEASH_DISTANCE = 90
 
-local pending: { [Player]: any } = {}
+type Session = {
+	id: number,
+	kind: string,
+	encounter: any,
+	wild: any?,
+	boss: any?,
+	sim: any,
+	status: string,
+	slimeId: string,
+	rarityId: string,
+	superRare: boolean,
+	level: number,
+	stunnedUntil: number,
+	lastShot: number,
+	at: Vector3,
+	ended: boolean,
+}
+
+local sessions: { [Player]: Session } = {}
+local sessionCounter = 0
 local battleLimiter =
 	RateLimiter.new(Constants.BATTLE_RATE_LIMIT, Constants.BATTLE_RATE_WINDOW_SECONDS)
 local captureLimiter =
 	RateLimiter.new(Constants.CAPTURE_RATE_LIMIT, Constants.CAPTURE_RATE_WINDOW_SECONDS)
 local shopLimiter = RateLimiter.new(Constants.SHOP_RATE_LIMIT, Constants.SHOP_RATE_WINDOW_SECONDS)
-
-function BattleService.getPending(player: Player): any?
-	return pending[player]
-end
 
 local function chargeCount(data: any, chargeId: string): number
 	local bag = data.charges
@@ -92,15 +103,21 @@ local function applyDrop(data: any, entry: any): string
 		data.catalysts[catalystId] = (data.catalysts[catalystId] or 0) + amount
 		return `Drop: {entry.displayName}.`
 	end
-	if entry.kind == "cosmetic" then
-		if data.cosmetics == nil then
-			data.cosmetics = {}
+	if entry.kind == "material" then
+		if type(data.materials) ~= "table" then
+			data.materials = {}
 		end
-		local cosmeticId = entry.cosmeticId
-		if table.find(data.cosmetics, cosmeticId) == nil then
-			table.insert(data.cosmetics, cosmeticId)
-		end
+		local materialId = entry.materialId
+		data.materials[materialId] = (data.materials[materialId] or 0) + amount
 		return `Drop: {entry.displayName}.`
+	end
+	if entry.kind == "cosmetic" then
+		local added = CosmeticRules.grant(data, { entry.cosmeticId })
+		if added == 0 then
+			data.coins += 50
+			return `Drop: {entry.displayName} (repetido, virou 50 moedas).`
+		end
+		return `Drop: {entry.displayName}! Equipe na Bolsa.`
 	end
 	if entry.kind == "slime" then
 		if #data.inventory >= data.maxSlots then
@@ -123,80 +140,7 @@ local function applyDrop(data: any, entry: any): string
 	return "Drop desconhecido."
 end
 
--- `wild` vem do prompt do slime no mapa (o servidor já sabe qual é e onde estava).
--- Pelo remote, `wild` é nil e o jogador precisa estar dentro da zona.
-local function startEncounter(player: Player, encounterId: any, wild: any?)
-	if not battleLimiter:allow(player, os.clock()) then
-		Remotes.push(player, "Espere um instante para lutar de novo.")
-		return
-	end
-	if type(encounterId) ~= "string" or #encounterId > 64 then
-		return
-	end
-	local profile = DataService.getProfile(player)
-	if profile == nil or not profile:IsActive() then
-		Remotes.push(player, "Dados ainda carregando.")
-		return
-	end
-	local encounter = Config.encountersById[encounterId]
-	if encounter == nil then
-		Remotes.push(player, "Encontro desconhecido.")
-		return
-	end
-	local data = profile.Data
-	if not HatchRules.hasZone(data.unlockedZones, encounter.zoneId) then
-		Remotes.push(player, "Essa zona ainda está bloqueada.")
-		return
-	end
-	if #data.inventory == 0 then
-		Remotes.push(player, "Você precisa de um slime no laboratório.")
-		return
-	end
-	if wild == nil and not WorldService.isInZone(player, encounter.zoneId) then
-		local zone = Config.zonesById[encounter.zoneId]
-		local zoneName = if zone ~= nil then zone.displayName else encounter.zoneId
-		Remotes.push(player, `Vá até a {zoneName} para lutar.`)
-		return
-	end
-
-	local seed = Random.new():NextInteger(1, 2147483646)
-	local enemyTeam = {}
-	local wildSlimeId = nil
-	if encounter.kind == "wild" then
-		if wild ~= nil and inPool(encounter, wild.slimeId) then
-			wildSlimeId = wild.slimeId
-		else
-			local rng = RNG.makeStream(seed)
-			local pool = {}
-			for _, entry in encounter.slimePool do
-				table.insert(pool, {
-					id = entry.slimeId,
-					weight = entry.weight,
-					luckExponent = 0,
-				})
-			end
-			wildSlimeId = RNG.roll(pool, 1, rng)
-		end
-		table.insert(enemyTeam, Battle.wildFighter(wildSlimeId, encounter.level, Config))
-	else
-		table.insert(enemyTeam, Battle.bossFighter(encounter))
-	end
-
-	local fighters = Team.resolve(data.inventory, data.team, Config.Combat.teamSize)
-	local party = Battle.teamFromInventory(fighters, Config)
-	local result = CoopBoss.resolve({ party }, enemyTeam, seed, Config)
-	if result.status == "not_implemented" then
-		Remotes.push(player, result.message)
-		return
-	end
-
-	pending[player] = nil
-	local note = `{encounter.displayName}: Poder {result.poderPlayer} contra {result.poderEnemy}. `
-	if result.winner ~= "player" then
-		Remotes.push(player, note .. "Derrota.")
-		return
-	end
-
+local function rollDrop(player: Player, data: any, encounter: any, seed: number): string
 	if data.dropPity == nil then
 		data.dropPity = {}
 	end
@@ -204,23 +148,308 @@ local function startEncounter(player: Player, encounterId: any, wild: any?)
 	local dropEntry, nextPity =
 		Drops.roll(encounter.drops, Luck.multiplier(player), dropRng, data.dropPity, true)
 	data.dropPity = nextPity
-	local dropNote = if dropEntry ~= nil then applyDrop(data, dropEntry) else ""
+	return if dropEntry ~= nil then applyDrop(data, dropEntry) else ""
+end
 
-	if encounter.kind == "wild" and wildSlimeId ~= nil then
-		local definition = Config.slimesById[wildSlimeId]
-		local at = if wild ~= nil and typeof(wild.position) == "Vector3" then wild.position else nil
-		pending[player] = {
-			slimeId = wildSlimeId,
-			level = encounter.level,
-			hpFraction = result.captureHpFraction,
-			rarityId = definition.rarityId,
-			position = if at ~= nil then { at.X, at.Y, at.Z } else nil,
-		}
-		note ..= `Vitória! {definition.displayName} está fraco: aspire com a pistola. `
-	else
-		note ..= "Vitória. "
+local function activeData(player: Player): any?
+	local profile = DataService.getProfile(player)
+	if profile == nil or not profile:IsActive() then
+		return nil
 	end
-	Remotes.push(player, note .. dropNote)
+	return profile.Data
+end
+
+local function gunLevelOf(data: any): number
+	return if type(data.gunLevel) == "number" then data.gunLevel else Config.Gun.startLevel
+end
+
+local function pityOf(data: any, rarityId: string): number
+	if type(data.capturePity) == "table" and type(data.capturePity[rarityId]) == "number" then
+		return data.capturePity[rarityId]
+	end
+	return 0
+end
+
+-- Payload leve da luta para a UI (não manda o snapshot inteiro a cada rodada).
+local function battlePayload(player: Player, session: Session, note: string?): any
+	local data = activeData(player)
+	local enemyHp = Battle.enemyHpFraction(session.sim)
+	local stunned = session.status == "stunned"
+	local definition = Config.slimesById[session.slimeId]
+	local rarity = Config.raritiesById[session.rarityId]
+	local element = if definition ~= nil
+		then Config.elementsById[definition.elementId]
+		else Config.elementsById[session.encounter.elementId or ""]
+	local payload: any = {
+		active = true,
+		id = session.id,
+		kind = session.kind,
+		status = session.status,
+		note = note or "",
+		view = Battle.view(session.sim),
+		enemy = {
+			name = if session.kind == "boss"
+				then session.encounter.displayName
+				else (if definition ~= nil then definition.displayName else session.slimeId),
+			rarityName = if rarity ~= nil then rarity.displayName else "",
+			rarityColor = if rarity ~= nil then rarity.color else { 255, 255, 255 },
+			elementName = if element ~= nil then element.displayName else "",
+			elementColor = if element ~= nil then element.color else nil,
+			level = session.level,
+			superRare = session.superRare,
+			hpFraction = enemyHp,
+		},
+		stunnedLeft = if stunned then math.max(0, session.stunnedUntil - os.clock()) else 0,
+		captureRows = {},
+		pityLeft = 0,
+		drops = {},
+	}
+	if session.kind == "wild" and data ~= nil then
+		local pity = pityOf(data, session.rarityId)
+		payload.captureRows = Capture.rows(Config, {
+			rarityId = session.rarityId,
+			superRare = session.superRare,
+			hpFraction = enemyHp,
+			stunned = stunned,
+		}, Luck.multiplier(player), gunLevelOf(data), pity, data.charges)
+		if rarity ~= nil then
+			payload.pityLeft = math.max(1, rarity.capturePity - pity)
+		end
+	end
+	if session.kind == "boss" then
+		for _, row in RNG.probabilities(session.encounter.drops, Luck.multiplier(player)) do
+			local entry = nil
+			for _, drop in session.encounter.drops do
+				if drop.id == row.id then
+					entry = drop
+				end
+			end
+			table.insert(payload.drops, {
+				displayName = if entry ~= nil then entry.displayName else row.id,
+				probability = row.probability,
+			})
+		end
+	end
+	return payload
+end
+
+local function pushBattle(player: Player, session: Session, note: string?)
+	Remotes.pushBattle(player, battlePayload(player, session, note))
+end
+
+local function endSession(player: Player, session: Session)
+	if session.ended then
+		return
+	end
+	session.ended = true
+	if sessions[player] == session then
+		sessions[player] = nil
+	end
+	player:SetAttribute("AlvoLuta", nil)
+	Remotes.pushBattle(player, { active = false, id = session.id })
+end
+
+local function rootOf(player: Player): BasePart?
+	local character = player.Character
+	local root = if character ~= nil then character:FindFirstChild("HumanoidRootPart") else nil
+	if root ~= nil and root:IsA("BasePart") then
+		return root
+	end
+	return nil
+end
+
+local function gaveUp(player: Player, session: Session): boolean
+	if player.Parent ~= Players then
+		return true
+	end
+	local root = rootOf(player)
+	if root == nil then
+		return true
+	end
+	local humanoid = (player.Character :: Model):FindFirstChildOfClass("Humanoid")
+	if humanoid ~= nil and humanoid.Health <= 0 then
+		return true
+	end
+	return (root.Position - session.at).Magnitude > LEASH_DISTANCE
+end
+
+local function finishLost(player: Player, session: Session, reason: string)
+	if session.kind == "wild" and session.wild ~= nil then
+		WorldService.releaseWild(session.wild)
+	elseif session.boss ~= nil then
+		WorldService.releaseBoss(session.boss)
+	end
+	endSession(player, session)
+	Remotes.push(player, reason)
+end
+
+local function onWin(player: Player, session: Session)
+	local data = activeData(player)
+	if data == nil then
+		finishLost(player, session, "Dados indisponíveis.")
+		return
+	end
+	local dropNote = rollDrop(player, data, session.encounter, session.id * 7919)
+	if session.kind == "boss" then
+		if session.boss ~= nil then
+			WorldService.defeatBoss(session.boss)
+		end
+		endSession(player, session)
+		Remotes.push(player, `Você derrotou {session.encounter.displayName}! {dropNote}`)
+		return
+	end
+	session.status = "stunned"
+	session.stunnedUntil = os.clock() + Config.Hunting.stunSeconds
+	if session.wild ~= nil then
+		WorldService.setWildHp(session.wild, 0, true)
+	end
+	local definition = Config.slimesById[session.slimeId]
+	Remotes.push(
+		player,
+		`Vitória! {definition.displayName} está atordoado: aspire com a pistola agora (chance máxima). {dropNote}`
+	)
+	pushBattle(player, session)
+end
+
+local function runSession(player: Player, session: Session)
+	local roundSeconds = Config.Hunting.battleRoundSeconds
+	task.wait(0.6)
+	while not session.ended do
+		if gaveUp(player, session) then
+			finishLost(player, session, "Você se afastou e a luta acabou.")
+			return
+		end
+		if session.status == "fighting" then
+			Battle.stepRound(session.sim)
+			local fraction = Battle.enemyHpFraction(session.sim)
+			if session.wild ~= nil then
+				WorldService.setWildHp(session.wild, fraction, false)
+			elseif session.boss ~= nil then
+				WorldService.setBossHp(session.boss, fraction)
+			end
+			local outcome = Battle.outcome(session.sim)
+			if outcome == "player" then
+				onWin(player, session)
+			elseif outcome == "enemy" then
+				local name = if session.kind == "boss"
+					then session.encounter.displayName
+					else Config.slimesById[session.slimeId].displayName
+				finishLost(player, session, `Seu time perdeu para {name}. Treine e volte!`)
+				return
+			else
+				pushBattle(player, session)
+			end
+		elseif session.status == "stunned" then
+			if os.clock() >= session.stunnedUntil then
+				local definition = Config.slimesById[session.slimeId]
+				finishLost(player, session, `{definition.displayName} acordou e fugiu.`)
+				return
+			end
+			pushBattle(player, session)
+		end
+		task.wait(roundSeconds)
+	end
+end
+
+local function canFight(player: Player): any?
+	if not battleLimiter:allow(player, os.clock()) then
+		Remotes.push(player, "Espere um instante para lutar de novo.")
+		return nil
+	end
+	local data = activeData(player)
+	if data == nil then
+		Remotes.push(player, "Dados ainda carregando.")
+		return nil
+	end
+	if data.tutorialDone ~= true then
+		Remotes.push(player, "Choque seu primeiro ovo no laboratório antes de caçar.")
+		return nil
+	end
+	if #data.inventory == 0 then
+		Remotes.push(player, "Você precisa de um slime no laboratório.")
+		return nil
+	end
+	if sessions[player] ~= nil then
+		Remotes.push(player, "Você já está numa luta.")
+		return nil
+	end
+	return data
+end
+
+local function newSession(kind: string, encounter: any, sim: any, at: Vector3): Session
+	sessionCounter += 1
+	return {
+		id = sessionCounter,
+		kind = kind,
+		encounter = encounter,
+		wild = nil,
+		boss = nil,
+		sim = sim,
+		status = "fighting",
+		slimeId = "",
+		rarityId = "",
+		superRare = false,
+		level = encounter.level,
+		stunnedUntil = 0,
+		lastShot = 0,
+		at = at,
+		ended = false,
+	}
+end
+
+local function partyOf(data: any): { any }
+	local fighters = Team.resolve(data.inventory, data.team, Config.Combat.teamSize)
+	return Battle.teamFromInventory(fighters, Config)
+end
+
+function BattleService.fightWild(player: Player, wild: any)
+	local data = canFight(player)
+	if data == nil then
+		return
+	end
+	local encounter = Config.encountersById[wild.encounterId]
+	local seed = Random.new():NextInteger(1, 2147483646)
+	local enemy = Battle.wildFighter(wild.slimeId, wild.level, Config)
+	local sim = Battle.newSim(partyOf(data), { enemy }, seed, Config)
+	local session = newSession("wild", encounter, sim, wild.body.Position)
+	session.wild = wild
+	session.slimeId = wild.slimeId
+	session.rarityId = Config.slimesById[wild.slimeId].rarityId
+	session.superRare = wild.superRare
+	session.level = wild.level
+	sessions[player] = session
+	WorldService.engageWild(wild, player.DisplayName)
+	player:SetAttribute("AlvoLuta", wild.body.Position)
+	local prefix = if wild.superRare then "SUPER RARO! " else ""
+	Remotes.push(
+		player,
+		`{prefix}Luta contra {enemy.name}! Atire com a pistola a qualquer momento.`
+	)
+	pushBattle(player, session)
+	task.spawn(runSession, player, session)
+end
+
+function BattleService.fightBoss(player: Player, boss: any)
+	local data = canFight(player)
+	if data == nil then
+		return
+	end
+	local encounter = Config.encountersById[boss.encounterId]
+	local seed = Random.new():NextInteger(1, 2147483646)
+	local sim = Battle.newSim(partyOf(data), { Battle.bossFighter(encounter) }, seed, Config)
+	local at = if boss.body ~= nil then boss.body.Position else boss.marker.Position
+	local session = newSession("boss", encounter, sim, at)
+	session.boss = boss
+	session.rarityId = encounter.rarityId
+	sessions[player] = session
+	WorldService.engageBoss(boss, player.DisplayName)
+	player:SetAttribute("AlvoLuta", at)
+	Remotes.push(
+		player,
+		`Chefe! {encounter.displayName} não pode ser capturado: vença para ganhar drops.`
+	)
+	pushBattle(player, session)
+	task.spawn(runSession, player, session)
 end
 
 local function attemptCapture(player: Player, chargeId: any)
@@ -231,14 +460,24 @@ local function attemptCapture(player: Player, chargeId: any)
 	if type(chargeId) ~= "string" then
 		return
 	end
-	local profile = DataService.getProfile(player)
-	if profile == nil or not profile:IsActive() then
+	local data = activeData(player)
+	if data == nil then
 		Remotes.push(player, "Dados ainda carregando.")
 		return
 	end
-	local target = pending[player]
-	if target == nil then
-		Remotes.push(player, "Nenhum slime pronto para aspirar.")
+	local session = sessions[player]
+	if session == nil or session.ended then
+		Remotes.push(
+			player,
+			"Sem luta agora. Aperte E num slime selvagem para lutar e depois aspire."
+		)
+		return
+	end
+	if session.kind ~= "wild" then
+		Remotes.push(player, "Chefes não podem ser aspirados. Vença para ganhar os drops.")
+		return
+	end
+	if os.clock() - session.lastShot < Config.Hunting.captureCooldownSeconds then
 		return
 	end
 	local charge = Config.chargesById[chargeId]
@@ -246,7 +485,6 @@ local function attemptCapture(player: Player, chargeId: any)
 		Remotes.push(player, "Carga desconhecida.")
 		return
 	end
-	local data = profile.Data
 	if chargeCount(data, chargeId) <= 0 then
 		Remotes.push(player, "Essa carga não está no pente.")
 		return
@@ -255,52 +493,62 @@ local function attemptCapture(player: Player, chargeId: any)
 		Remotes.push(player, "O laboratório está cheio.")
 		return
 	end
+	session.lastShot = os.clock()
 
-	local rarity = Config.raritiesById[target.rarityId]
-	local gunLevel = if type(data.gunLevel) == "number"
-		then data.gunLevel
-		else Config.Gun.startLevel
+	local rarity = Config.raritiesById[session.rarityId]
+	local rules = Config.Combat.capture
+	local stunned = session.status == "stunned"
 	local chance = Capture.chance(
-		rarity.captureBase,
-		charge.multiplier,
-		target.hpFraction,
+		Capture.baseFor(rarity, session.superRare, Config.Hunting),
+		Capture.chargeFactor(charge, rules),
+		Battle.enemyHpFraction(session.sim),
+		stunned,
 		Luck.multiplier(player),
-		gunLevel,
-		Config.Combat,
+		gunLevelOf(data),
+		rules,
 		Config.Gun
 	)
 	if data.capturePity == nil then
 		data.capturePity = {}
 	end
-	local pityCount = data.capturePity[target.rarityId] or 0
+	local pityCount = pityOf(data, session.rarityId)
 	local shown = Capture.displayed(chance, pityCount, rarity.capturePity)
 	data.charges[chargeId] = chargeCount(data, chargeId) - 1
 	local success, nextPity = Capture.attempt(shown, function()
 		return Random.new():NextNumber()
 	end, pityCount, rarity.capturePity)
-	data.capturePity[target.rarityId] = nextPity
+	data.capturePity[session.rarityId] = nextPity
 
+	local definition = Config.slimesById[session.slimeId]
 	if not success then
 		local percent = math.floor(shown * 1000 + 0.5) / 10
-		Remotes.push(player, `O slime escapou do frasco (chance era {percent}%). Tente de novo.`)
+		local text = `{definition.displayName} escapou do feixe (chance era {percent}%).`
+		Remotes.push(player, text)
+		pushBattle(player, session, text)
 		return
 	end
 
 	local auraId = if type(charge.auraId) == "string" then charge.auraId else ""
 	table.insert(data.inventory, {
 		uid = HttpService:GenerateGUID(false),
-		slimeId = target.slimeId,
+		slimeId = session.slimeId,
 		mutations = {},
-		level = target.level,
+		level = session.level,
 		obtainedAt = os.time(),
 		auraId = auraId,
 		inFlask = true,
 	})
-	pending[player] = nil
-	local definition = Config.slimesById[target.slimeId]
+	if session.wild ~= nil then
+		WorldService.removeWild(session.wild)
+	end
+	endSession(player, session)
 	local aura = Config.aurasById[auraId]
 	local auraNote = if aura ~= nil then ` Ele brilha com a aura {aura.displayName}!` else ""
-	Remotes.push(player, `{definition.displayName} foi aspirado para um frasco.{auraNote}`)
+	local superNote = if session.superRare then " SUPER RARO capturado!" else ""
+	Remotes.push(
+		player,
+		`{definition.displayName} foi aspirado para um frasco.{auraNote}{superNote}`
+	)
 end
 
 local function buyCharge(player: Player, chargeId: any)
@@ -311,8 +559,8 @@ local function buyCharge(player: Player, chargeId: any)
 	if type(chargeId) ~= "string" then
 		return
 	end
-	local profile = DataService.getProfile(player)
-	if profile == nil or not profile:IsActive() then
+	local data = activeData(player)
+	if data == nil then
 		return
 	end
 	local charge = Config.chargesById[chargeId]
@@ -320,7 +568,6 @@ local function buyCharge(player: Player, chargeId: any)
 		Remotes.push(player, "Essa carga não se compra com moedas.")
 		return
 	end
-	local data = profile.Data
 	if data.coins < charge.softCost then
 		Remotes.push(player, "Moedas insuficientes.")
 		return
@@ -330,31 +577,40 @@ local function buyCharge(player: Player, chargeId: any)
 	Remotes.push(player, `Carga carregada: {charge.displayName}.`)
 end
 
-function BattleService.fightWild(player: Player, encounterId: string, slimeId: string, at: Vector3)
-	startEncounter(player, encounterId, { slimeId = slimeId, position = at })
+-- Desiste da luta (botão "Fugir").
+local function flee(player: Player)
+	local session = sessions[player]
+	if session ~= nil and not session.ended then
+		finishLost(player, session, "Você fugiu da luta.")
+	end
+end
+
+function BattleService.isFighting(player: Player): boolean
+	return sessions[player] ~= nil
 end
 
 function BattleService.start()
-	Remotes.setPendingProvider(function(player)
-		return pending[player]
-	end)
 	WorldService.setWildHandler(BattleService.fightWild)
+	WorldService.setBossHandler(BattleService.fightBoss)
 
 	DataService.onPlayerReleasing(function(player)
-		pending[player] = nil
+		local session = sessions[player]
+		if session ~= nil then
+			finishLost(player, session, "")
+		end
 		battleLimiter:forget(player)
 		captureLimiter:forget(player)
 		shopLimiter:forget(player)
 	end)
 
-	Remotes.event("StartEncounter").OnServerEvent:Connect(function(player: Player, encounterId: any)
-		startEncounter(player, encounterId)
-	end)
 	Remotes.event("AttemptCapture").OnServerEvent:Connect(function(player: Player, chargeId: any)
 		attemptCapture(player, chargeId)
 	end)
 	Remotes.event("BuyCharge").OnServerEvent:Connect(function(player: Player, chargeId: any)
 		buyCharge(player, chargeId)
+	end)
+	Remotes.event("FleeBattle").OnServerEvent:Connect(function(player: Player)
+		flee(player)
 	end)
 end
 

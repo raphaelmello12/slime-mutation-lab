@@ -15,6 +15,7 @@ local Constants = require(Shared:WaitForChild("Constants")) :: any
 local Shelf = require(Shared:WaitForChild("Shelf")) :: any
 local Team = require(Shared:WaitForChild("Team")) :: any
 local Inventory = require(Shared:WaitForChild("Inventory")) :: any
+local CosmeticRules = require(Shared:WaitForChild("CosmeticRules")) :: any
 
 local GUN_NAME = "Pistola de Vácuo"
 local MAX_UID_LENGTH = 80
@@ -23,34 +24,211 @@ local LabService = {}
 
 local labLimiter = RateLimiter.new(Constants.LAB_RATE_LIMIT, Constants.LAB_RATE_WINDOW_SECONDS)
 
+-- Peça presa ao Handle. `at` é relativo ao Handle (frente = -Z).
+local function gunPart(
+	tool: Tool,
+	handle: BasePart,
+	name: string,
+	size: Vector3,
+	at: CFrame,
+	color: Color3,
+	material: Enum.Material,
+	shape: Enum.PartType?
+): Part
+	local piece = Instance.new("Part")
+	piece.Name = name
+	if shape ~= nil then
+		piece.Shape = shape
+	end
+	piece.Size = size
+	piece.CFrame = handle.CFrame * at
+	piece.Color = color
+	piece.Material = material
+	piece.CanCollide = false
+	piece.CanQuery = false
+	piece.CanTouch = false
+	piece.Massless = true
+	piece.TopSurface = Enum.SurfaceType.Smooth
+	piece.BottomSurface = Enum.SurfaceType.Smooth
+	local weld = Instance.new("WeldConstraint")
+	weld.Part0 = handle
+	weld.Part1 = piece
+	weld.Parent = piece
+	piece.Parent = tool
+	return piece
+end
+
+-- Cilindro deitado na direção do cano (eixo Z).
+local function alongBarrel(at: CFrame): CFrame
+	return at * CFrame.Angles(0, math.rad(90), 0)
+end
+
+-- Pistola de Vácuo feita de peças: cano com funil na frente, cabo de pistola,
+-- tanque em cima e um frasco de contenção verde brilhando na lateral.
 local function buildGun(): Tool
 	local tool = Instance.new("Tool")
 	tool.Name = GUN_NAME
-	tool.ToolTip = "Aspira um slime enfraquecido para um frasco. Gasta uma Carga de Contenção."
+	tool.ToolTip = "Aspira um slime na luta para um frasco. Gasta uma Carga de Contenção."
 	tool.CanBeDropped = false
 	tool.RequiresHandle = true
+	-- A mão segura o cabo de pistola, embaixo do cano.
+	tool.Grip = CFrame.new(0, -0.55, 0.3)
 
+	local metal = Color3.fromRGB(70, 80, 98)
+	local dark = Color3.fromRGB(34, 38, 48)
+	local accent = Color3.fromRGB(255, 176, 60)
+	local glow = Color3.fromRGB(110, 255, 150)
+
+	-- Corpo do cano (é o Handle).
 	local handle = Instance.new("Part")
 	handle.Name = "Handle"
-	handle.Size = Vector3.new(0.35, 0.45, 1.8)
-	handle.Color = Color3.fromRGB(46, 56, 72)
+	handle.Size = Vector3.new(0.5, 0.5, 1.5)
+	handle.Color = metal
 	handle.Material = Enum.Material.Metal
+	handle.CanCollide = false
+	handle.TopSurface = Enum.SurfaceType.Smooth
+	handle.BottomSurface = Enum.SurfaceType.Smooth
+	handle.CFrame = CFrame.new()
 	handle.Parent = tool
 
-	local nozzle = Instance.new("Part")
-	nozzle.Name = "Bico"
-	nozzle.Size = Vector3.new(0.55, 0.55, 0.35)
-	nozzle.Color = Color3.fromRGB(126, 224, 164)
-	nozzle.Material = Enum.Material.Neon
-	nozzle.CanCollide = false
-	nozzle.Massless = true
-	nozzle.Parent = tool
+	-- Cabo de pistola e gatilho.
+	gunPart(
+		tool,
+		handle,
+		"Cabo",
+		Vector3.new(0.3, 0.75, 0.38),
+		CFrame.new(0, -0.5, 0.35) * CFrame.Angles(math.rad(-15), 0, 0),
+		dark,
+		Enum.Material.SmoothPlastic
+	)
+	gunPart(
+		tool,
+		handle,
+		"Gatilho",
+		Vector3.new(0.08, 0.22, 0.08),
+		CFrame.new(0, -0.35, 0.05),
+		accent,
+		Enum.Material.SmoothPlastic
+	)
 
-	local weld = Instance.new("Weld")
-	weld.Part0 = handle
-	weld.Part1 = nozzle
-	weld.C0 = CFrame.new(0, 0, -1)
-	weld.Parent = handle
+	-- Funil de sucção: anéis cada vez mais largos e a boca escura.
+	gunPart(
+		tool,
+		handle,
+		"Funil1",
+		Vector3.new(0.25, 0.55, 0.55),
+		alongBarrel(CFrame.new(0, 0, -0.85)),
+		metal,
+		Enum.Material.Metal,
+		Enum.PartType.Cylinder
+	)
+	gunPart(
+		tool,
+		handle,
+		"Funil2",
+		Vector3.new(0.2, 0.75, 0.75),
+		alongBarrel(CFrame.new(0, 0, -1.05)),
+		metal,
+		Enum.Material.Metal,
+		Enum.PartType.Cylinder
+	)
+	gunPart(
+		tool,
+		handle,
+		"AroBrilho",
+		Vector3.new(0.08, 0.95, 0.95),
+		alongBarrel(CFrame.new(0, 0, -1.2)),
+		glow,
+		Enum.Material.Neon,
+		Enum.PartType.Cylinder
+	)
+	gunPart(
+		tool,
+		handle,
+		"Bico",
+		Vector3.new(0.06, 0.78, 0.78),
+		alongBarrel(CFrame.new(0, 0, -1.25)),
+		Color3.fromRGB(10, 12, 16),
+		Enum.Material.SmoothPlastic,
+		Enum.PartType.Cylinder
+	)
+
+	-- Aletas no cano.
+	for index = 0, 2 do
+		gunPart(
+			tool,
+			handle,
+			"Aleta",
+			Vector3.new(0.08, 0.62, 0.62),
+			alongBarrel(CFrame.new(0, 0, 0.15 - index * 0.25)),
+			dark,
+			Enum.Material.Metal,
+			Enum.PartType.Cylinder
+		)
+	end
+
+	-- Tanque laranja em cima, com tampas.
+	gunPart(
+		tool,
+		handle,
+		"Tanque",
+		Vector3.new(1, 0.48, 0.48),
+		alongBarrel(CFrame.new(0, 0.46, 0.2)),
+		accent,
+		Enum.Material.SmoothPlastic,
+		Enum.PartType.Cylinder
+	)
+	for _, z in { -0.32, 0.72 } do
+		gunPart(
+			tool,
+			handle,
+			"TampaTanque",
+			Vector3.new(0.08, 0.52, 0.52),
+			alongBarrel(CFrame.new(0, 0.46, z)),
+			dark,
+			Enum.Material.Metal,
+			Enum.PartType.Cylinder
+		)
+	end
+
+	-- Frasco de contenção na lateral: vidro com gosma verde brilhando.
+	gunPart(
+		tool,
+		handle,
+		"FrascoVidro",
+		Vector3.new(0.7, 0.4, 0.4),
+		alongBarrel(CFrame.new(0.42, 0.02, 0.2)),
+		Color3.fromRGB(200, 240, 230),
+		Enum.Material.Glass,
+		Enum.PartType.Cylinder
+	).Transparency =
+		0.55
+	local canister = gunPart(
+		tool,
+		handle,
+		"FrascoGosma",
+		Vector3.new(0.6, 0.3, 0.3),
+		alongBarrel(CFrame.new(0.42, 0.02, 0.2)),
+		glow,
+		Enum.Material.Neon,
+		Enum.PartType.Cylinder
+	)
+	local light = Instance.new("PointLight")
+	light.Color = glow
+	light.Range = 6
+	light.Brightness = 1.2
+	light.Parent = canister
+	-- Mangueira do frasco até o funil.
+	gunPart(
+		tool,
+		handle,
+		"Mangueira",
+		Vector3.new(0.7, 0.12, 0.12),
+		alongBarrel(CFrame.new(0.3, 0.2, -0.45)),
+		dark,
+		Enum.Material.Fabric,
+		Enum.PartType.Cylinder
+	)
 	return tool
 end
 
@@ -163,7 +341,7 @@ local function setTeam(player: Player, uid: any)
 	local size = Config.Combat.teamSize
 	local denial, added = Team.toggle(data, uid, size)
 	if denial == "full" then
-		Remotes.push(player, `O time já tem {size} slimes. Tire um antes.`)
+		Remotes.push(player, `Você já tem {size} acompanhantes. Guarde um antes.`)
 		return
 	end
 	if denial ~= nil then
@@ -172,7 +350,10 @@ local function setTeam(player: Player, uid: any)
 	end
 	local slime = data.inventory[Inventory.indexOf(data.inventory, uid) or 0]
 	local name = displayName(slime)
-	Remotes.push(player, if added then `{name} entrou no time.` else `{name} saiu do time.`)
+	Remotes.push(
+		player,
+		if added then `{name} agora te acompanha e luta no time.` else `{name} voltou para a bolsa.`
+	)
 end
 
 local function releaseSlime(player: Player, uid: any)
@@ -192,6 +373,7 @@ local function releaseSlime(player: Player, uid: any)
 		Remotes.push(player, "Esse slime não está no laboratório.")
 		return
 	end
+	CosmeticRules.prune(data, Config)
 	Remotes.push(player, `{displayName(removed)} foi liberado na natureza.`)
 end
 
