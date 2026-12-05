@@ -29,7 +29,7 @@ local Constants = {
 	LAB_RATE_LIMIT = 6,
 	LAB_RATE_WINDOW_SECONDS = 2,
 	-- Recibos lembrados por perfil para não creditar o mesmo PurchaseId duas vezes.
-	RECEIPT_HISTORY_LIMIT = 50,
+	RECEIPT_HISTORY_LIMIT = 200,
 	-- Poção de sorte acumula até este total a partir de agora.
 	LUCK_BOOST_CAP_SECONDS = 2 * 60 * 60,
 	-- Quanto o ProcessReceipt espera o perfil carregar e o save confirmar.

@@ -561,11 +561,10 @@ local function setStall(player: Player, text: any, uids: any)
 	end
 	local chosen = {}
 	for _, uid in uids do
-		if
-			type(uid) == "string"
-			and #chosen < RULES.stallShowcaseMax
-			and table.find(chosen, uid) == nil
-		then
+		if #chosen >= RULES.stallShowcaseMax then
+			break
+		end
+		if type(uid) == "string" and table.find(chosen, uid) == nil then
 			if Trade.slimeDeny(data, uid, os.time()) == nil then
 				table.insert(chosen, uid)
 			end

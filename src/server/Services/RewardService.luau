@@ -311,6 +311,10 @@ local function claimGroup(player: Player, data: any)
 		Remotes.push(player, "Entre no grupo do jogo e tente de novo.")
 		return
 	end
+	-- IsInGroup pode ceder: confere de novo (dois pedidos simultâneos).
+	if data.groupRewardClaimed == true then
+		return
+	end
 	data.groupMember = true
 	data.groupRewardClaimed = true
 	local text, coins = Rewards.grant(data, Config, group.reward, 0)

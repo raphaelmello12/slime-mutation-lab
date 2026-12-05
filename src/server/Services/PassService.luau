@@ -99,9 +99,17 @@ local function onPurchaseFinished(player: Player, gamePassId: number, purchased:
 		return
 	end
 	local pass = passByGameId(gamePassId)
-	if pass ~= nil then
-		grant(player, pass.id, true)
+	if pass == nil then
+		return
 	end
+	-- Confirma a posse no Roblox; se a consulta falhar, confia no evento.
+	local ok, owns = pcall(function()
+		return MarketplaceService:UserOwnsGamePassAsync(player.UserId, gamePassId)
+	end)
+	if ok and owns ~= true then
+		return
+	end
+	grant(player, pass.id, true)
 end
 
 local function simulatePass(player: Player, passId: any)
