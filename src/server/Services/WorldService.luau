@@ -17,6 +17,7 @@ local RNG = require(Shared:WaitForChild("RNG")) :: any
 local WorldLayout = require(Shared:WaitForChild("WorldLayout")) :: any
 local Spawning = require(Shared:WaitForChild("Spawning")) :: any
 local SlimeModel = require(Shared:WaitForChild("SlimeModel")) :: any
+local ElementIcon = require(Shared:WaitForChild("ElementIcon")) :: any
 
 local EventService = require(script.Parent.EventService)
 
@@ -1151,9 +1152,32 @@ spawnWild = function(biome: any, index: number)
 	model:SetAttribute("Estado", "livre")
 
 	local title = hpBillboard(body, WorldLayout.wildSize * 0.9, 220)
-	local prefix = if superRare then "★ SUPER RARO ★\n" else ""
-	title.Text = `{prefix}{definition.displayName} · {rarity.displayName}`
+	-- Rodada 7: ícone do elemento À ESQUERDA do nome (mutante: 2 ícones).
+	title.Text = if superRare then "★ SUPER RARO ★" else ""
 	title.TextColor3 = rgb(rarity.color, Color3.new(1, 1, 1))
+	title.Size = UDim2.new(1, 0, 0, 14)
+	local nameRow = Instance.new("Frame")
+	nameRow.Name = "Nome"
+	nameRow.BackgroundTransparency = 1
+	nameRow.Position = UDim2.fromOffset(0, if superRare then 14 else 10)
+	nameRow.Size = UDim2.new(1, 0, 0, 24)
+	nameRow.Parent = title.Parent
+	local nameLayout = Instance.new("UIListLayout")
+	nameLayout.FillDirection = Enum.FillDirection.Horizontal
+	nameLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	nameLayout.VerticalAlignment = Enum.VerticalAlignment.Center
+	nameLayout.Padding = UDim.new(0, 4)
+	nameLayout.SortOrder = Enum.SortOrder.LayoutOrder
+	nameLayout.Parent = nameRow
+	ElementIcon.row(nameRow, definition.elementId, definition.secondaryElementId, 20, Config).LayoutOrder =
+		1
+	local nameText =
+		label(nameRow, `{definition.displayName} · {rarity.displayName}`, title.TextColor3)
+	nameText.TextScaled = false
+	nameText.TextSize = 18
+	nameText.AutomaticSize = Enum.AutomaticSize.X
+	nameText.Size = UDim2.fromOffset(0, 24)
+	nameText.LayoutOrder = 2
 	if superRare then
 		local highlight = Instance.new("Highlight")
 		highlight.FillColor = Color3.fromRGB(255, 215, 90)

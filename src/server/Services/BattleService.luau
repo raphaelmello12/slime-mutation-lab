@@ -240,6 +240,11 @@ local function battlePayload(player: Player, session: Session, note: string?): a
 			rarityColor = if rarity ~= nil then rarity.color else { 255, 255, 255 },
 			elementName = if element ~= nil then element.displayName else "",
 			elementColor = if element ~= nil then element.color else nil,
+			-- Rodada 7: ícones de elemento na UI da luta.
+			elementId = if element ~= nil then element.id else "",
+			secondaryElementId = if definition ~= nil
+				then definition.secondaryElementId or ""
+				else "",
 			superRare = session.superRare,
 			hpFraction = enemyHp,
 		},

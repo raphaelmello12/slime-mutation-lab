@@ -229,7 +229,12 @@ function LabPanel.render(body: Instance, state: any, actions: any)
 		local upgradeRow = Ui.row(summary, 7, 32)
 		Ui.button(
 			upgradeRow,
-			`Mais um frasco na prateleira ({Ui.formatCoins(tonumber(state.shelfUpgradeCost) or 0)} moedas)`,
+			if (tonumber(state.level and state.level.level) or 1)
+					< (tonumber(state.shelfNextLevel) or 1)
+				then `Mais um frasco na prateleira (libera no nível {tostring(state.shelfNextLevel)})`
+				else `Mais um frasco na prateleira ({Ui.formatCoins(
+					tonumber(state.shelfUpgradeCost) or 0
+				)} moedas)`,
 			"normal",
 			UDim2.fromScale(1, 1),
 			function()

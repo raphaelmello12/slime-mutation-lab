@@ -182,6 +182,30 @@ local STRINGS: { [string]: { pt: string, en: string } } = {
 		pt = "Sorte do Servidor ativa: x2 por {time} (presente de {name})",
 		en = "Server Luck active: x2 for {time} (gift from {name})",
 	},
+	-- Rodada 7: nível do jogador.
+	["level.short"] = { pt = "Nv", en = "Lv" },
+	["level.max"] = { pt = "Nível máximo!", en = "Max level!" },
+	["level.up"] = { pt = "NÍVEL {level}!", en = "LEVEL {level}!" },
+	["level.locked"] = { pt = "🔒 Nv {level}", en = "🔒 Lv {level}" },
+	["level.lockedHint"] = {
+		pt = "Acompanha você, mas só luta a partir do nível {level}.",
+		en = "Follows you, but only battles from level {level}.",
+	},
+	["level.need"] = { pt = "Nv {level} para lutar", en = "Lv {level} to battle" },
+	["level.zoneLocked"] = { pt = "Libera no nível {level}", en = "Unlocks at level {level}" },
+	["level.chargeLocked"] = { pt = "Libera no nível {level}", en = "Unlocks at level {level}" },
+	-- Rodada 7: mapa maior (viagem rápida e corrida).
+	["travel.title"] = { pt = "Pontos de viagem", en = "Travel points" },
+	["travel.go"] = { pt = "Viajar", en = "Travel" },
+	["travel.locked"] = {
+		pt = "Descubra este ponto para liberar",
+		en = "Discover this point to unlock",
+	},
+	["travel.discovered"] = {
+		pt = "Ponto de viagem descoberto: {name}!",
+		en = "Travel point discovered: {name}!",
+	},
+	["sprint.button"] = { pt = "Correr", en = "Sprint" },
 }
 
 function Locale.t(key: string, args: { [string]: any }?): string

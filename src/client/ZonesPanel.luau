@@ -58,10 +58,13 @@ local function rulesCard(body: Instance, rules: any)
 		5
 end
 
-local function biomeCard(body: Instance, biome: any, order: number)
+local function biomeCard(body: Instance, biome: any, order: number, playerLevel: number)
 	local card = Ui.card(body, tostring(biome.id), order)
 	local names = table.concat(biome.elementNames or {}, "/")
-	local title = Ui.label(card, `{tostring(biome.displayName)} · {names}`, 15)
+	-- Rodada 7: zona libera pelo nível do jogador.
+	local needed = tonumber(biome.requiredLevel) or 1
+	local lockText = if playerLevel < needed then ` · 🔒 libera no nível {needed}` else ""
+	local title = Ui.label(card, `{tostring(biome.displayName)} · {names}{lockText}`, 15)
 	title.Font = Enum.Font.GothamBold
 	title.LayoutOrder = 1
 	local normal: { string } = {}
@@ -119,7 +122,7 @@ function ZonesPanel.render(body: Instance, state: any, _actions: any)
 		return (tonumber(a.order) or 0) < (tonumber(b.order) or 0)
 	end)
 	for index, biome in biomes do
-		biomeCard(body, biome, index)
+		biomeCard(body, biome, index, tonumber(state.level and state.level.level) or 1)
 	end
 	local luck = Ui.formatRate(tonumber(state.luck) or 1)
 	Ui.paragraph(body, `Drops dos chefes já com a sua sorte atual (x{luck}).`, 11, Ui.COLORS.muted).LayoutOrder =

@@ -10,6 +10,8 @@ local Ui = require(script.Parent:WaitForChild("Ui")) :: any
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Breeding = require(Shared:WaitForChild("Breeding")) :: any
 local Locale = require(Shared:WaitForChild("Locale")) :: any
+local ElementIcon = require(Shared:WaitForChild("ElementIcon")) :: any
+local SharedConfig = require(Shared:WaitForChild("Config")) :: any
 
 local MutationPanel = {}
 
@@ -251,6 +253,13 @@ local function renderPick(body: Instance, state: any, actions: any)
 			end
 			actions.refreshPanel()
 		end)
+		ElementIcon.attach(
+			button,
+			tostring(slime.elementId),
+			slime.secondaryElementId,
+			16,
+			SharedConfig
+		)
 		button.LayoutOrder = index
 		button.TextSize = 12
 		button.TextXAlignment = Enum.TextXAlignment.Left

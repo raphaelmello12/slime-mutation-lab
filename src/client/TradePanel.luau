@@ -8,6 +8,12 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Ui = require(script.Parent:WaitForChild("Ui")) :: any
 local PotentialView = require(script.Parent:WaitForChild("PotentialView")) :: any
+local ElementIcon = require(
+	game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("ElementIcon")
+) :: any
+local SharedConfig = require(
+	game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Config")
+) :: any
 
 local Locale = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Locale")) :: any
 
@@ -41,13 +47,14 @@ local function slimeLine(parent: Instance, slime: any, order: number)
 	if slime.mutant then
 		table.insert(parts, "MUTANTE")
 	end
-	local line = Ui.paragraph(
-		parent,
-		"• " .. table.concat(parts, " · "),
-		13,
-		Ui.colorFrom(slime.rarityColor)
-	)
+	-- Rodada 7: nível do jogador necessário para pôr no time de batalha.
+	if slime.teamLevel ~= nil then
+		table.insert(parts, Locale.t("level.need", { level = slime.teamLevel }))
+	end
+	local line =
+		Ui.paragraph(parent, table.concat(parts, " · "), 13, Ui.colorFrom(slime.rarityColor))
 	line.LayoutOrder = order
+	ElementIcon.attach(line, tostring(slime.elementId), slime.secondaryElementId, 14, SharedConfig)
 	-- Rodada 6: IVs reais vindos do servidor (nota + os 6 atributos).
 	if type(slime.ivs) == "table" then
 		local ivLine = Ui.paragraph(
@@ -161,12 +168,16 @@ local function renderActive(body: Instance, state: any, trade: any, actions: any
 			else ""
 		local blocked = locked or slime.incubating == true
 		local text =
-			`{if offered[slime.uid] then "[x] " else ""}[{slime.grade or "?"}] {slime.label} {slime.starsText or ""} · {slime.rarityName}{reason}`
+			`{if offered[slime.uid] then "[x] " else ""}[{slime.grade or "?"}] {slime.label} {slime.starsText or ""} · {slime.rarityName} · {Locale.t(
+				"level.need",
+				{ level = slime.teamLevel or 1 }
+			)}{reason}`
 		local kind = if offered[slime.uid]
 			then "primary"
 			elseif blocked then "disabled"
 			else "normal"
-		local button = Ui.button(edit, text, kind, UDim2.new(1, 0, 0, 28), function()
+		local button
+		button = Ui.button(edit, text, kind, UDim2.new(1, 0, 0, 28), function()
 			if blocked and not offered[slime.uid] then
 				actions.toast(
 					if locked
@@ -184,6 +195,13 @@ local function renderActive(body: Instance, state: any, trade: any, actions: any
 			end
 			actions.trade("offer", offer)
 		end)
+		ElementIcon.attach(
+			button,
+			tostring(slime.elementId),
+			slime.secondaryElementId,
+			14,
+			SharedConfig
+		)
 		button.TextSize = 12
 		button.TextXAlignment = Enum.TextXAlignment.Left
 		button.LayoutOrder = 10 + index

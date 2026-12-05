@@ -490,6 +490,9 @@ function Snapshot.dex(data: any, config: any): any
 			elementName = if element ~= nil then element.displayName else slime.elementId,
 			elementOrder = if element ~= nil then element.order else 99,
 			secondaryName = if second ~= nil then second.displayName else "",
+			secondaryElementId = slime.secondaryElementId or "",
+			-- Rodada 7: espécie de evento sazonal (categoria "Eventos" na Slimedex).
+			eventId = slime.eventId or "",
 			rarityName = if rarity ~= nil then rarity.displayName else slime.rarityId,
 			rarityColor = if rarity ~= nil then rarity.color else { 255, 255, 255 },
 			rarityOrder = if rarity ~= nil then rarity.order else 0,

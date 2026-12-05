@@ -31,6 +31,8 @@ local actionsRef: any = nil
 local movesLabel: TextLabel? = nil
 local popupHolder: Frame? = nil
 local config: any = nil
+local ElementIcon =
+	require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("ElementIcon")) :: any
 
 local function getConfig(): any
 	if config == nil then
@@ -232,6 +234,8 @@ local function build(payload: any)
 		holder.Size = width
 		Ui.list(holder, 0)
 		teamBars[unit.key] = bar(holder, 1, Color3.fromRGB(90, 200, 120), 18)
+		-- Rodada 7: ícone do elemento de cada slime do time.
+		ElementIcon.attach(teamBars[unit.key].text, tostring(unit.elementId), nil, 14, getConfig())
 	end
 
 	if payload.kind == "wild" then
@@ -275,6 +279,18 @@ local function update(payload: any)
 	local kindText = if payload.kind == "boss" then "Chefe" else "Luta"
 	(title :: TextLabel).Text = `{superText}{kindText}: {tostring(enemy.name)} ({about})`
 	(title :: TextLabel).TextColor3 = Ui.colorFrom(enemy.rarityColor)
+	-- Rodada 7: ícone(s) do elemento do inimigo à esquerda do nome.
+	local iconKey = `{tostring(enemy.elementId)}|{tostring(enemy.secondaryElementId)}`
+	if (title :: TextLabel):GetAttribute("Icones") ~= iconKey then
+		(title :: TextLabel):SetAttribute("Icones", iconKey)
+		ElementIcon.attach(
+			title :: TextLabel,
+			tostring(enemy.elementId),
+			enemy.secondaryElementId,
+			18,
+			getConfig()
+		)
+	end
 
 	local view = payload.view or {}
 	if payload.status == "stunned" then

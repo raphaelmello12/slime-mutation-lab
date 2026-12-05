@@ -8,6 +8,12 @@
 
 local Ui = require(script.Parent:WaitForChild("Ui")) :: any
 local PotentialView = require(script.Parent:WaitForChild("PotentialView")) :: any
+local ElementIcon = require(
+	game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("ElementIcon")
+) :: any
+local SharedConfig = require(
+	game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Config")
+) :: any
 local Locale = require(
 	game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Locale")
 ) :: any
@@ -123,6 +129,13 @@ local function chooser(body: Instance, state: any, actions: any)
 			end
 		)
 		button.LayoutOrder = index
+		ElementIcon.attach(
+			button,
+			tostring(slime.elementId),
+			slime.secondaryElementId,
+			16,
+			SharedConfig
+		)
 		button.TextSize = 12
 		button.TextXAlignment = Enum.TextXAlignment.Left
 		button.TextColor3 = Ui.colorFrom(slime.rarityColor)
@@ -210,6 +223,13 @@ local function details(body: Instance, state: any, actions: any)
 			)
 			button.LayoutOrder = 4 + index
 			button.TextSize = 12
+			ElementIcon.attach(
+				button,
+				tostring(partner.elementId),
+				partner.secondaryElementId,
+				14,
+				SharedConfig
+			)
 		end
 	end
 	if partnerUid == nil or table.find(partners, partnerUid) == nil then

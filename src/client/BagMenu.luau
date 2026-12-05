@@ -8,6 +8,9 @@
 local Ui = require(script.Parent:WaitForChild("Ui")) :: any
 local SlimeVisual = require(script.Parent:WaitForChild("SlimeVisual")) :: any
 local PotentialView = require(script.Parent:WaitForChild("PotentialView")) :: any
+local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local ElementIcon = require(Shared:WaitForChild("ElementIcon")) :: any
+local Locale = require(Shared:WaitForChild("Locale")) :: any
 
 local BagMenu = {}
 
@@ -31,7 +34,7 @@ local function signature(state: any): string
 				","
 			)}:{tostring(slime.auraId)}:{tostring(slime.stars)}:{tostring(visual.mutationId)}:{tostring(
 				slime.label
-			)}:{tostring(slime.incubating)}:{tostring(slime.grade)}:{tostring(
+			)}:{tostring(slime.incubating)}:{tostring(slime.canBattle)}:{tostring(slime.grade)}:{tostring(
 				slime.potential and slime.potential.average
 			)}`
 		)
@@ -74,6 +77,11 @@ local function row(parent: Instance, slime: any, order: number, teamSize: number
 	grade.Position = UDim2.fromOffset(42, 50)
 	grade.ZIndex = 3
 
+	-- Rodada 7: ícone(s) do elemento à esquerda do nome.
+	local secondary = tostring(slime.secondaryElementId or "")
+	local icons = ElementIcon.row(card, tostring(slime.elementId), secondary, 16, config, 3)
+	icons.Position = UDim2.fromOffset(76, 5)
+	local iconWidth = if secondary ~= "" then 38 else 20
 	local name = Ui.label(
 		card,
 		`{tostring(slime.label or slime.displayName)} {tostring(slime.starsText or "")}`,
@@ -81,8 +89,8 @@ local function row(parent: Instance, slime: any, order: number, teamSize: number
 		Ui.colorFrom(slime.rarityColor)
 	)
 	name.Font = Enum.Font.GothamBold
-	name.Position = UDim2.fromOffset(76, 4)
-	name.Size = UDim2.new(1, -82, 0, 18)
+	name.Position = UDim2.fromOffset(76 + iconWidth, 4)
+	name.Size = UDim2.new(1, -82 - iconWidth, 0, 18)
 	name.TextTruncate = Enum.TextTruncate.AtEnd
 
 	local auras: { string } = {}
@@ -96,7 +104,17 @@ local function row(parent: Instance, slime: any, order: number, teamSize: number
 	if #auras > 0 then
 		detail ..= ` · aura {table.concat(auras, " + ")}`
 	end
-	local info = Ui.label(card, detail, 11, Ui.COLORS.muted)
+	-- Rodada 7: cadeado com o nível do JOGADOR para lutar (acompanha, mas não luta).
+	local locked = slime.canBattle == false
+	if locked then
+		detail = `{Locale.t("level.locked", { level = slime.teamLevel })} · {detail}`
+	end
+	local info = Ui.label(
+		card,
+		detail,
+		11,
+		if locked then Color3.fromRGB(255, 170, 110) else Ui.COLORS.muted
+	)
 	info.Position = UDim2.fromOffset(76, 22)
 	info.Size = UDim2.new(1, -82, 0, 16)
 	info.TextTruncate = Enum.TextTruncate.AtEnd
@@ -114,6 +132,9 @@ local function row(parent: Instance, slime: any, order: number, teamSize: number
 			return
 		end
 		actionsRef.setTeam(uid)
+		if locked and not follow then
+			actionsRef.toast(Locale.t("level.lockedHint", { level = slime.teamLevel }))
+		end
 	end)
 	followButton.Position = UDim2.fromOffset(76, 42)
 	followButton.TextSize = 12

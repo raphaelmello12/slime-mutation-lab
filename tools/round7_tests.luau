@@ -6,7 +6,7 @@ local Power = require("../src/shared/Power")
 local PlayerLevel = require("../src/shared/PlayerLevel")
 local Migrations = require("../src/shared/Migrations")
 
-return function(test: any, eq: any, close: any, config: any)
+return function(test: any, eq: any, _close: any, config: any)
 	test("rodada 7: curva do jogador bate com as âncoras do Raphael", function()
 		local anchors = {
 			[5] = 740,

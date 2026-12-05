@@ -36,6 +36,7 @@ local ProfilePanel = require(script.Parent:WaitForChild("ProfilePanel")) :: any
 local RankingPanel = require(script.Parent:WaitForChild("RankingPanel")) :: any
 local SettingsPanel = require(script.Parent:WaitForChild("SettingsPanel")) :: any
 local Nameplates = require(script.Parent:WaitForChild("Nameplates")) :: any
+local LevelHud = require(script.Parent:WaitForChild("LevelHud")) :: any
 local Locale = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Locale")) :: any
 
 local Hud = {}
@@ -130,12 +131,14 @@ function Hud.mount(remotes: any)
 	stats.Size = UDim2.fromScale(1, 1)
 	stats.TextXAlignment = Enum.TextXAlignment.Center
 	stats.Font = Enum.Font.GothamBold
+	-- Rodada 7: nível do jogador e barra de XP logo abaixo do status.
+	LevelHud.mount(gui, top)
 
 	-- Aviso (mensagens do servidor).
 	local toast = Ui.label(gui, "", 15, Ui.COLORS.ink)
 	toast.Name = "Aviso"
 	toast.AnchorPoint = Vector2.new(0.5, 0)
-	toast.Position = UDim2.new(0.5, 0, 0, 52)
+	toast.Position = UDim2.new(0.5, 0, 0, 68)
 	toast.Size = UDim2.fromOffset(640, 0)
 	toast.AutomaticSize = Enum.AutomaticSize.Y
 	toast.TextXAlignment = Enum.TextXAlignment.Center
@@ -354,6 +357,9 @@ function Hud.mount(remotes: any)
 			state.trade = tradeState
 		end
 		renderStats()
+		if state ~= nil then
+			LevelHud.render(state)
+		end
 		renderPanel()
 		markClaimable()
 		affordKey = eggAffordKey()
@@ -707,6 +713,10 @@ function Hud.mount(remotes: any)
 	remotes.battle.OnClientEvent:Connect(function(payload: any)
 		BattleUi.render(payload)
 	end)
+
+	if remotes.levelUp ~= nil then
+		remotes.levelUp.OnClientEvent:Connect(LevelHud.levelUp)
+	end
 
 	remotes.state.OnClientEvent:Connect(function(payload: any)
 		if type(payload) ~= "table" then

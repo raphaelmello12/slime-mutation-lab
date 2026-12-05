@@ -4,6 +4,12 @@
 -- raridade e se você já teve uma. Mutantes mostram de quais elementos nascem.
 
 local Ui = require(script.Parent:WaitForChild("Ui")) :: any
+local ElementIcon = require(
+	game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("ElementIcon")
+) :: any
+local SharedConfig = require(
+	game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Config")
+) :: any
 local Locale = require(
 	game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Locale")
 ) :: any
@@ -61,7 +67,11 @@ function SlimedexPanel.render(body: Instance, state: any, actions: any)
 	local groups: { [string]: { any } } = {}
 	local order: { string } = {}
 	for _, row in dex.rows do
-		local key = if row.mutant then "Mutantes" else tostring(row.elementName)
+		-- Rodada 7: espécies de evento sazonal ficam na categoria "Eventos".
+		local key = if row.eventId ~= nil and row.eventId ~= ""
+			then "Eventos"
+			elseif row.mutant then "Mutantes"
+			else tostring(row.elementName)
 		if groups[key] == nil then
 			groups[key] = {}
 			table.insert(order, key)
@@ -92,6 +102,16 @@ function SlimedexPanel.render(body: Instance, state: any, actions: any)
 				if row.seen then Ui.colorFrom(row.rarityColor) else Ui.COLORS.muted
 			)
 			line.LayoutOrder = position
+			-- Rodada 7: ícone(s) do elemento (só de espécie já vista).
+			if row.seen then
+				ElementIcon.attach(
+					line,
+					tostring(row.elementId),
+					row.secondaryElementId,
+					14,
+					SharedConfig
+				)
+			end
 		end
 	end
 end

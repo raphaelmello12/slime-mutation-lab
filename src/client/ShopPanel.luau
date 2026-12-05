@@ -15,11 +15,23 @@ local function section(body: Instance, title: string, order: number)
 	label.LayoutOrder = order
 end
 
-local function chargeCard(body: Instance, charge: any, order: number, actions: any)
+local function chargeCard(
+	body: Instance,
+	charge: any,
+	order: number,
+	actions: any,
+	playerLevel: number
+)
 	local card = Ui.card(body, tostring(charge.id), order)
 	local chargeId = tostring(charge.id)
 	local selected = actions.getSelectedCharge() == chargeId
 	local titleText = `{tostring(charge.displayName)} · você tem {charge.owned or 0}`
+	-- Rodada 7: carga melhor libera pelo nível do jogador.
+	local needed = tonumber(charge.requiredLevel) or 1
+	local levelLocked = playerLevel < needed
+	if levelLocked then
+		titleText ..= ` · {Locale.t("level.locked", { level = needed })}`
+	end
 	local title = Ui.label(card, titleText, 15)
 	title.Font = Enum.Font.GothamBold
 	title.LayoutOrder = 1
@@ -52,7 +64,15 @@ local function chargeCard(body: Instance, charge: any, order: number, actions: a
 		actions.selectCharge(chargeId)
 	end)
 	local softCost = tonumber(charge.softCost) or 0
-	if softCost > 0 then
+	if softCost > 0 and levelLocked then
+		Ui.button(
+			row,
+			Locale.t("level.chargeLocked", { level = needed }),
+			"disabled",
+			half,
+			function() end
+		)
+	elseif softCost > 0 then
 		Ui.button(row, `Comprar 1 por {Ui.formatCoins(softCost)}`, "normal", half, function()
 			actions.buyCharge(chargeId)
 		end)
@@ -106,7 +126,13 @@ function ShopPanel.render(body: Instance, state: any, actions: any)
 	if type(state.charges) == "table" then
 		for _, charge in state.charges do
 			if type(charge) == "table" then
-				chargeCard(body, charge, nextOrder(), actions)
+				chargeCard(
+					body,
+					charge,
+					nextOrder(),
+					actions,
+					tonumber(state.level and state.level.level) or 1
+				)
 			end
 		end
 	end
@@ -134,7 +160,17 @@ function ShopPanel.render(body: Instance, state: any, actions: any)
 	Ui.paragraph(tools, shelfLine, 14).LayoutOrder = 3
 	local shelfCost = tonumber(state.shelfUpgradeCost) or 0
 	local shelfRow = Ui.row(tools, 4, 32)
-	if shelfCost > 0 then
+	local shelfLevel = tonumber(state.shelfNextLevel) or 1
+	local myLevel = tonumber(state.level and state.level.level) or 1
+	if shelfCost > 0 and myLevel < shelfLevel then
+		Ui.button(
+			shelfRow,
+			Locale.t("level.zoneLocked", { level = shelfLevel }),
+			"disabled",
+			UDim2.fromScale(1, 1),
+			function() end
+		)
+	elseif shelfCost > 0 then
 		local text = `Ampliar prateleira por {Ui.formatCoins(shelfCost)}`
 		Ui.button(shelfRow, text, "normal", UDim2.fromScale(1, 1), function()
 			actions.upgradeShelf()

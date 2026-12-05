@@ -204,6 +204,10 @@ function Remotes.start()
 	-- Rodada 6.
 	ensureEvent(folder, "Rewards")
 	ensureEvent(folder, "Train")
+	-- Rodada 7: level up (servidor → cliente), viagem rápida e ações do evento sazonal.
+	ensureEvent(folder, "NivelSubiu")
+	ensureEvent(folder, "Travel")
+	ensureEvent(folder, "EventAction")
 	-- Só existem no Studio: creditam produto/gamepass sem Robux para testar a loja.
 	for _, name in { "SimulatePurchase", "SimulatePass" } do
 		local simulate = folder:FindFirstChild(name)
