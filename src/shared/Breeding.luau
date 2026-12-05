@@ -251,7 +251,6 @@ function Breeding.collect(
 		uid = uid,
 		slimeId = slimeId,
 		mutations = {},
-		level = 1,
 		obtainedAt = now,
 		auraId = auraId,
 		inFlask = true,

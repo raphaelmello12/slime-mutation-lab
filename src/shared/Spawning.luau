@@ -153,16 +153,17 @@ function Spawning.roll(
 	return RNG.roll(normal, 1, rng), false
 end
 
--- Nível do selvagem: o do bioma, mais o bônus se for super raro.
-function Spawning.level(encounter: any, superRare: boolean, config: any): number
-	local level = if type(encounter.level) == "number" then encounter.level else 1
+-- Dificuldade do selvagem (rodada 7; não é nível de slime): a do bioma, mais o
+-- bônus se for super raro.
+function Spawning.difficulty(encounter: any, superRare: boolean, config: any): number
+	local difficulty = if type(encounter.difficulty) == "number" then encounter.difficulty else 0
 	if superRare then
-		local bonus = config.Hunting.superRare.levelBonus
+		local bonus = config.Hunting.superRare.difficultyBonus
 		if type(bonus) == "number" then
-			level += bonus
+			difficulty += bonus
 		end
 	end
-	return level
+	return difficulty
 end
 
 return Spawning

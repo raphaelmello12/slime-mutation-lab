@@ -78,7 +78,6 @@ local function slimeCard(body: Instance, slime: any, order: number, state: any, 
 
 	local details: { string } = {
 		tostring(slime.elementName),
-		`nível {tostring(slime.level or 1)}`,
 		`Poder {tostring(slime.power or 0)}`,
 		if slime.onShelf == true
 			then `rende +{Ui.formatRate(tonumber(slime.flaskPerMinute) or 0)}/min na prateleira`

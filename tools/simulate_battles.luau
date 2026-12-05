@@ -11,12 +11,12 @@ local Battle = require("../src/shared/Battle")
 
 local samples = tonumber(process.args[1]) or 200
 
-local function mine(slimeId: string, stars: number?, level: number?, ivs: any?): any
+-- Rodada 7: slime não tem nível; o 3º argumento é ignorado (mantido p/ as chamadas antigas).
+local function mine(slimeId: string, stars: number?, _level: number?, ivs: any?): any
 	return {
 		uid = slimeId,
 		slimeId = slimeId,
 		mutations = {},
-		level = level or 1,
 		stars = stars or 0,
 		ivs = ivs,
 	}
@@ -50,9 +50,9 @@ local function run(label: string, players: () -> { any }, enemies: () -> { any }
 	return wins / samples, rounds / samples
 end
 
-local function wild(slimeId: string, level: number): () -> { any }
+local function wild(slimeId: string, difficulty: number): () -> { any }
 	return function()
-		return { Battle.wildFighter(slimeId, level, config) }
+		return { Battle.wildFighter(slimeId, difficulty, config) }
 	end
 end
 
@@ -88,28 +88,28 @@ record(
 	"fogo_planta",
 	"Brasinha vs Folhinha (vantagem de tipo)",
 	starter,
-	wild("slime_planta_01", 1)
+	wild("slime_planta_01", 0)
 )
-record("fogo_agua", "Brasinha vs Gotícula (desvantagem)", starter, wild("slime_agua_01", 1))
-record("fogo_normal", "Brasinha vs Gelatino (neutro)", starter, wild("slime_normal_01", 1))
+record("fogo_agua", "Brasinha vs Gotícula (desvantagem)", starter, wild("slime_agua_01", 0))
+record("fogo_normal", "Brasinha vs Gelatino (neutro)", starter, wild("slime_normal_01", 0))
 record("pedra_eletrico", "Pedra comum vs Elétrico comum", function()
 	return team({ mine("slime_pedra_01") })
-end, wild("slime_eletrico_01", 1))
+end, wild("slime_eletrico_01", 0))
 record("lutador_fantasma", "Lutador comum vs Fantasma comum", function()
 	return team({ mine("slime_lutador_01") })
-end, wild("slime_fantasma_01", 1))
+end, wild("slime_fantasma_01", 0))
 record("psiquico_lutador", "Psíquico comum vs Lutador comum", function()
 	return team({ mine("slime_psiquico_01") })
-end, wild("slime_lutador_01", 1))
+end, wild("slime_lutador_01", 0))
 print("")
 print("Inicial sozinho vs selvagens da Clareira")
-record("starter_z1", "Brasinha vs Gelatino nv 1", starter, wild("slime_normal_01", 1))
-record("starter_z1b", "Brasinha vs Fagulho nv 3", starter, wild("slime_fogo_02", 3))
+record("starter_z1", "Brasinha vs Gelatino dif 0", starter, wild("slime_normal_01", 0))
+record("starter_z1b", "Brasinha vs Fagulho dif 2", starter, wild("slime_fogo_02", 2))
 print("")
 print("Trio comum vs selvagens")
-record("trio_lvl3", "Trio comum vs Incomum nv 3", trio, wild("slime_normal_02", 3))
-record("trio_lvl5", "Trio comum vs Raro nv 5", trio, wild("slime_terra_02", 5))
-record("trio_epic", "Trio comum vs Épico nv 7 (super raro)", trio, wild("slime_fogo_04", 7))
+record("trio_lvl3", "Trio comum vs Incomum dif 2", trio, wild("slime_normal_02", 2))
+record("trio_lvl5", "Trio comum vs Raro dif 4", trio, wild("slime_terra_02", 4))
+record("trio_epic", "Trio comum vs Épico nv 7 (super raro)", trio, wild("slime_fogo_04", 6))
 print("")
 print("Time médio (Épico 2★ + 2 Incomuns) vs chefes")
 for _, encounter in config.Encounters do
@@ -134,10 +134,10 @@ local function trainer(id: string): () -> { any }
 				uid = `t{index}`,
 				slimeId = member[1],
 				mutations = {},
-				level = member[2],
 				stars = member[3],
 				ivs = { hp = iv, atk = iv, def = iv, spAtk = iv, spDef = iv, spd = iv },
 			}, config, `t{index}`)
+			fighter.difficulty = member[2]
 			fighter.side = "enemy"
 			table.insert(list, fighter)
 		end

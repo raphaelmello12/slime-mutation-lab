@@ -36,14 +36,13 @@ local function potentialInfo(
 	config: any,
 	slime: any,
 	definition: any,
-	level: number,
 	mutations: { string },
 	stars: number
 ): any
 	local ivs = Potential.of(slime)
 	local stats = Power.effectiveStats(
 		definition.baseStats,
-		level,
+		0,
 		definition.rarityId,
 		mutations,
 		config,
@@ -325,7 +324,6 @@ function Snapshot.biomes(config: any, luck: number): { any }
 				id = biome.id,
 				displayName = biome.displayName,
 				order = biome.order,
-				level = encounter.level,
 				elementNames = elementNames,
 				spawns = rows,
 				bossEncounterId = biome.bossEncounterId,
@@ -340,7 +338,6 @@ function Snapshot.biomes(config: any, luck: number): { any }
 		if boss ~= nil then
 			entry.boss = {
 				displayName = boss.displayName,
-				level = boss.level,
 				respawnSeconds = boss.boss.respawnSeconds,
 				capturable = false,
 				drops = dropRows(boss.drops, luck),
@@ -612,21 +609,20 @@ function Snapshot.build(data: any, config: any, luck: number, _pending: any, ext
 		local element = if definition ~= nil then config.elementsById[definition.elementId] else nil
 		local aura = if type(slime.auraId) == "string" then config.aurasById[slime.auraId] else nil
 		local mutations = if type(slime.mutations) == "table" then slime.mutations else {}
-		local level = if type(slime.level) == "number" then slime.level else 1
 		local poder = 0
 		local stars = Fusion.starsOf(slime)
 		local potential = nil
 		if definition ~= nil then
 			poder = Power.of(
 				definition.baseStats,
-				level,
+				0,
 				definition.rarityId,
 				mutations,
 				config,
 				stars,
 				Potential.of(slime)
 			)
-			potential = potentialInfo(config, slime, definition, level, mutations, stars)
+			potential = potentialInfo(config, slime, definition, mutations, stars)
 		end
 		local row = {
 			uid = slime.uid,
@@ -641,7 +637,6 @@ function Snapshot.build(data: any, config: any, luck: number, _pending: any, ext
 			rarityColor = if rarity ~= nil then rarity.color else { 255, 255, 255 },
 			mutations = mutations,
 			mutationNames = mutationNames(mutations, config),
-			level = level,
 			incomePerSecond = Income.slimePerSecond(slime, config.slimesById, config.mutationsById),
 			power = poder,
 			auraId = if type(slime.auraId) == "string" then slime.auraId else "",

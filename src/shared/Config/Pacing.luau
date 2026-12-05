@@ -19,22 +19,22 @@ local Pacing = {
 	gunLevel = 3,
 	-- Time de referência do jogador normal (para a duração das lutas).
 	referenceTeam = {
-		{ slimeId = "slime_fogo_02", level = 5, stars = 1 },
-		{ slimeId = "slime_agua_02", level = 5, stars = 1 },
-		{ slimeId = "slime_planta_03", level = 5, stars = 2 },
+		{ slimeId = "slime_fogo_02", stars = 1 },
+		{ slimeId = "slime_agua_02", stars = 1 },
+		{ slimeId = "slime_planta_03", stars = 2 },
 	},
-	-- Time de quem já caça super raros (Lendário/Mítico): mais nível e estrelas.
+	-- Time de quem já caça super raros (Lendário/Mítico): mais raridade e estrelas.
 	lateTeam = {
-		{ slimeId = "slime_fogo_04", level = 10, stars = 2 },
-		{ slimeId = "slime_agua_04", level = 10, stars = 2 },
-		{ slimeId = "slime_fada_03", level = 10, stars = 3 },
+		{ slimeId = "slime_fogo_04", stars = 2 },
+		{ slimeId = "slime_agua_04", stars = 2 },
+		{ slimeId = "slime_fada_03", stars = 3 },
 	},
 	-- Inventário de referência (renda passiva do jogador normal na 1ª semana).
 	referenceInventory = {
-		{ rarityId = "Comum", count = 10, level = 3 },
-		{ rarityId = "Incomum", count = 5, level = 3 },
-		{ rarityId = "Raro", count = 2, level = 3 },
-		{ rarityId = "Epico", count = 1, level = 1 },
+		{ rarityId = "Comum", count = 10 },
+		{ rarityId = "Incomum", count = 5 },
+		{ rarityId = "Raro", count = 2 },
+		{ rarityId = "Epico", count = 1 },
 	},
 	-- Rodada 5: só a prateleira rende. Raridades expostas pelo jogador normal na
 	-- 1ª semana (3 slots base + 1 comprado).

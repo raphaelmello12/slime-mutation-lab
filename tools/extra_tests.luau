@@ -105,9 +105,9 @@ return function(test, eq, close, config)
 		)
 		local stats = config.slimesById.slime_normal_01.baseStats
 		-- 6 atributos × pesos, com IV neutro (50% = +10%): 64 × 1,1 = 70.
-		eq(Power.of(stats, 1, "Comum", {}, config), 70, "poder base")
-		local withMutation = Power.of(stats, 1, "Comum", { "Dourado" }, config)
-		eq(withMutation, Power.of(stats, 1, "Comum", { "Dourado" }, config), "estável")
+		eq(Power.of(stats, 0, "Comum", {}, config), 70, "poder base")
+		local withMutation = Power.of(stats, 0, "Comum", { "Dourado" }, config)
+		eq(withMutation, Power.of(stats, 0, "Comum", { "Dourado" }, config), "estável")
 		if withMutation <= 70 then
 			error("mutação deveria aumentar o poder")
 		end
@@ -119,7 +119,6 @@ return function(test, eq, close, config)
 				key = key,
 				name = key,
 				elementId = element,
-				level = 1,
 				rarityId = "Comum",
 				mutationIds = {},
 				baseStats = { hp = 80, atk = 20, def = 6, spd = if side == "player" then 30 else 8 },

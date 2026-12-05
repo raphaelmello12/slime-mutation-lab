@@ -18,7 +18,6 @@ local function slime(uid: string, slimeId: string?, inFlask: boolean?): any
 		uid = uid,
 		slimeId = slimeId or "slime_normal_01",
 		mutations = {},
-		level = 1,
 		obtainedAt = 0,
 		auraId = "",
 		inFlask = if inFlask == nil then true else inFlask,
@@ -233,7 +232,7 @@ return function(test, eq, close, config)
 		eq(#data.team, 1, "time só com a")
 		local d = data.inventory[3]
 		eq(#d.mutations, 1, "mutação desconhecida removida")
-		eq(d.level, 1, "nível padrão")
+		eq(d.level, nil, "sem nível de slime (rodada 7)")
 		eq(d.auraId, "", "aura padrão")
 		eq(d.inFlask, false, "frasco padrão")
 		eq(#ProfileData.sanitize(data, config, 3), 0, "segunda passada não muda nada")

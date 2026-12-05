@@ -3,8 +3,10 @@
 -- Fórmula de batalha e de Poder. Tudo aqui é placeholder.
 
 local Combat = {
-	-- Cada nível acima de 1 soma isso aos atributos efetivos, em fração.
-	levelGrowth = 0.08,
+	-- Rodada 7: não existe nível de slime no v1 (as estrelas fazem esse papel).
+	-- Só inimigos de NPC têm `difficulty` (selvagem da zona, chefe, treinador):
+	-- cada ponto soma isso aos atributos efetivos, em fração, e 1 ao termo de dano.
+	difficultyGrowth = 0.08,
 	-- Poder = piso da soma ponderada dos 6 atributos efetivos (rodada 6).
 	weights = {
 		hp = 0.5,
@@ -15,7 +17,7 @@ local Combat = {
 		spd = 1,
 	},
 	-- Rodada 6: fórmula de dano no estilo clássico.
-	--   nível de combate L = nível + rarityLevelBonus[raridade]
+	--   L = baseLevel + dificuldade (só NPC) + rarityLevelBonus[raridade]
 	--   base = (2 × L / 5 + 2) × poder do golpe × A / D / divisor + flat
 	--   dano = base × mesmo elemento (stab) × tipo × variação [varianceMin, varianceMax]
 	-- A/D = Ataque/Defesa (Físico) ou Poder Elemental/Resistência Elemental (Elemental),
@@ -23,6 +25,8 @@ local Combat = {
 	-- O bônus de raridade no nível mantém lutas entre Épicos tão curtas quanto entre
 	-- Comuns (o HP cresce com a raridade).
 	damage = {
+		-- Termo fixo da fórmula (não é nível de slime).
+		baseLevel = 1,
 		divisor = 25,
 		flat = 2,
 		stab = 1.25,

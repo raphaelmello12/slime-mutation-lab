@@ -131,7 +131,6 @@ local function hatch(player: Player, eggId: any)
 		uid = HttpService:GenerateGUID(false),
 		slimeId = result.slimeId,
 		mutations = result.mutations,
-		level = 1,
 		obtainedAt = os.time(),
 		auraId = "",
 		-- Todo slime do laboratório vive num frasco, então o chocado também pode ir à prateleira.

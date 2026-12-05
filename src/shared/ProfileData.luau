@@ -39,9 +39,8 @@ local function cleanSlime(slime: any, config: any)
 		end
 	end
 	slime.mutations = mutations
-	if type(slime.level) ~= "number" or slime.level < 1 or slime.level ~= slime.level then
-		slime.level = 1
-	end
+	-- Rodada 7: sem nível de slime no v1 (as estrelas fazem esse papel).
+	slime.level = nil
 	if type(slime.auraId) ~= "string" or config.aurasById[slime.auraId] == nil then
 		slime.auraId = ""
 	end

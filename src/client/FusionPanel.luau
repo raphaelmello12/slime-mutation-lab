@@ -81,7 +81,7 @@ local function rules(body: Instance, state: any)
 end
 
 local function slimeLine(slime: any): string
-	return `{slime.displayName} {slime.starsText} · nv {slime.level} · Poder {slime.power}`
+	return `{slime.displayName} {slime.starsText} · Poder {slime.power}`
 end
 
 local function chooser(body: Instance, state: any, actions: any)

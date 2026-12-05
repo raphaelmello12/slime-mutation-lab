@@ -327,10 +327,9 @@ test("renda, resto e teto offline", function()
 	local perSecond = Income.slimePerSecond({
 		slimeId = "slime_normal_01",
 		mutations = { "Dourado" },
-		level = 3,
 	}, config.slimesById, config.mutationsById)
 	local base = config.slimesById.slime_normal_01.baseIncome
-	close(perSecond, base * 2 * 3, 1e-12, "base * mutação * nível")
+	close(perSecond, base * 2, 1e-12, "base * mutação (sem nível de slime)")
 end)
 
 test("limite de pedidos", function()

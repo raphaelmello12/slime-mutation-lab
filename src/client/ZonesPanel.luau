@@ -61,8 +61,7 @@ end
 local function biomeCard(body: Instance, biome: any, order: number)
 	local card = Ui.card(body, tostring(biome.id), order)
 	local names = table.concat(biome.elementNames or {}, "/")
-	local title =
-		Ui.label(card, `{tostring(biome.displayName)} · {names} · nv {tostring(biome.level)}`, 15)
+	local title = Ui.label(card, `{tostring(biome.displayName)} · {names}`, 15)
 	title.Font = Enum.Font.GothamBold
 	title.LayoutOrder = 1
 	local normal: { string } = {}
@@ -100,7 +99,7 @@ local function biomeCard(body: Instance, biome: any, order: number)
 		local minutes = math.floor((tonumber(boss.respawnSeconds) or 0) / 60)
 		local line = Ui.paragraph(
 			card,
-			`Chefe: {boss.displayName} (nv {boss.level}) · não capturável · volta {minutes} min depois de vencido. `
+			`Chefe: {boss.displayName} · não capturável · volta {minutes} min depois de vencido. `
 				.. "Drop por vitória: "
 				.. table.concat(drops, ", ")
 				.. ".",

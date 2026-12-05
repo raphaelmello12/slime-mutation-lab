@@ -55,7 +55,6 @@ local function referenceTeam(): { any }
 				uid = `ref{index}`,
 				slimeId = entry.slimeId,
 				mutations = {},
-				level = entry.level,
 				stars = entry.stars,
 			}, config, `p{index}`)
 		)
@@ -64,13 +63,13 @@ local function referenceTeam(): { any }
 end
 
 -- Duração média (s) e taxa de vitória da luta contra `slimeId` no nível dado.
-local function fightStats(slimeId: string, level: number): (number, number)
+local function fightStats(slimeId: string, difficulty: number): (number, number)
 	local rounds, wins = 0, 0
 	local samples = 20
 	for seed = 1, samples do
 		local result = Battle.resolve(
 			referenceTeam(),
-			{ Battle.wildFighter(slimeId, level, config) },
+			{ Battle.wildFighter(slimeId, difficulty, config) },
 			seed * 7919,
 			config
 		)
@@ -174,10 +173,10 @@ local function prepareTarget(spec: any): Target
 			mostCommon = row.slimeId
 		end
 	end
-	local level = Spawning.level(encounter, superRare, config)
+	local level = Spawning.difficulty(encounter, superRare, config)
 	local visible = 1 - (1 - q) ^ biome.wildCount
 	local fightSeconds, targetWin = fightStats(spec.slimeId, level)
-	local otherSeconds = fightStats(mostCommon :: string, encounter.level)
+	local otherSeconds = fightStats(mostCommon :: string, encounter.difficulty)
 	-- Chefe que dropa a espécie (ex.: exclusivo da caverna).
 	local boss, bossSeconds, bossWin = nil, 0, 0
 	for _, candidate in config.Encounters do

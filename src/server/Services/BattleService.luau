@@ -67,7 +67,7 @@ type Session = {
 	slimeId: string,
 	rarityId: string,
 	superRare: boolean,
-	level: number,
+	difficulty: number,
 	stunnedUntil: number,
 	lastShot: number,
 	throwsLeft: number,
@@ -156,7 +156,6 @@ local function applyDrop(player: Player, data: any, entry: any): string
 			uid = HttpService:GenerateGUID(false),
 			slimeId = entry.slimeId,
 			mutations = {},
-			level = 1,
 			obtainedAt = os.time(),
 			auraId = "",
 			inFlask = true,
@@ -238,7 +237,6 @@ local function battlePayload(player: Player, session: Session, note: string?): a
 			rarityColor = if rarity ~= nil then rarity.color else { 255, 255, 255 },
 			elementName = if element ~= nil then element.displayName else "",
 			elementColor = if element ~= nil then element.color else nil,
-			level = session.level,
 			superRare = session.superRare,
 			hpFraction = enemyHp,
 		},
@@ -459,7 +457,7 @@ local function newSession(kind: string, encounter: any, sim: any, at: Vector3): 
 		slimeId = "",
 		rarityId = "",
 		superRare = false,
-		level = encounter.level,
+		difficulty = encounter.difficulty,
 		stunnedUntil = 0,
 		lastShot = 0,
 		throwsLeft = Config.Hunting.throwsPerFight or 1,
@@ -481,14 +479,14 @@ function BattleService.fightWild(player: Player, wild: any)
 	end
 	local encounter = Config.encountersById[wild.encounterId]
 	local seed = Random.new():NextInteger(1, 2147483646)
-	local enemy = Battle.wildFighter(wild.slimeId, wild.level, Config)
+	local enemy = Battle.wildFighter(wild.slimeId, wild.difficulty, Config)
 	local sim = Battle.newSim(partyOf(data), { enemy }, seed, Config)
 	local session = newSession("wild", encounter, sim, wild.body.Position)
 	session.wild = wild
 	session.slimeId = wild.slimeId
 	session.rarityId = Config.slimesById[wild.slimeId].rarityId
 	session.superRare = wild.superRare
-	session.level = wild.level
+	session.difficulty = wild.difficulty
 	sessions[player] = session
 	Progress.record(player, "battle_start", { kind = "wild" })
 	WorldService.engageWild(wild, player.DisplayName)
@@ -537,11 +535,11 @@ function BattleService.fightTrainer(player: Player, trainer: any, at: Vector3): 
 		local iv = member[4] or 50
 		local fighter = Battle.fighterFromSlime({
 			slimeId = member[1],
-			level = member[2],
 			stars = member[3],
 			mutations = {},
 			ivs = { hp = iv, atk = iv, def = iv, spAtk = iv, spDef = iv, spd = iv },
 		}, Config, `t{index}`)
+		fighter.difficulty = member[2]
 		fighter.side = "enemy"
 		fighter.capturable = false
 		table.insert(enemies, fighter)
@@ -552,7 +550,7 @@ function BattleService.fightTrainer(player: Player, trainer: any, at: Vector3): 
 	local session = newSession("trainer", {
 		id = trainer.id,
 		displayName = trainer.displayName,
-		level = trainer.team[1][2],
+		difficulty = trainer.team[1][2],
 		elementId = if first ~= nil then first.elementId else "Normal",
 		drops = {},
 	}, sim, at)
@@ -666,7 +664,6 @@ local function attemptCapture(player: Player, chargeId: any)
 		uid = HttpService:GenerateGUID(false),
 		slimeId = session.slimeId,
 		mutations = {},
-		level = session.level,
 		obtainedAt = os.time(),
 		auraId = auraId,
 		inFlask = true,

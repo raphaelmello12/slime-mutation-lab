@@ -46,8 +46,8 @@ local Hunting = {
 		-- Captura do super raro = base da raridade × isto
 		-- (Lendário 0,7% × 0,45 ≈ 0,3% derrotado; Mítico ≈ 0,14%).
 		captureMultiplier = 0.45,
-		-- O super raro nasce com nível do bioma + isto.
-		levelBonus = 3,
+		-- O super raro nasce com a dificuldade do bioma + isto (não é nível de slime).
+		difficultyBonus = 3,
 	},
 	biomes = {
 		{

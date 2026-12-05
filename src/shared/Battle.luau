@@ -26,7 +26,8 @@ local SkillRules = load("SkillRules")
 
 local Battle = {}
 
--- Dano no estilo clássico. `level` é o nível de combate (nível + bônus da raridade).
+-- Dano no estilo clássico. `level` é o termo L da fórmula (Battle.combatLevel):
+-- base fixa + bônus da raridade (+ dificuldade, só em inimigo de NPC). Sem nível de slime.
 function Battle.damage(
 	level: number,
 	power: number,
@@ -47,18 +48,20 @@ function Battle.damage(
 	return math.max(1, math.floor(base * stab * typeMultiplier * variance))
 end
 
--- Nível de combate: nível do slime + bônus da raridade (Config/Combat.damage).
-function Battle.combatLevel(level: number?, rarityId: string, config: any): number
+-- Termo L: base fixa + bônus da raridade + dificuldade do NPC (Config/Combat.damage).
+function Battle.combatLevel(difficulty: number?, rarityId: string, config: any): number
 	local damage = config.Combat.damage or {}
 	local bonus = (damage.rarityLevelBonus or {})[rarityId] or 0
-	return math.max(1, (if type(level) == "number" then level else 1) + bonus)
+	local base = if type(damage.baseLevel) == "number" then damage.baseLevel else 1
+	local extra = if type(difficulty) == "number" and difficulty > 0 then difficulty else 0
+	return math.max(1, base + extra + bonus)
 end
 
 local function makeUnit(source: any, config: any): any
 	local stars = if type(source.stars) == "number" then source.stars else 0
 	local stats = Power.effectiveStats(
 		source.baseStats,
-		source.level,
+		source.difficulty,
 		source.rarityId,
 		source.mutationIds,
 		config,
@@ -77,7 +80,7 @@ local function makeUnit(source: any, config: any): any
 		spAtk = stats.spAtk,
 		spDef = stats.spDef,
 		spd = stats.spd,
-		combatLevel = Battle.combatLevel(source.level, source.rarityId, config),
+		combatLevel = Battle.combatLevel(source.difficulty, source.rarityId, config),
 		maxHp = math.max(1, stats.hp),
 		hp = math.max(1, stats.hp),
 		poder = Power.value(stats, config.Combat.weights),
@@ -102,7 +105,7 @@ function Battle.fighterFromSlime(instance: any, config: any, key: string): any
 		key = key,
 		name = definition.displayName,
 		elementId = definition.elementId,
-		level = instance.level,
+		difficulty = 0,
 		rarityId = definition.rarityId,
 		mutationIds = instance.mutations,
 		baseStats = definition.baseStats,
@@ -125,13 +128,13 @@ function Battle.teamFromInventory(inventory: { any }, config: any, size: number?
 	return team
 end
 
-function Battle.wildFighter(slimeId: string, level: number, config: any, ivs: any?): any
+function Battle.wildFighter(slimeId: string, difficulty: number, config: any, ivs: any?): any
 	local definition = config.slimesById[slimeId]
 	return {
 		key = "wild",
 		name = definition.displayName,
 		elementId = definition.elementId,
-		level = level,
+		difficulty = difficulty,
 		rarityId = definition.rarityId,
 		mutationIds = {},
 		baseStats = definition.baseStats,
@@ -146,7 +149,7 @@ function Battle.bossFighter(encounter: any): any
 		key = "boss",
 		name = encounter.displayName,
 		elementId = encounter.elementId,
-		level = encounter.level,
+		difficulty = encounter.difficulty,
 		rarityId = encounter.rarityId,
 		mutationIds = {},
 		baseStats = encounter.baseStats,

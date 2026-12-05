@@ -26,7 +26,7 @@ export type Wild = {
 	encounterId: string,
 	slimeId: string,
 	superRare: boolean,
-	level: number,
+	difficulty: number,
 	model: Model,
 	body: BasePart,
 	prompt: ProximityPrompt,
@@ -216,8 +216,7 @@ local function buildGround(folder: Folder)
 	)
 	local lines: { string } = { "ZONAS DE CAÇA" }
 	for _, biome in Config.Hunting.biomes do
-		local encounter = Config.encountersById[biome.encounterId]
-		table.insert(lines, `{biome.displayName} · nv {encounter.level}`)
+		table.insert(lines, `{biome.displayName} · Zona {biome.order}`)
 	end
 	local board = block(
 		folder,
@@ -614,7 +613,6 @@ local function buildPortal(parent: Instance, biome: any)
 		)
 	)
 	glow.Transparency = 0.55
-	local encounter = Config.encountersById[biome.encounterId]
 	local names: { string } = {}
 	for _, elementId in biome.elementIds do
 		local element = Config.elementsById[elementId]
@@ -624,7 +622,7 @@ local function buildPortal(parent: Instance, biome: any)
 		parent,
 		"PlacaPortal",
 		(facing * CFrame.new(0, 14.5, 0)).Position,
-		`{biome.displayName} · {table.concat(names, "/")} · nv {encounter.level}`,
+		`{biome.displayName} · {table.concat(names, "/")}`,
 		color
 	)
 end
@@ -1125,7 +1123,7 @@ spawnWild = function(biome: any, index: number)
 	local slimeId, superRare = Spawning.roll(encounter, Config, function()
 		return random:NextNumber()
 	end, EventService.spawnMods())
-	local level = Spawning.level(encounter, superRare, Config)
+	local difficulty = Spawning.difficulty(encounter, superRare, Config)
 	local definition = Config.slimesById[slimeId]
 	local element = Config.elementsById[definition.elementId]
 	local rarity = Config.raritiesById[definition.rarityId]
@@ -1154,7 +1152,7 @@ spawnWild = function(biome: any, index: number)
 
 	local title = hpBillboard(body, WorldLayout.wildSize * 0.9, 220)
 	local prefix = if superRare then "★ SUPER RARO ★\n" else ""
-	title.Text = `{prefix}{definition.displayName} · {rarity.displayName} · nv {level}`
+	title.Text = `{prefix}{definition.displayName} · {rarity.displayName}`
 	title.TextColor3 = rgb(rarity.color, Color3.new(1, 1, 1))
 	if superRare then
 		local highlight = Instance.new("Highlight")
@@ -1186,7 +1184,7 @@ spawnWild = function(biome: any, index: number)
 		encounterId = encounter.id,
 		slimeId = slimeId,
 		superRare = superRare,
-		level = level,
+		difficulty = difficulty,
 		model = model,
 		body = body,
 		prompt = proximity,
@@ -1322,7 +1320,7 @@ local function spawnBoss(boss: Boss)
 	boss.prompt = proximity
 	boss.alive = true
 	boss.busy = false
-	boss.label.Text = `{encounter.displayName} · Chefe · nv {encounter.level}`
+	boss.label.Text = `{encounter.displayName} · Chefe`
 	boss.hpBar.Size = UDim2.fromScale(1, 1);
 	(boss.hpBar.Parent :: Frame).Visible = true
 	-- Respira devagar (sobe e desce o corpo).
@@ -1423,7 +1421,7 @@ function WorldService.releaseBoss(boss: Boss)
 		boss.prompt.Enabled = true
 	end
 	local encounter = Config.encountersById[boss.encounterId]
-	boss.label.Text = `{encounter.displayName} · Chefe · nv {encounter.level}`
+	boss.label.Text = `{encounter.displayName} · Chefe`
 	boss.hpBar.Size = UDim2.fromScale(1, 1)
 end
 

@@ -271,7 +271,6 @@ local function update(payload: any)
 	local about = table.concat({
 		tostring(enemy.rarityName or ""),
 		tostring(enemy.elementName or ""),
-		`nv {tostring(enemy.level or 1)}`,
 	}, " · ")
 	local kindText = if payload.kind == "boss" then "Chefe" else "Luta"
 	(title :: TextLabel).Text = `{superText}{kindText}: {tostring(enemy.name)} ({about})`

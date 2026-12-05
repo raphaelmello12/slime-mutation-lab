@@ -19,7 +19,6 @@ local function slime(uid: string, slimeId: string, extra: any?): any
 		uid = uid,
 		slimeId = slimeId,
 		mutations = {},
-		level = 1,
 		obtainedAt = 0,
 		auraId = "",
 		inFlask = true,

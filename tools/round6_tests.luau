@@ -24,7 +24,6 @@ local function slime(uid: string, slimeId: string, extra: any?): any
 		uid = uid,
 		slimeId = slimeId,
 		mutations = {},
-		level = 1,
 		obtainedAt = 0,
 		auraId = "",
 		inFlask = true,
@@ -161,8 +160,8 @@ return function(test: any, eq: any, close: any, config: any)
 		close(Potential.factor(config, 100), 1.2, 1e-9, "100% = +20%")
 		close(Potential.factor(config, 0), 1, 1e-9, "0% = base")
 		local base = config.slimesById.slime_fogo_01.baseStats
-		local low = Power.effectiveStats(base, 1, "Comum", {}, config, 0, flat(0))
-		local high = Power.effectiveStats(base, 1, "Comum", {}, config, 0, flat(100))
+		local low = Power.effectiveStats(base, 0, "Comum", {}, config, 0, flat(0))
+		local high = Power.effectiveStats(base, 0, "Comum", {}, config, 0, flat(100))
 		for _, stat in Potential.STATS do
 			close(high[stat] / low[stat], 1.2, 1e-9, `IV 100 em {stat}`)
 		end
@@ -292,7 +291,7 @@ return function(test: any, eq: any, close: any, config: any)
 
 	test("luta: físico x Defesa, elemental x Resistência Elemental, tipo sempre conta", function()
 		-- Pedra: muita Defesa e pouca Resistência Elemental.
-		local rock = Battle.wildFighter("slime_pedra_01", 1, config)
+		local rock = Battle.wildFighter("slime_pedra_01", 0, config)
 		local unitStats = Power.effectiveStats(
 			config.slimesById.slime_pedra_01.baseStats,
 			1,
@@ -313,7 +312,7 @@ return function(test: any, eq: any, close: any, config: any)
 			Battle.fighterFromSlime(slime("l", "slime_lutador_04", { stars = 5 }), config, "p1")
 		local sim = Battle.newSim(
 			{ fighter },
-			{ Battle.wildFighter("slime_fantasma_01", 1, config) },
+			{ Battle.wildFighter("slime_fantasma_01", 0, config) },
 			3,
 			config
 		)
@@ -336,7 +335,7 @@ return function(test: any, eq: any, close: any, config: any)
 		local fast = Battle.fighterFromSlime(slime("a", "slime_eletrico_01"), config, "p1")
 		local sim = Battle.newSim(
 			{ fast },
-			{ Battle.wildFighter("slime_pedra_01", 1, config) },
+			{ Battle.wildFighter("slime_pedra_01", 0, config) },
 			1,
 			config
 		)
@@ -353,7 +352,7 @@ return function(test: any, eq: any, close: any, config: any)
 				)
 				local result = Battle.resolve(
 					{ mine },
-					{ Battle.wildFighter("slime_fogo_03", 1, config) },
+					{ Battle.wildFighter("slime_fogo_03", 0, config) },
 					seed,
 					config
 				)

@@ -75,7 +75,6 @@ function Onboarding.complete(
 		uid = uid,
 		slimeId = choice.slimeId,
 		mutations = {},
-		level = 1,
 		obtainedAt = now,
 		auraId = "",
 		inFlask = true,

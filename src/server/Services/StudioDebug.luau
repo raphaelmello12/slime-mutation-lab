@@ -3,7 +3,7 @@
 -- SÓ NO STUDIO: BindableFunction ServerStorage.StudioDebug para testes via
 -- barra de comando/MCP (o command bar tem cópias próprias dos módulos e não vê
 -- o perfil da sessão). Em servidor publicado não é criada.
---   StudioDebug:Invoke("seed", { coins = n, slimes = { { id, stars, aura, mutation, level } } })
+--   StudioDebug:Invoke("seed", { coins = n, slimes = { { id, stars, aura, mutation, _, nickname } } })
 --   StudioDebug:Invoke("summary")
 --   StudioDebug:Invoke("event", { id = "chuva_meteoros", seconds = 120 })  (id "" encerra)
 --   StudioDebug:Invoke("offline", { seconds = 3600 })  (simula 1 h fora: frascos pendentes)
@@ -54,7 +54,6 @@ local function handle(command: string, args: any): any
 				stars = entry[2] or 0,
 				auraId = entry[3] or "",
 				mutations = if entry[4] ~= nil and entry[4] ~= "" then { entry[4] } else {},
-				level = entry[5] or 5,
 				obtainedAt = os.time(),
 				inFlask = true,
 				nickname = entry[6],
@@ -123,7 +122,7 @@ local function handle(command: string, args: any): any
 			`{index}:{slime.slimeId}:{slime.nickname or "-"}:{slime.stars or 0}★:{slime.auraId}:{table.concat(
 				slime.mutations,
 				","
-			)}:nv{slime.level}:{string.sub(slime.uid, 1, 8)}`
+			)}:{string.sub(slime.uid, 1, 8)}`
 		)
 	end
 	local credits = {}

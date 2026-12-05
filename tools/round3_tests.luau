@@ -18,7 +18,6 @@ local function slime(uid: string, slimeId: string?): any
 		uid = uid,
 		slimeId = slimeId or "slime_normal_01",
 		mutations = {},
-		level = 1,
 		obtainedAt = 0,
 		auraId = "",
 		inFlask = true,
@@ -172,15 +171,15 @@ return function(test, eq, close, config)
 		end
 		close(supers / runs, config.Hunting.superRare.spawnChance, 0.0008, "taxa observada")
 		eq(
-			Spawning.level(encounter, true, config),
-			1 + config.Hunting.superRare.levelBonus,
-			"nível"
+			Spawning.difficulty(encounter, true, config),
+			encounter.difficulty + config.Hunting.superRare.difficultyBonus,
+			"dificuldade"
 		)
 	end)
 
 	test("luta passo a passo bate com o resolve e o HP só cai", function()
 		local team = Battle.teamFromInventory({ slime("a"), slime("b") }, config)
-		local wild = Battle.wildFighter("slime_fogo_01", 3, config)
+		local wild = Battle.wildFighter("slime_fogo_01", 2, config)
 		local resolved = Battle.resolve(team, { wild }, 77, config)
 		local sim = Battle.newSim(team, { wild }, 77, config)
 		local last = Battle.enemyHpFraction(sim)

@@ -1,7 +1,9 @@
 --!strict
 
 -- Poder de combate. Aura não entra: esta função nem lê esse campo.
--- Atributo efetivo = base * (1 + (nível - 1) * crescimento) * raridade * mutações * IV.
+-- Atributo efetivo = base * (1 + dificuldade * crescimento) * raridade * mutações * IV.
+-- Rodada 7: slime NÃO tem nível no v1 (as estrelas fazem esse papel). `difficulty` só
+-- existe para inimigos de NPC (selvagem por zona, chefe, treinador); slime do jogador = 0.
 -- Estrelas (fusão) multiplicam HP, Ataque e Poder Elemental: 1 + statPerStar × estrelas.
 -- IV (rodada 6): cada atributo × (1 + bonusAtMax × IV/100). Sem IV = 50 (neutro).
 
@@ -41,9 +43,10 @@ function Power.statMultiplier(rarityId: string, mutationIds: { string }, config:
 	return total
 end
 
-function Power.levelFactor(level: number, growth: number): number
-	local safe = if level >= 1 then level else 1
-	return 1 + (safe - 1) * growth
+-- Fator da dificuldade de um inimigo de NPC (0 = neutro, igual ao slime do jogador).
+function Power.difficultyFactor(difficulty: number?, growth: number): number
+	local safe = if type(difficulty) == "number" and difficulty > 0 then difficulty else 0
+	return 1 + safe * growth
 end
 
 -- Bônus linear das estrelas (HP e ATK). 0 estrelas = 1.
@@ -61,14 +64,14 @@ end
 
 function Power.effectiveStats(
 	base: any,
-	level: number,
+	difficulty: number?,
 	rarityId: string,
 	mutationIds: { string },
 	config: any,
 	stars: number?,
 	ivs: any?
 ): any
-	local scale = Power.levelFactor(level, config.Combat.levelGrowth)
+	local scale = Power.difficultyFactor(difficulty, config.Combat.difficultyGrowth)
 		* Power.statMultiplier(rarityId, mutationIds, config)
 	local starred = scale * Power.starFactor(rarityId, stars, config)
 	local result = {}
@@ -96,14 +99,14 @@ end
 
 function Power.of(
 	base: any,
-	level: number,
+	difficulty: number?,
 	rarityId: string,
 	mutationIds: { string },
 	config: any,
 	stars: number?,
 	ivs: any?
 ): number
-	local stats = Power.effectiveStats(base, level, rarityId, mutationIds, config, stars, ivs)
+	local stats = Power.effectiveStats(base, difficulty, rarityId, mutationIds, config, stars, ivs)
 	return Power.value(stats, config.Combat.weights)
 end
 

@@ -1,7 +1,7 @@
 --!strict
 
 -- Renda passiva. Se o slime tiver várias mutações salvas, só a de maior rank conta.
--- Nível entra como fator linear (fusão, mais tarde, só aumenta `level`).
+-- Rodada 7: slime não tem nível no v1 (as estrelas entram na renda da prateleira).
 
 local Income = {}
 
@@ -31,11 +31,7 @@ function Income.slimePerSecond(
 	if definition == nil then
 		error(`Slime desconhecido "{tostring(slime.slimeId)}"`, 2)
 	end
-	local level = slime.level
-	if type(level) ~= "number" or level < 1 then
-		level = 1
-	end
-	return definition.baseIncome * Income.mutationMultiplier(slime.mutations, mutationsById) * level
+	return definition.baseIncome * Income.mutationMultiplier(slime.mutations, mutationsById)
 end
 
 function Income.perSecond(

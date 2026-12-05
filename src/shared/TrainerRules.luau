@@ -89,7 +89,6 @@ function TrainerRules.rows(data: any, config: any, now: number): { any }
 			local definition = config.slimesById[member[1]]
 			table.insert(team, {
 				name = if definition ~= nil then definition.displayName else member[1],
-				level = member[2],
 				stars = member[3],
 				elementId = if definition ~= nil then definition.elementId else "",
 			})

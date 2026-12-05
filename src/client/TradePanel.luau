@@ -34,7 +34,7 @@ end
 
 local function slimeLine(parent: Instance, slime: any, order: number)
 	local stars = if (slime.stars or 0) > 0 then " " .. string.rep("★", slime.stars) else ""
-	local parts = { `{slime.label}{stars}`, slime.rarityName, `nv {slime.level}` }
+	local parts = { `{slime.label}{stars}`, slime.rarityName }
 	if slime.auraName ~= "" then
 		table.insert(parts, `aura {slime.auraName}`)
 	end

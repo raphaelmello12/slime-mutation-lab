@@ -121,7 +121,6 @@ local function slimeRow(data: any, slime: any, now: number): any
 		-- Apelido sempre junto do nome da espécie (para ninguém ser enganado).
 		label = Nickname.display(slime, name),
 		stars = slime.stars or 0,
-		level = slime.level or 1,
 		rarityName = if rarity ~= nil then rarity.displayName else "",
 		rarityColor = if rarity ~= nil then rarity.color else { 255, 255, 255 },
 		auraName = if aura ~= nil then aura.displayName else "",

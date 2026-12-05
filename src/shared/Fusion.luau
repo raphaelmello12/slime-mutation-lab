@@ -249,7 +249,6 @@ function Fusion.apply(
 	a.stars = Fusion.starsOf(a) + 1
 	a.auraId = bestAura(config, a.auraId or "", b.auraId or "")
 	a.mutations = bestMutation(config, { a.mutations or {}, b.mutations or {} })
-	a.level = math.max(a.level or 1, b.level or 1)
 	-- Rodada 6: o resultado fica com o MAIOR IV de cada atributo.
 	a.ivs = Potential.mergeMax(a, b)
 	a.obtainedAt = math.min(a.obtainedAt or 0, b.obtainedAt or 0)
@@ -275,13 +274,12 @@ function Fusion.preview(config: any, slime: any): any
 		return nil
 	end
 	local stars = Fusion.starsOf(slime)
-	local level = if type(slime.level) == "number" then slime.level else 1
 	local mutations = if type(slime.mutations) == "table" then slime.mutations else {}
 	local ivs = if type(slime.ivs) == "table" then slime.ivs else nil
 	local function snapshot(count: number): any
 		local stats = Power.effectiveStats(
 			definition.baseStats,
-			level,
+			0,
 			definition.rarityId,
 			mutations,
 			config,

@@ -18,7 +18,6 @@ local function slime(uid: string, slimeId: string, stars: number?): any
 		uid = uid,
 		slimeId = slimeId,
 		mutations = {},
-		level = 1,
 		obtainedAt = 100,
 		auraId = "",
 		inFlask = true,
@@ -147,7 +146,7 @@ return function(test, eq, close, config)
 
 	test("luta com golpes: nomes, recarga, sem efeito = 0 de dano", function()
 		local player = Battle.fighterFromSlime(slime("a", "slime_eletrico_04", 0), config, "p1")
-		local enemy = Battle.wildFighter("slime_terra_01", 1, config)
+		local enemy = Battle.wildFighter("slime_terra_01", 0, config)
 		local sim = Battle.newSim({ player }, { enemy }, 42, config)
 		local seenStrong = false
 		for _ = 1, 6 do
@@ -172,13 +171,13 @@ return function(test, eq, close, config)
 		-- Mesma luta, mesmo seed = mesmo log.
 		local first = Battle.resolve(
 			{ player },
-			{ Battle.wildFighter("slime_planta_01", 1, config) },
+			{ Battle.wildFighter("slime_planta_01", 0, config) },
 			7,
 			config
 		)
 		local second = Battle.resolve(
 			{ player },
-			{ Battle.wildFighter("slime_planta_01", 1, config) },
+			{ Battle.wildFighter("slime_planta_01", 0, config) },
 			7,
 			config
 		)
@@ -188,7 +187,7 @@ return function(test, eq, close, config)
 
 	test("efeitos: escudo absorve, status tira HP, buff aumenta dano", function()
 		local fire = Battle.fighterFromSlime(slime("f", "slime_fogo_04", 0), config, "p1")
-		local enemy = Battle.wildFighter("slime_planta_01", 3, config)
+		local enemy = Battle.wildFighter("slime_planta_01", 2, config)
 		local sim = Battle.newSim({ fire }, { enemy }, 5, config)
 		local burned = false
 		for _ = 1, 12 do
@@ -211,8 +210,8 @@ return function(test, eq, close, config)
 		close(Power.starFactor("Lendario", 5, config), 1.50, 1e-9, "lendário 5★ +50%")
 		close(Power.starFactor("Mitico", 5, config), 1.75, 1e-9, "mítico 5★ +75%")
 		local base = { hp = 100, atk = 10, def = 10, spd = 10 }
-		local zero = Power.effectiveStats(base, 1, "Mitico", {}, config, 0)
-		local five = Power.effectiveStats(base, 1, "Mitico", {}, config, 5)
+		local zero = Power.effectiveStats(base, 0, "Mitico", {}, config, 0)
+		local five = Power.effectiveStats(base, 0, "Mitico", {}, config, 5)
 		close(five.hp / zero.hp, 1.75, 1e-9, "hp")
 		close(five.atk / zero.atk, 1.75, 1e-9, "atk")
 		close(five.def, zero.def, 1e-9, "def não muda")
@@ -245,7 +244,6 @@ return function(test, eq, close, config)
 		local b = slime("b", "slime_fogo_01", 0)
 		b.auraId = "Prisma"
 		b.mutations = { "ArcoIris" }
-		b.level = 4
 		b.obtainedAt = 50
 		a.mutations = { "Dourado" }
 		a.auraId = "Brilho"
@@ -280,7 +278,7 @@ return function(test, eq, close, config)
 		eq(result.auraId, "Prisma", "melhor aura")
 		eq(result.mutations[1], "ArcoIris", "melhor mutação")
 		eq(#result.mutations, 1, "uma mutação")
-		eq(result.level, 4, "maior nível")
+		eq(result.level, nil, "sem nível de slime")
 		eq(result.obtainedAt, 50, "mais antigo")
 		eq(#data.inventory, 3, "B consumido")
 		eq(table.find(data.team, "b"), nil, "B saiu do time")
