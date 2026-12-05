@@ -58,7 +58,7 @@ local function slimeCard(body: Instance, slime: any, order: number, state: any, 
 
 	local tags: { string } = {}
 	if slime.fighting == true then
-		table.insert(tags, if slime.inTeam == true then "TIME" else "TIME (auto)")
+		table.insert(tags, if slime.inTeam == true then "ACOMPANHA" else "ACOMPANHA (auto)")
 	end
 	if slime.onShelf == true then
 		table.insert(tags, "PRATELEIRA")
@@ -87,7 +87,7 @@ local function slimeCard(body: Instance, slime: any, order: number, state: any, 
 	local buttons = Ui.row(card, 3, 32)
 	local size = UDim2.new(0.32, -4, 1, 0)
 	local inTeam = slime.inTeam == true
-	local teamText = if inTeam then "Sair do time" else "Pôr no time"
+	local teamText = if inTeam then "Guardar" else "Acompanhar"
 	local teamKind = if inTeam then "primary" else "normal"
 	Ui.button(buttons, teamText, teamKind, size, function()
 		actions.setTeam(uid)
@@ -134,13 +134,14 @@ function LabPanel.render(body: Instance, state: any, actions: any)
 		end
 	end
 	local teamSize = tonumber(state.teamSize) or 3
-	local teamLine = `Time de luta ({#teamNames}/{teamSize}): {table.concat(teamNames, ", ")}`
+	local teamLine =
+		`Acompanhantes e time de luta ({#teamNames}/{teamSize}): {table.concat(teamNames, ", ")}`
 	Ui.label(summary, `Slots {#inventory}/{tostring(state.maxSlots or 0)}`, 14).LayoutOrder = 1
 	Ui.paragraph(summary, teamLine, 14, Ui.COLORS.accent).LayoutOrder = 2
 	if state.teamExplicit ~= true then
 		Ui.paragraph(
 			summary,
-			`Time automático: os primeiros do laboratório. Use "Pôr no time" para escolher.`,
+			`Automático: os primeiros do laboratório. Use "Acompanhar" para escolher.`,
 			12,
 			Ui.COLORS.muted
 		).LayoutOrder =
@@ -161,16 +162,20 @@ function LabPanel.render(body: Instance, state: any, actions: any)
 		slimeCard(body, slime, index + 1, state, actions)
 	end
 
-	if type(state.items) == "table" and #state.items > 0 then
+	local items = table.clone(if type(state.items) == "table" then state.items else {})
+	for _, material in state.materials or {} do
+		table.insert(items, material)
+	end
+	if #items > 0 then
 		local itemsCard = Ui.card(body, "Itens", #inventory + 10)
 		Ui.label(itemsCard, "Itens guardados", 14, Ui.COLORS.muted).LayoutOrder = 0
-		for index, item in state.items do
+		for index, item in items do
 			local text = `{tostring(item.displayName)} x{tostring(item.amount or 1)}`
 			Ui.label(itemsCard, text, 13).LayoutOrder = index
 		end
 		Ui.paragraph(
 			itemsCard,
-			"Catalisador e cosméticos ainda não têm uso (fusão vem depois).",
+			"Catalisador e materiais de chefe ainda não têm uso (fusão/forja vem depois).",
 			12,
 			Ui.COLORS.muted
 		).LayoutOrder =

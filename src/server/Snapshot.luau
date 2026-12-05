@@ -376,6 +376,7 @@ function Snapshot.build(data: any, config: any, luck: number, _pending: any, ext
 			auraName = if aura ~= nil then aura.displayName else "",
 			softCost = charge.softCost,
 			devProductId = charge.devProductId,
+			premium = charge.premium == true and config.Combat.capture.premiumAffectsChance ~= true,
 		})
 	end
 

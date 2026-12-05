@@ -6,8 +6,8 @@
 
 local Workspace = game:GetService("Workspace")
 
-local AuraVisual = require(script.Parent:WaitForChild("AuraVisual")) :: any
 local Ui = require(script.Parent:WaitForChild("Ui")) :: any
+local SlimeVisual = require(script.Parent:WaitForChild("SlimeVisual")) :: any
 
 local Showcase = {}
 
@@ -55,7 +55,12 @@ local function signature(shelf: { any }): string
 	local parts: { string } = { if found then "mapa" else "padrao" }
 	for _, slot in shelf do
 		if type(slot) == "table" then
-			table.insert(parts, `{tostring(slot.uid)}:{tostring(slot.auraId)}`)
+			local visual = if type(slot.visual) == "table" then slot.visual else {}
+			local cosmetics = if type(visual.cosmetics) == "table" then visual.cosmetics else {}
+			table.insert(
+				parts,
+				`{tostring(slot.uid)}:{tostring(slot.auraId)}:{table.concat(cosmetics, ",")}`
+			)
 		end
 	end
 	return table.concat(parts, "|")
@@ -76,7 +81,7 @@ local function part(parent: Instance, name: string, size: Vector3, cf: CFrame): 
 	return piece
 end
 
-local function flask(parent: Instance, cf: CFrame, slot: any, aurasById: any)
+local function flask(parent: Instance, cf: CFrame, slot: any, config: any)
 	local model = Instance.new("Model")
 	model.Name = `Frasco_{slot.slot or 0}`
 	local empty = slot.empty == true
@@ -122,28 +127,22 @@ local function flask(parent: Instance, cf: CFrame, slot: any, aurasById: any)
 	text.AutoLocalize = false
 	text.Parent = billboard
 
-	if not empty then
-		-- Gira 180° para o rosto (face Front) olhar para quem está no laboratório.
-		local blobCFrame = cf * CFrame.new(0, -0.45, 0) * CFrame.Angles(0, math.pi, 0)
-		local blob = part(model, "Slime", Vector3.new(1, 1, 1), blobCFrame)
-		blob.Shape = Enum.PartType.Ball
-		blob.Color = Ui.colorFrom(slot.elementColor, Ui.colorFrom(slot.rarityColor))
-		blob.Material = Enum.Material.SmoothPlastic
-		blob.Reflectance = 0.1
-		local face = Instance.new("Decal")
-		face.Face = Enum.NormalId.Front
-		face.Texture = "rbxasset://textures/face.png"
-		face.Parent = blob
-		local auraId = slot.auraId
-		if type(auraId) == "string" and auraId ~= "" then
-			AuraVisual.attach(blob, auraId, aurasById)
-		end
+	if not empty and type(slot.visual) == "table" then
+		-- Slime com cosméticos e auras dentro do frasco, de frente para o laboratório.
+		local slime = SlimeVisual.build(slot.visual, config, { scale = 0.85, skipTrail = true })
+		slime:PivotTo(
+			cf * CFrame.new(0, -FLASK_HEIGHT / 2 + 0.05, 0) * CFrame.Angles(0, math.pi, 0)
+		)
+		slime.Parent = model
+	end
+	if type(slot.rarityAuraName) == "string" and slot.rarityAuraName ~= "" then
+		text.Text = title .. ` · {slot.rarityAuraName}`
 	end
 
 	model.Parent = parent
 end
 
-function Showcase.render(state: any, aurasById: any)
+function Showcase.render(state: any, config: any)
 	local shelf = if type(state) == "table" then state.shelf else nil
 	if type(shelf) ~= "table" then
 		return
@@ -162,7 +161,7 @@ function Showcase.render(state: any, aurasById: any)
 	for index, slot in shelf do
 		if type(slot) == "table" then
 			local x = (index - (count + 1) / 2) * spacing
-			flask(folder, base * CFrame.new(x, 0, 0), slot, aurasById)
+			flask(folder, base * CFrame.new(x, 0, 0), slot, config)
 		end
 	end
 end

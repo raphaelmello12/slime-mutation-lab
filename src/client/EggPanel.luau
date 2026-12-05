@@ -76,7 +76,51 @@ local function eggCard(body: Instance, egg: any, order: number, state: any, acti
 	end)
 end
 
+-- Primeiro ovo (tutorial): o jogador escolhe o elemento; nasce um Comum dele.
+local function tutorialChoices(body: Instance, tutorial: any, actions: any)
+	local card = Ui.card(body, "PrimeiroOvo", 0)
+	local title = Ui.label(card, "Seu primeiro ovo", 18, Ui.COLORS.accent)
+	title.Font = Enum.Font.GothamBold
+	title.LayoutOrder = 1
+	Ui.paragraph(
+		card,
+		"Escolha o elemento. O primeiro slime é 100% Comum desse elemento "
+			.. "(sem mutação, sem aura, sem sorte). Ele vai te acompanhar e lutar com você.",
+		13,
+		Ui.COLORS.muted
+	).LayoutOrder =
+		2
+	local grid = Ui.frame(card, "Elementos")
+	grid.LayoutOrder = 3
+	grid.Size = UDim2.fromScale(1, 0)
+	grid.AutomaticSize = Enum.AutomaticSize.Y
+	local layout = Instance.new("UIGridLayout")
+	layout.CellSize = UDim2.new(0.5, -6, 0, 46)
+	layout.CellPadding = UDim2.fromOffset(6, 6)
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
+	layout.Parent = grid
+	for index, choice in tutorial.choices or {} do
+		local elementId = tostring(choice.elementId)
+		local button = Ui.button(
+			grid,
+			`{tostring(choice.elementName)}`,
+			"normal",
+			UDim2.fromOffset(100, 46),
+			function()
+				actions.tutorialHatch(elementId)
+			end
+		)
+		button.LayoutOrder = index
+		button.TextSize = 17
+		button.BackgroundColor3 = Ui.colorFrom(choice.elementColor):Lerp(Color3.new(0, 0, 0), 0.35)
+	end
+end
+
 function EggPanel.render(body: Instance, state: any, actions: any)
+	if type(state.tutorial) == "table" and state.tutorial.done ~= true then
+		tutorialChoices(body, state.tutorial, actions)
+		return
+	end
 	local info = Ui.card(body, "Regras", 0)
 	local pityTexts: { string } = {}
 	if type(state.hatchPity) == "table" then

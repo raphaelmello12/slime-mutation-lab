@@ -32,6 +32,11 @@ Hud.mount({
 	setShelf = remote("SetShelf"),
 	setTeam = remote("SetTeam"),
 	release = remote("ReleaseSlime"),
+	battle = remote("Battle"),
+	flee = remote("FleeBattle"),
+	tutorialHatch = remote("TutorialHatch"),
+	buyCosmetic = remote("BuyCosmetic"),
+	equipCosmetic = remote("EquipCosmetic"),
 	-- Só existe no Studio (o servidor não cria em jogo publicado).
 	simulate = if simulate ~= nil and simulate:IsA("RemoteEvent") then simulate else nil,
 })

@@ -1,0 +1,207 @@
+--!strict
+
+-- Bolsa lateral (canto esquerdo), sempre disponível e recolhível.
+-- Lista os slimes com retrato (cosméticos + moldura de aura), elemento, raridade
+-- e aura. "Acompanhar" põe até 3 slimes seguindo o jogador; os mesmos 3 lutam
+-- (acompanhante = time de luta, um conceito só). "Visual" abre o Ateliê no slime.
+
+local Ui = require(script.Parent:WaitForChild("Ui")) :: any
+local SlimeVisual = require(script.Parent:WaitForChild("SlimeVisual")) :: any
+
+local BagMenu = {}
+
+local frame: Frame? = nil
+local list: ScrollingFrame? = nil
+local toggle: TextButton? = nil
+local header: TextLabel? = nil
+local expanded = true
+local lastSignature = ""
+local config: any = nil
+local actionsRef: any = nil
+
+local function signature(state: any): string
+	local parts: { string } = {}
+	for _, slime in state.inventory or {} do
+		local visual = slime.visual or {}
+		table.insert(
+			parts,
+			`{slime.uid}:{tostring(slime.fighting)}:{tostring(slime.inTeam)}:{table.concat(
+				visual.cosmetics or {},
+				","
+			)}:{tostring(slime.auraId)}`
+		)
+	end
+	return table.concat(parts, "|")
+end
+
+local function sorted(inventory: { any }): { any }
+	local copy = table.clone(inventory)
+	table.sort(copy, function(a, b)
+		if (a.fighting == true) ~= (b.fighting == true) then
+			return a.fighting == true
+		end
+		local ao = tonumber(a.rarityOrder) or 0
+		local bo = tonumber(b.rarityOrder) or 0
+		if ao ~= bo then
+			return ao > bo
+		end
+		return tostring(a.uid) < tostring(b.uid)
+	end)
+	return copy
+end
+
+local function row(parent: Instance, slime: any, order: number, teamSize: number, teamCount: number)
+	local card = Ui.frame(parent, tostring(slime.uid), Ui.COLORS.panelAlt)
+	card.LayoutOrder = order
+	card.Size = UDim2.new(1, 0, 0, 74)
+	Ui.corner(card, 8)
+	if slime.fighting == true then
+		local stroke = Instance.new("UIStroke")
+		stroke.Color = Ui.COLORS.accent
+		stroke.Thickness = 1.5
+		stroke.Parent = card
+	end
+
+	SlimeVisual.portrait(card, slime.visual, config, UDim2.fromOffset(62, 62)).Position =
+		UDim2.fromOffset(6, 6)
+
+	local name = Ui.label(card, tostring(slime.displayName), 14, Ui.colorFrom(slime.rarityColor))
+	name.Font = Enum.Font.GothamBold
+	name.Position = UDim2.fromOffset(76, 4)
+	name.Size = UDim2.new(1, -82, 0, 18)
+	name.TextTruncate = Enum.TextTruncate.AtEnd
+
+	local auras: { string } = {}
+	if type(slime.auraName) == "string" and slime.auraName ~= "" then
+		table.insert(auras, slime.auraName)
+	end
+	if type(slime.rarityAuraName) == "string" and slime.rarityAuraName ~= "" then
+		table.insert(auras, slime.rarityAuraName)
+	end
+	local detail = `{tostring(slime.elementName)} · {tostring(slime.rarityName)}`
+	if #auras > 0 then
+		detail ..= ` · ✦ {table.concat(auras, " + ")}`
+	end
+	local info = Ui.label(card, detail, 11, Ui.COLORS.muted)
+	info.Position = UDim2.fromOffset(76, 22)
+	info.Size = UDim2.new(1, -82, 0, 16)
+	info.TextTruncate = Enum.TextTruncate.AtEnd
+
+	local uid = tostring(slime.uid)
+	local follow = slime.inTeam == true
+	local followText = if follow then "Guardar" else "Acompanhar"
+	local kind = if follow then "primary" else "normal"
+	if not follow and teamCount >= teamSize then
+		kind = "disabled"
+	end
+	local followButton = Ui.button(card, followText, kind, UDim2.fromOffset(84, 26), function()
+		if not follow and teamCount >= teamSize then
+			actionsRef.toast(`Até {teamSize} acompanhantes. Guarde um antes.`)
+			return
+		end
+		actionsRef.setTeam(uid)
+	end)
+	followButton.Position = UDim2.fromOffset(76, 42)
+	followButton.TextSize = 12
+	local styleButton = Ui.button(card, "Visual", "normal", UDim2.fromOffset(60, 26), function()
+		actionsRef.openCosmetics(uid)
+	end)
+	styleButton.Position = UDim2.fromOffset(166, 42)
+	styleButton.TextSize = 12
+end
+
+local function applyExpanded()
+	local main = frame
+	if main == nil then
+		return
+	end
+	(list :: ScrollingFrame).Visible = expanded;
+	(header :: TextLabel).Visible = expanded
+	main.Size = if expanded then UDim2.new(0, 250, 0.52, 0) else UDim2.fromOffset(44, 44)
+	main.BackgroundTransparency = if expanded then 0.1 else 1
+	(toggle :: TextButton).Text = if expanded then "◂" else "▸ Bolsa"
+	(toggle :: TextButton).Size = if expanded
+		then UDim2.fromOffset(32, 28)
+		else UDim2.fromOffset(84, 36)
+end
+
+function BagMenu.mount(gui: ScreenGui, sharedConfig: any, actions: any)
+	config = sharedConfig
+	actionsRef = actions
+	local main = Ui.frame(gui, "Bolsa", Ui.COLORS.panel)
+	main.Position = UDim2.fromOffset(12, 56)
+	Ui.corner(main, 10)
+	frame = main
+
+	local title = Ui.label(main, "Bolsa", 15, Ui.COLORS.accent)
+	title.Font = Enum.Font.GothamBold
+	title.Position = UDim2.fromOffset(10, 6)
+	title.Size = UDim2.new(1, -50, 0, 22)
+	header = title
+
+	local button = Ui.button(main, "◂", "normal", UDim2.fromOffset(32, 28), function()
+		expanded = not expanded
+		applyExpanded()
+	end)
+	button.AnchorPoint = Vector2.new(1, 0)
+	button.Position = UDim2.new(1, -6, 0, 4)
+	toggle = button
+
+	local scroll = Instance.new("ScrollingFrame")
+	scroll.Name = "Lista"
+	scroll.BackgroundTransparency = 1
+	scroll.BorderSizePixel = 0
+	scroll.Position = UDim2.fromOffset(8, 36)
+	scroll.Size = UDim2.new(1, -12, 1, -42)
+	scroll.CanvasSize = UDim2.fromScale(0, 0)
+	scroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
+	scroll.ScrollBarThickness = 5
+	scroll.Parent = main
+	Ui.list(scroll, 6)
+	local padding = Instance.new("UIPadding")
+	padding.PaddingRight = UDim.new(0, 8)
+	padding.Parent = scroll
+	list = scroll
+	applyExpanded()
+end
+
+function BagMenu.render(state: any)
+	if list == nil or type(state) ~= "table" then
+		return
+	end
+	local current = signature(state)
+	if current == lastSignature then
+		return
+	end
+	lastSignature = current
+	local scroll = list :: ScrollingFrame
+	Ui.clear(scroll)
+	local inventory = state.inventory or {}
+	local teamSize = tonumber(state.teamSize) or 3
+	local teamCount = 0
+	for _, slime in inventory do
+		if slime.inTeam == true then
+			teamCount += 1
+		end
+	end
+	(header :: TextLabel).Text =
+		`Bolsa · {#inventory} slimes · {teamCount}/{teamSize} acompanhando`
+	if #inventory == 0 then
+		Ui.paragraph(scroll, "Vazia. Choque seu primeiro ovo na incubadora.", 12, Ui.COLORS.muted)
+		return
+	end
+	for index, slime in sorted(inventory) do
+		row(scroll, slime, index, teamSize, teamCount)
+	end
+	if state.teamExplicit ~= true then
+		local tip = Ui.paragraph(
+			scroll,
+			"Sem escolha: os primeiros slimes acompanham e lutam. Use Acompanhar para escolher até 3.",
+			11,
+			Ui.COLORS.muted
+		)
+		tip.LayoutOrder = 999
+	end
+end
+
+return BagMenu

@@ -22,14 +22,20 @@ local function chargeCard(body: Instance, charge: any, order: number, actions: a
 	title.LayoutOrder = 1
 
 	local multiplier = Ui.formatRate(tonumber(charge.multiplier) or 1)
-	local lines = { `Chance de captura x{multiplier}.` }
+	local lines = if charge.premium == true then {} else { `Chance de captura x{multiplier}.` }
 	if type(charge.auraName) == "string" and charge.auraName ~= "" then
 		local auraName = charge.auraName
 		table.insert(lines, `Grava a aura {auraName} no slime capturado.`)
 		table.insert(lines, "A aura é só visual: não muda Poder nem renda.")
 	end
-	if chargeId == "carga_super" then
-		table.insert(lines, "Também cai do Guardião da Caverna.")
+	if charge.premium == true then
+		table.insert(lines, "Premium: a chance de captura é igual à da Básica; só muda a aura.")
+	end
+	if chargeId == "carga_super" or chargeId == "carga_mestra" then
+		table.insert(
+			lines,
+			"Também cai dos chefes (Rei Magma, Matriarca do Lodo, Guardião da Caverna)."
+		)
 	end
 	Ui.paragraph(card, table.concat(lines, " "), 13, Ui.COLORS.muted).LayoutOrder = 2
 
@@ -135,7 +141,7 @@ function ShopPanel.render(body: Instance, state: any, actions: any)
 		note,
 		"Pacotes só aceleram: tudo também se consegue jogando, e a aura é só visual. "
 			.. "A sorte aumenta Épico ou melhor, mutações, drops e captura; as chances "
-			.. "mostradas nos Ovos já incluem a sorte ativa.",
+			.. "mostradas nos Ovos e na luta já incluem a sorte ativa. Cosméticos ficam no Ateliê.",
 		12,
 		Ui.COLORS.muted
 	).LayoutOrder =
@@ -143,7 +149,7 @@ function ShopPanel.render(body: Instance, state: any, actions: any)
 	if state.isStudio == true then
 		Ui.paragraph(
 			note,
-			'Studio: os productId são placeholders (1001-1003), então "Comprar" não abre '
+			'Studio: os productId são placeholders (1001+), então "Comprar" não abre '
 				.. 'uma compra real. Use "Simular" para testar o mesmo crédito do servidor.',
 			12,
 			Ui.COLORS.warn
@@ -152,7 +158,7 @@ function ShopPanel.render(body: Instance, state: any, actions: any)
 	end
 	if type(state.products) == "table" then
 		for _, product in state.products do
-			if type(product) == "table" then
+			if type(product) == "table" and product.kind ~= "cosmetico" then
 				productCard(body, product, nextOrder(), state, actions)
 			end
 		end
