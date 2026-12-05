@@ -160,7 +160,8 @@ local function applyDrop(player: Player, data: any, entry: any): string
 			slimeId = entry.slimeId,
 			mutations = {},
 			obtainedAt = os.time(),
-			auraId = "",
+			-- Rodada 7: drop de chefe pode vir com aura (Aurora Natalina).
+			auraId = if type(entry.auraId) == "string" then entry.auraId else "",
 			inFlask = true,
 			stars = 0,
 			ivs = Potential.roll(Config, ivRng),

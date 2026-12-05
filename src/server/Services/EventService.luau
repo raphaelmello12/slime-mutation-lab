@@ -40,7 +40,16 @@ end
 local function scheduleNext(first: boolean?)
 	local month, day = today()
 	nextAt = os.time() + WorldEvents.interval(Config, rng, first)
-	nextEvent = WorldEvents.pick(Config, month, day, rng, if active ~= nil then active.id else nil)
+	-- Rodada 7: o SeasonalService publica o evento sazonal ativo neste atributo.
+	local seasonal = ReplicatedStorage:GetAttribute("EventoSazonal")
+	nextEvent = WorldEvents.pick(
+		Config,
+		month,
+		day,
+		rng,
+		if active ~= nil then active.id else nil,
+		if type(seasonal) == "string" then seasonal else nil
+	)
 end
 
 local function notify()
@@ -106,6 +115,11 @@ end
 
 function EventService.captureMult(elementId: string): number
 	return WorldEvents.captureMult(EventService.current(), elementId)
+end
+
+-- Rodada 7: Nevasca dobra os Flocos.
+function EventService.flocosMult(): number
+	return WorldEvents.flocosMult(EventService.current())
 end
 
 function EventService.flaskMult(): number

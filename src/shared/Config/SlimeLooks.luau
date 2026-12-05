@@ -1366,6 +1366,19 @@ for id, entry in MUTANT_ROWS do
 	species[id] = speciesLook(entry[1], entry[2])
 end
 
+-- Rodada 7: espécies do evento de Natal (o acessório vem de defaultCosmetics).
+local EVENT_ROWS: { [string]: { any } } = {
+	evt_floquinho = { { "nenhum", "curta", "feliz", "sorriso", "sardas" }, false },
+	evt_biscoitinho = { { "orelhas_gato", "nenhuma", "redondo", "sorrisao", "pintas" }, false },
+	evt_pinheirinho = { { "cristal", "ponta", "sonolento", "sorriso", "manchas" }, false },
+	evt_sinetinho = { { "antenas", "curta", "brilhante", "gato", "listras" }, false },
+	evt_estrelucia = { { "cristal", "espiral", "brilhante", "sorriso", "bochechas" }, true },
+	evt_renilho = { { "chifres_curvos", "raposa", "feliz", "aberta", "barriga" }, true },
+}
+for id, entry in EVENT_ROWS do
+	species[id] = speciesLook(entry[1], entry[2])
+end
+
 -- Estrelas ----------------------------------------------------------------------
 -- Cada degrau vale para quem tem pelo menos aquelas estrelas (5★ soma o de 3★).
 -- sizeBonus soma no tamanho do corpo; grand liga as peças `grand` do kit.

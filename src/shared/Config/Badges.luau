@@ -19,6 +19,8 @@ local Badges = {
 	{ id = "slimedex_elemento", displayName = "Elemento Completo", badgeId = 0 },
 	{ id = "slimedex_completa", displayName = "Slimedex Completa", badgeId = 0 },
 	{ id = "login_7", displayName = "Sete Dias Seguidos", badgeId = 0 },
+	-- Rodada 7: evento de Natal (primeira captura de um slime de Natal).
+	{ id = "natal_2026", displayName = "Natal na Vila Nevada", badgeId = 0 },
 }
 
 return Badges

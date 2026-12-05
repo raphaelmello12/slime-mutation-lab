@@ -21,6 +21,14 @@ local Remotes = {}
 
 local groupRewardText = Rewards.describe(Config, Config.Monetization.group.reward)
 
+-- Rodada 7: o SeasonalService registra quem monta a parte do evento sazonal do
+-- snapshot (sem Remotes depender do serviço). Devolve (view ou nil, id ativo ou nil).
+local seasonalProvider: ((Player, any) -> (any?, string?))? = nil
+
+function Remotes.setSeasonalProvider(provider: (Player, any) -> (any?, string?))
+	seasonalProvider = provider
+end
+
 local stateEvent: RemoteEvent? = nil
 local battleEvent: RemoteEvent? = nil
 local tradeEvent: RemoteEvent? = nil
@@ -124,9 +132,21 @@ function Remotes.push(player: Player, message: string?)
 	for _, slime in data.inventory do
 		data.dex[slime.slimeId] = true
 	end
+	local seasonalView, seasonalId = nil, nil
+	local provider = seasonalProvider
+	if provider ~= nil then
+		local ok, view, id = pcall(provider, player, data)
+		if ok then
+			seasonalView, seasonalId = view, id
+		else
+			warn(`[Slime Mutation Lab] evento sazonal no snapshot: {tostring(view)}`)
+		end
+	end
 	event:FireClient(player, {
 		message = message or "",
 		state = Snapshot.build(profile.Data, Config, Luck.multiplier(player), nil, {
+			seasonal = seasonalView,
+			seasonalId = seasonalId,
 			isStudio = RunService:IsStudio(),
 			luckBoostSeconds = Luck.boostSeconds(player),
 			flaskMult = EventService.flaskMult(),

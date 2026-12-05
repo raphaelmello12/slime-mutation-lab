@@ -169,6 +169,28 @@ function CosmeticRules.prune(data: any, config: any)
 	data.equipped = kept
 end
 
+-- Acessórios padrão da espécie (Config/EventSlimes.defaultCosmetics) nos slots
+-- que `equipped` (slot → id) deixou livres.
+function CosmeticRules.defaultsFor(
+	config: any,
+	slimeId: string,
+	equipped: { [string]: string }?
+): { string }
+	local definition = config.slimesById[slimeId]
+	local list: { string } = {}
+	if definition == nil or type(definition.defaultCosmetics) ~= "table" then
+		return list
+	end
+	local taken = equipped or {}
+	for _, id in definition.defaultCosmetics do
+		local item = config.cosmeticsById[id]
+		if item ~= nil and taken[item.slot] == nil then
+			table.insert(list, id)
+		end
+	end
+	return list
+end
+
 -- O que o cliente precisa para desenhar o slime (pequeno, vai em atributo).
 function CosmeticRules.visual(slime: any, data: any, config: any): any
 	local definition = config.slimesById[slime.slimeId]
@@ -181,6 +203,11 @@ function CosmeticRules.visual(slime: any, data: any, config: any): any
 		if id ~= nil then
 			table.insert(cosmetics, id)
 		end
+	end
+	-- Rodada 7: espécie de evento já vem com acessório (gorro, cachecol...), que
+	-- some se o jogador equipar outro item no mesmo slot.
+	for _, id in CosmeticRules.defaultsFor(config, slime.slimeId, equipped) do
+		table.insert(cosmetics, id)
 	end
 	-- Mutação que aparece no corpo: a de maior rank (igual à renda e ao Poder).
 	local mutationId = ""

@@ -19,6 +19,7 @@ local WorldLayout = require(Shared:WaitForChild("WorldLayout")) :: any
 local Spawning = require(Shared:WaitForChild("Spawning")) :: any
 local SlimeModel = require(Shared:WaitForChild("SlimeModel")) :: any
 local ElementIcon = require(Shared:WaitForChild("ElementIcon")) :: any
+local CosmeticRules = require(Shared:WaitForChild("CosmeticRules")) :: any
 
 local EventService = require(script.Parent.EventService)
 
@@ -51,6 +52,8 @@ export type Boss = {
 	marker: BasePart,
 	label: TextLabel,
 	hpBar: Frame,
+	-- Rodada 7: chefe de bioma sazonal que já foi retirado (não volta mais).
+	removed: boolean?,
 }
 
 export type WildHandler = (player: Player, wild: Wild) -> ()
@@ -68,6 +71,9 @@ local wildFolder: Folder? = nil
 local wildHandler: WildHandler? = nil
 local bossHandler: BossHandler? = nil
 local bosses: { [string]: Boss } = {}
+-- Rodada 7: biomas de evento sazonal montados agora (id → estado). `closing` =
+-- o evento acabou: some tudo que não está em luta e o resto some ao terminar.
+local seasonalBiomes: { [string]: { biome: any, model: Model, boss: Boss?, closing: boolean } } = {}
 local wildCounter = 0
 
 local function vec(list: { number }): Vector3
@@ -992,6 +998,153 @@ THEMES.gelo = function(model: Model, biome: any)
 	snow.Parent = emitterPart
 end
 
+-- Rodada 7: Vila Nevada (evento de Natal). Gelo + casinhas, postes de luz,
+-- árvore de Natal grande e presentes. Poucas peças (mobile).
+THEMES.natal = function(model: Model, biome: any)
+	THEMES.gelo(model, biome)
+	local bounds = WorldLayout.zones[biome.id]
+	local center = vec(bounds.center)
+	local roofColors = {
+		Color3.fromRGB(200, 50, 60),
+		Color3.fromRGB(50, 130, 80),
+		Color3.fromRGB(70, 90, 170),
+	}
+	-- Casinhas nas laterais.
+	local houses = {
+		{ -52, -30 },
+		{ -52, 10 },
+		{ 52, -30 },
+		{ 52, 10 },
+		{ -30, -48 },
+		{ 30, -48 },
+	}
+	for index, spot in houses do
+		local at = center + Vector3.new(spot[1], 0, spot[2])
+		local face = if spot[1] < 0 then 90 elseif spot[1] > 0 then -90 else 0
+		local frame = CFrame.new(at.X, GROUND_TOP, at.Z) * CFrame.Angles(0, math.rad(face), 0)
+		block(
+			model,
+			"Casa",
+			Vector3.new(12, 8, 10),
+			frame * CFrame.new(0, 4, 0),
+			Color3.fromRGB(150, 105, 70),
+			Enum.Material.WoodPlanks
+		)
+		local roof = Instance.new("WedgePart")
+		roof.Name = "Telhado"
+		roof.Anchored = true
+		roof.Size = Vector3.new(12.6, 4, 5.4)
+		roof.CFrame = frame * CFrame.new(0, 10, 2.7)
+		roof.Color = roofColors[(index % #roofColors) + 1]
+		roof.Material = Enum.Material.Snow
+		roof.Parent = model
+		local roof2 = roof:Clone()
+		roof2.CFrame = frame * CFrame.new(0, 10, -2.7) * CFrame.Angles(0, math.rad(180), 0)
+		roof2.Parent = model
+		local window = decor(
+			block(
+				model,
+				"Janela",
+				Vector3.new(3, 2.4, 0.2),
+				frame * CFrame.new(0, 4.5, -5.05),
+				Color3.fromRGB(255, 210, 120),
+				Enum.Material.Neon
+			)
+		)
+		if index % 2 == 0 then
+			local light = Instance.new("PointLight")
+			light.Color = Color3.fromRGB(255, 200, 120)
+			light.Range = 12
+			light.Parent = window
+		end
+	end
+	-- Postes de luz na rua principal.
+	for index = -2, 2 do
+		local at = center + Vector3.new(if index % 2 == 0 then -9 else 9, 0, index * 22 + 6)
+		pillar(
+			model,
+			"Poste",
+			0.6,
+			9,
+			Vector3.new(at.X, GROUND_TOP, at.Z),
+			Color3.fromRGB(40, 40, 50),
+			Enum.Material.Metal
+		)
+		local lamp = decor(
+			ball(
+				model,
+				"Lampiao",
+				Vector3.new(1.6, 1.6, 1.6),
+				Vector3.new(at.X, GROUND_TOP + 9.6, at.Z),
+				Color3.fromRGB(255, 230, 160),
+				Enum.Material.Neon
+			)
+		)
+		local light = Instance.new("PointLight")
+		light.Color = Color3.fromRGB(255, 220, 150)
+		light.Range = 16
+		light.Parent = lamp
+	end
+	-- Árvore de Natal grande no centro da vila.
+	local treeAt = center + Vector3.new(0, 0, 18)
+	pine(model, Vector3.new(treeAt.X, GROUND_TOP, treeAt.Z), 2.4)
+	local ornaments = {
+		Color3.fromRGB(230, 50, 60),
+		Color3.fromRGB(255, 210, 60),
+		Color3.fromRGB(80, 160, 255),
+	}
+	for index = 1, 12 do
+		local angle = index / 12 * math.pi * 2
+		local height = 9 + (index % 4) * 3
+		local radius = 6.2 - (index % 4) * 1.2
+		decor(
+			ball(
+				model,
+				"Enfeite",
+				Vector3.new(1.2, 1.2, 1.2),
+				Vector3.new(
+					treeAt.X + math.cos(angle) * radius,
+					GROUND_TOP + height,
+					treeAt.Z + math.sin(angle) * radius
+				),
+				ornaments[(index % #ornaments) + 1],
+				Enum.Material.Neon
+			)
+		)
+	end
+	local star = decor(
+		ball(
+			model,
+			"Estrela",
+			Vector3.new(2.4, 2.4, 2.4),
+			Vector3.new(treeAt.X, GROUND_TOP + 23, treeAt.Z),
+			Color3.fromRGB(255, 220, 80),
+			Enum.Material.Neon
+		)
+	)
+	local starLight = Instance.new("PointLight")
+	starLight.Color = Color3.fromRGB(255, 220, 120)
+	starLight.Range = 24
+	starLight.Parent = star
+	-- Presentes em volta da árvore.
+	for index = 1, 6 do
+		local angle = index / 6 * math.pi * 2 + 0.3
+		local size = 1.6 + (index % 3) * 0.5
+		block(
+			model,
+			"Presente",
+			Vector3.new(size, size, size),
+			CFrame.new(
+				treeAt.X + math.cos(angle) * 8,
+				GROUND_TOP + size / 2,
+				treeAt.Z + math.sin(angle) * 8
+			) * CFrame.Angles(0, angle, 0),
+			ornaments[(index % #ornaments) + 1],
+			Enum.Material.SmoothPlastic
+		)
+	end
+end
+
 THEMES.eletrico = function(model: Model, biome: any)
 	floor(model, biome.id, Color3.fromRGB(120, 118, 100), Enum.Material.Concrete)
 	local towers = edgePoints(biome.id, 16, 51, 2)
@@ -1495,6 +1648,10 @@ spawnWild = function(biome: any, index: number, secret: boolean, near: Vector3?)
 		name = `Selvagem_{biome.id}_{index}`,
 		welded = true,
 		elementId = definition.elementId,
+		secondaryElementId = definition.secondaryElementId,
+		-- Rodada 7: espécie de Natal já nasce de gorro/cachecol/luzinhas.
+		cosmetics = CosmeticRules.defaultsFor(Config, slimeId, nil),
+		cosmeticsById = Config.cosmeticsById,
 		slimeId = slimeId,
 		stars = 0,
 		looks = Config.SlimeLooks,
@@ -1632,6 +1789,12 @@ function WorldService.releaseWild(wild: Wild)
 	if wild.model.Parent == nil then
 		return
 	end
+	-- Rodada 7: o evento sazonal acabou no meio da luta: some agora.
+	local seasonal = seasonalBiomes[wild.biomeId]
+	if seasonal ~= nil and seasonal.closing then
+		WorldService.removeWild(wild)
+		return
+	end
 	if wild.model:GetAttribute("Estado") == "atordoado" then
 		-- Acordou e fugiu.
 		WorldService.removeWild(wild)
@@ -1754,6 +1917,9 @@ local function formatCountdown(seconds: number): string
 end
 
 local function spawnBoss(boss: Boss)
+	if boss.removed == true then
+		return
+	end
 	local encounter = Config.encountersById[boss.encounterId]
 	local spec = encounter.boss
 	local spot = vec(WorldLayout.bossSpots[boss.biomeId])
@@ -1812,7 +1978,7 @@ local function spawnBoss(boss: Boss)
 	end)
 end
 
-local function buildBossMarker(folder: Folder, biomeId: string, encounter: any): Boss
+local function buildBossMarker(folder: Instance, biomeId: string, encounter: any): Boss
 	local spot = vec(WorldLayout.bossSpots[biomeId])
 	local spec = encounter.boss
 	local height = SlimeModel.height(spec.scale)
@@ -1889,8 +2055,34 @@ function WorldService.setBossHp(boss: Boss, fraction: number)
 	boss.hpBar.Size = UDim2.fromScale(math.clamp(fraction, 0, 1), 1)
 end
 
+-- Rodada 7: tira de vez um chefe de bioma sazonal (modelo, placa e arena).
+local function retireBoss(boss: Boss)
+	boss.removed = true
+	boss.alive = false
+	if boss.model ~= nil then
+		boss.model:Destroy()
+	end
+	boss.model = nil
+	boss.body = nil
+	boss.prompt = nil
+	if boss.marker.Parent ~= nil then
+		boss.marker:Destroy()
+	end
+	if bosses[boss.encounterId] == boss then
+		bosses[boss.encounterId] = nil
+	end
+end
+
 -- O jogador perdeu: o chefe recupera o HP e volta a aceitar desafios.
 function WorldService.releaseBoss(boss: Boss)
+	if boss.removed == true then
+		return
+	end
+	local seasonal = seasonalBiomes[boss.biomeId]
+	if seasonal ~= nil and seasonal.closing then
+		retireBoss(boss)
+		return
+	end
 	boss.busy = false
 	if boss.prompt ~= nil then
 		boss.prompt.Enabled = true
@@ -1902,6 +2094,11 @@ end
 
 -- Derrotado: some e mostra a contagem até voltar.
 function WorldService.defeatBoss(boss: Boss)
+	local seasonal = seasonalBiomes[boss.biomeId]
+	if boss.removed == true or (seasonal ~= nil and seasonal.closing) then
+		retireBoss(boss)
+		return
+	end
 	local encounter = Config.encountersById[boss.encounterId]
 	boss.alive = false
 	boss.busy = false
@@ -1915,7 +2112,7 @@ function WorldService.defeatBoss(boss: Boss)
 	(boss.hpBar.Parent :: Frame).Visible = false
 	boss.marker:SetAttribute("VoltaEm", os.time() + encounter.boss.respawnSeconds)
 	task.spawn(function()
-		while not boss.alive do
+		while not boss.alive and boss.removed ~= true do
 			local left = boss.respawnAt - os.clock()
 			if left <= 0 then
 				spawnBoss(boss)
@@ -1988,12 +2185,101 @@ function WorldService.start()
 	end
 end
 
+-- Rodada 7: biomas de evento sazonal. O SeasonalService chama na virada da data.
+-- Monta o bioma (tema, chefe) e o gerente passa a povoar como os outros.
+function WorldService.addSeasonalBiome(biome: any): Model?
+	local folder = worldFolder
+	if folder == nil or WorldLayout.zones[biome.id] == nil then
+		return nil
+	end
+	local existing = seasonalBiomes[biome.id]
+	if existing ~= nil and not existing.closing then
+		return existing.model
+	end
+	local model = Instance.new("Model")
+	model.Name = `Bioma_{biome.id}`
+	model.ModelStreamingMode = Enum.ModelStreamingMode.Nonatomic
+	local builder = THEMES[biome.theme] or THEMES.gelo
+	builder(model, biome)
+	model.Parent = folder
+	local entry = { biome = biome, model = model, boss = nil :: Boss?, closing = false }
+	seasonalBiomes[biome.id] = entry
+	if biome.bossEncounterId ~= "" and WorldLayout.bossSpots[biome.id] ~= nil then
+		local encounter = Config.encountersById[biome.bossEncounterId]
+		if encounter ~= nil then
+			local boss = buildBossMarker(model, biome.id, encounter)
+			bosses[encounter.id] = boss
+			entry.boss = boss
+			spawnBoss(boss)
+		end
+	end
+	return model
+end
+
+-- Fim do evento: some o bioma, o chefe e os selvagens livres. Quem estiver em
+-- luta termina a luta e o selvagem/chefe some depois (releaseWild/defeatBoss).
+function WorldService.removeSeasonalBiome(biomeId: string)
+	local entry = seasonalBiomes[biomeId]
+	if entry == nil or entry.closing then
+		return
+	end
+	entry.closing = true
+	local boss = entry.boss
+	if boss ~= nil and not boss.busy then
+		retireBoss(boss)
+	end
+	for _, wild in table.clone(slots[biomeId] or {}) do
+		if not wild.busy then
+			WorldService.removeWild(wild)
+		end
+	end
+	-- Espera as lutas acabarem para tirar o cenário (no máximo ~2 min).
+	task.spawn(function()
+		local waited = 0
+		while waited < 120 do
+			local busy = boss ~= nil and boss.busy and boss.removed ~= true
+			for _, wild in slots[biomeId] or {} do
+				if wild.busy then
+					busy = true
+				end
+			end
+			if not busy then
+				break
+			end
+			waited += task.wait(2)
+		end
+		if boss ~= nil and boss.removed ~= true then
+			retireBoss(boss)
+		end
+		for _, wild in table.clone(slots[biomeId] or {}) do
+			WorldService.removeWild(wild)
+		end
+		if entry.model.Parent ~= nil then
+			entry.model:Destroy()
+		end
+		if seasonalBiomes[biomeId] == entry then
+			seasonalBiomes[biomeId] = nil
+		end
+	end)
+end
+
+function WorldService.isSeasonalBiomeActive(biomeId: string): boolean
+	local entry = seasonalBiomes[biomeId]
+	return entry ~= nil and not entry.closing
+end
+
 -- Rodada 7: laço do gerente de selvagens (densidade perto dos jogadores).
 function WorldService.startWildManager()
 	task.spawn(function()
 		while true do
 			task.wait(Config.Hunting.wildTickSeconds or 3)
-			for _, biome in Config.Hunting.biomes do
+			local list = table.clone(Config.Hunting.biomes)
+			for _, entry in seasonalBiomes do
+				if not entry.closing then
+					table.insert(list, entry.biome)
+				end
+			end
+			for _, biome in list do
 				local ok, err = pcall(tickBiome, biome)
 				if not ok then
 					warn(`[Slime Mutation Lab] selvagens de {biome.id}: {tostring(err)}`)

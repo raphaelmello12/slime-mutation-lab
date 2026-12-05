@@ -57,6 +57,7 @@ local PassService = require(script.Services.PassService)
 local LeaderboardService = require(script.Services.LeaderboardService)
 local LevelService = require(script.Services.LevelService)
 local TravelService = require(script.Services.TravelService)
+local SeasonalService = require(script.Services.SeasonalService)
 local Remotes = require(script.Remotes)
 
 Remotes.start()
@@ -85,6 +86,7 @@ LeaderboardService.start()
 -- Rodada 7.
 LevelService.start()
 TravelService.start()
+SeasonalService.start()
 StudioDebug.start()
 
 DataService.onPlayerReady(function(player)

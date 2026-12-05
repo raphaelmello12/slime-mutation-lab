@@ -207,6 +207,48 @@ local STRINGS: { [string]: { pt: string, en: string } } = {
 	},
 	["sprint.button"] = { pt = "Correr", en = "Sprint" },
 	["menu.travel"] = { pt = "Viagem", en = "Travel" },
+	-- Rodada 7: evento de Natal.
+	["menu.natal"] = { pt = "🎄 Natal", en = "🎄 Christmas" },
+	["panel.natal"] = { pt = "Natal na Vila Nevada", en = "Christmas in Snowy Village" },
+	["natal.summary"] = {
+		pt = "Hoje: {earned}/{cap} Flocos de luta e captura (missões e calendário não contam). O evento acaba em {left}.",
+		en = "Today: {earned}/{cap} Flakes from battles and captures (missions and calendar don't count). Event ends in {left}.",
+	},
+	["natal.nevasca"] = {
+		pt = "❄ Nevasca agora: Flocos em dobro!",
+		en = "❄ Blizzard now: double Flakes!",
+	},
+	["natal.howto"] = {
+		pt = "Entre pelo portal decorado perto da praça. Lute e capture na Vila Nevada para ganhar Flocos.",
+		en = "Enter through the decorated portal near the plaza. Battle and capture in Snowy Village to earn Flakes.",
+	},
+	["natal.advent"] = { pt = "Calendário do Advento", en = "Advent Calendar" },
+	["natal.adventLocked"] = {
+		pt = "Esse presente ainda não chegou.",
+		en = "This gift hasn't arrived yet.",
+	},
+	["natal.adventHint"] = {
+		pt = "Um presente por dia até 25/12 (o do dia 25 é especial). Dia perdido pode ser recuperado com Flocos.",
+		en = "One gift per day until Dec 25 (the 25th is special). Missed days can be recovered with Flakes.",
+	},
+	["natal.shop"] = { pt = "Loja de Natal", en = "Christmas Shop" },
+	["natal.buy"] = { pt = "Comprar", en = "Buy" },
+	["natal.owned"] = { pt = "Já tem", en = "Owned" },
+	["natal.missions"] = { pt = "Missões de Natal (hoje)", en = "Christmas Missions (today)" },
+	["natal.claim"] = { pt = "Resgatar", en = "Claim" },
+	["natal.passFair"] = {
+		pt = "Opcional: todos os slimes de Natal saem jogando, sem Robux.",
+		en = "Optional: every Christmas slime can be earned by playing, no Robux needed.",
+	},
+	["natal.passOwned"] = {
+		pt = "Você tem o Passe de Natal ✓",
+		en = "You own the Christmas Pass ✓",
+	},
+	["natal.off"] = {
+		pt = "Nenhum evento acontecendo agora.",
+		en = "No event running right now.",
+	},
+	["natal.flocos"] = { pt = "Flocos", en = "Flakes" },
 }
 
 function Locale.t(key: string, args: { [string]: any }?): string

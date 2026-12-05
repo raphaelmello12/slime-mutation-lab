@@ -67,6 +67,8 @@ function Index.build(parts: {
 	Leaderboards: any?,
 	Audio: any?,
 	PlayerLevel: any?,
+	EventSlimes: { any }?,
+	Seasonal: any?,
 }): any
 	-- Os quatro últimos são opcionais para os testes montarem configs parciais.
 	local hunting = parts.Hunting or { biomes = {} }
@@ -99,8 +101,25 @@ function Index.build(parts: {
 			mutantsByPair[Index.pairKey(parents[1], parents[2])] = mutant
 		end
 	end
+	-- Rodada 7: espécies de evento sazonal também só em slimesById/AllSlimes.
+	local eventSlimes = parts.EventSlimes or {}
+	for _, eventSlime in eventSlimes do
+		table.insert(allSlimes, eventSlime)
+	end
+	-- Rodada 7: biomas de evento entram em biomesById (lutas, XP), mas não em
+	-- Hunting.biomes (painel Zonas, viagem e montagem fixa do mundo).
+	local seasonal = parts.Seasonal or { events = {} }
+	local allBiomes: { any } = table.clone(hunting.biomes)
+	for _, event in seasonal.events do
+		if type(event.biome) == "table" then
+			table.insert(allBiomes, event.biome)
+		end
+	end
 	return {
 		Mutants = mutants,
+		EventSlimes = eventSlimes,
+		Seasonal = seasonal,
+		seasonalById = Index.byId(seasonal.events, "Evento sazonal"),
 		AllSlimes = allSlimes,
 		mutantsByPair = mutantsByPair,
 		Breeding = parts.Breeding or {},
@@ -148,7 +167,7 @@ function Index.build(parts: {
 		SlimeLooks = parts.SlimeLooks or {},
 		skillsById = Index.byId(skills.list, "Golpe"),
 		skillsByElement = skillsByElement,
-		biomesById = Index.byId(hunting.biomes, "Bioma"),
+		biomesById = Index.byId(allBiomes, "Bioma"),
 		cosmeticsById = Index.byId(cosmetics, "Cosmético"),
 		rarityAurasByRarity = rarityAurasByRarity,
 		raritiesById = Index.byId(parts.Rarities, "Raridade"),

@@ -5,7 +5,8 @@
 local ValidateConfig = {}
 
 local SLOTS = { cabeca = true, rosto = true, costas = true, rastro = true }
-local SOURCES = { loja = true, robux = true, chefe = true, drop = true, recompensa = true }
+local SOURCES =
+	{ loja = true, robux = true, chefe = true, drop = true, recompensa = true, evento = true }
 
 local function problem(problems: { string }, message: string)
 	table.insert(problems, message)
@@ -283,6 +284,7 @@ function ValidateConfig.collect(config: any): { string }
 	ValidateConfig.round4(config, problems)
 	ValidateConfig.round5(config, problems)
 	ValidateConfig.round6(config, problems)
+	ValidateConfig.round7(config, problems)
 
 	return problems
 end
@@ -880,6 +882,98 @@ function ValidateConfig.round6(config: any, problems: { string })
 			if config.chargesById[grant.chargeId] == nil then
 				problem(problems, `Produto "{product.id}" entrega carga desconhecida`)
 			end
+		end
+	end
+end
+
+-- Rodada 7: evento sazonal (Config/Seasonal) e espécies de evento.
+function ValidateConfig.round7(config: any, problems: { string })
+	local seasonal = config.Seasonal
+	if seasonal == nil then
+		return
+	end
+	for _, slime in config.EventSlimes or {} do
+		if type(slime.eventId) ~= "string" or config.seasonalById[slime.eventId] == nil then
+			problem(problems, `Slime de evento "{slime.id}" com eventId desconhecido`)
+		end
+		if config.raritiesById[slime.rarityId] == nil then
+			problem(problems, `Slime de evento "{slime.id}" com raridade desconhecida`)
+		end
+		for _, id in slime.defaultCosmetics or {} do
+			if config.cosmeticsById[id] == nil then
+				problem(problems, `Slime de evento "{slime.id}" usa cosmético desconhecido "{id}"`)
+			end
+		end
+	end
+	for _, event in seasonal.events do
+		local label = `Evento sazonal "{event.id}"`
+		local ok, startAt, endAt = pcall(function()
+			-- Chave ordenável AAAAMMDDhhmmss (não precisa ser segundos de verdade).
+			local function unix(parts: { number }): number
+				return (
+					(((parts[1] * 100 + parts[2]) * 100 + parts[3]) * 100 + (parts[4] or 0))
+						* 100
+					+ (parts[5] or 0)
+				)
+						* 100
+					+ (parts[6] or 0)
+			end
+			return unix(event.startUtc), unix(event.endUtc)
+		end)
+		if not ok or startAt >= endAt then
+			problem(problems, `{label}: startUtc precisa vir antes de endUtc`)
+		end
+		local biome = event.biome
+		if type(biome) == "table" then
+			if config.encountersById[biome.encounterId] == nil then
+				problem(problems, `{label}: encontro selvagem desconhecido`)
+			end
+			if
+				biome.bossEncounterId ~= ""
+				and config.encountersById[biome.bossEncounterId] == nil
+			then
+				problem(problems, `{label}: chefe desconhecido`)
+			end
+		end
+		for _, row in (event.egg or {}).loot or {} do
+			if config.slimesById[row.slimeId] == nil then
+				problem(problems, `{label}: ovo com slime desconhecido "{row.slimeId}"`)
+			end
+		end
+		for _, item in event.shop or {} do
+			if type(item.cost) ~= "number" or item.cost <= 0 then
+				problem(problems, `{label}: item "{item.id}" sem preço`)
+			end
+			if item.kind == "cosmetic" and config.cosmeticsById[item.id] == nil then
+				problem(problems, `{label}: cosmético desconhecido "{item.id}"`)
+			end
+		end
+		for day, gift in (event.advent or {}).gifts or {} do
+			if gift.cosmeticId ~= nil and config.cosmeticsById[gift.cosmeticId] == nil then
+				problem(problems, `{label}: presente {day} com cosmético desconhecido`)
+			end
+			if gift.slimeId ~= nil and config.slimesById[gift.slimeId] == nil then
+				problem(problems, `{label}: presente {day} com slime desconhecido`)
+			end
+			if gift.auraId ~= nil and config.aurasById[gift.auraId] == nil then
+				problem(problems, `{label}: presente {day} com aura desconhecida`)
+			end
+			for chargeId in gift.charges or {} do
+				if config.chargesById[chargeId] == nil then
+					problem(problems, `{label}: presente {day} com carga desconhecida`)
+				end
+			end
+		end
+		if type(event.passId) == "string" and config.gamePassesById[event.passId] == nil then
+			problem(problems, `{label}: passe desconhecido`)
+		end
+		if type(event.badgeId) == "string" and config.badgesById[event.badgeId] == nil then
+			problem(problems, `{label}: insígnia desconhecida`)
+		end
+	end
+	for _, worldEvent in (config.WorldEvents or { events = {} }).events do
+		if worldEvent.seasonalId ~= nil and config.seasonalById[worldEvent.seasonalId] == nil then
+			problem(problems, `Evento global "{worldEvent.id}" ligado a sazonal desconhecido`)
 		end
 	end
 end

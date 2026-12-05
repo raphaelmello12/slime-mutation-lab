@@ -39,6 +39,8 @@ local Nameplates = require(script.Parent:WaitForChild("Nameplates")) :: any
 local LevelHud = require(script.Parent:WaitForChild("LevelHud")) :: any
 local TravelPanel = require(script.Parent:WaitForChild("TravelPanel")) :: any
 local Sprint = require(script.Parent:WaitForChild("Sprint")) :: any
+local NatalPanel = require(script.Parent:WaitForChild("NatalPanel")) :: any
+local SeasonalFx = require(script.Parent:WaitForChild("SeasonalFx")) :: any
 local Locale = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Locale")) :: any
 
 local Hud = {}
@@ -66,8 +68,11 @@ local PANELS: { [string]: { title: string, menu: string, module: any } } = {
 	opcoes = { title = "panel.settings", menu = "menu.settings", module = SettingsPanel },
 	-- Rodada 7.
 	viagem = { title = "travel.title", menu = "menu.travel", module = TravelPanel },
+	-- Botão só aparece com evento sazonal ativo (state.seasonal).
+	natal = { title = "panel.natal", menu = "menu.natal", module = NatalPanel },
 }
 local MENU_ORDER = {
+	"natal",
 	"missoes",
 	"laboratorio",
 	"ovos",
@@ -270,7 +275,7 @@ function Hud.mount(remotes: any)
 		local menuButton = Ui.button(
 			menu,
 			Locale.t(PANELS[key].menu),
-			if key == "cosmeticos" or key == "loja" then "premium" else "normal",
+			if key == "cosmeticos" or key == "loja" or key == "natal" then "premium" else "normal",
 			UDim2.new(1, 0, 0, 38),
 			function()
 				setPanel(key)
@@ -279,6 +284,8 @@ function Hud.mount(remotes: any)
 		menuButton.LayoutOrder = index
 		menuButton.TextSize = if touch then 14 else 13
 		menuButton.Name = `Menu_{key}`
+		-- Natal só aparece quando o snapshot traz um evento sazonal ativo.
+		menuButton.Visible = key ~= "natal"
 		menuButtons[key] = menuButton
 	end
 	local function relabel()
@@ -309,6 +316,23 @@ function Hud.mount(remotes: any)
 			end
 		end
 		menuButtons.slimedex.Text = Locale.t("menu.dex") .. (if dexReady then " ❗" else "")
+		-- Rodada 7: botão do evento sazonal (só com evento ativo) e aviso de presente.
+		local seasonal = state.seasonal
+		menuButtons.natal.Visible = type(seasonal) == "table"
+		if type(seasonal) == "table" then
+			local gift = false
+			for _, day in seasonal.advent or {} do
+				if day.available and not day.late then
+					gift = true
+				end
+			end
+			for _, mission in seasonal.missions or {} do
+				if not mission.claimed and (mission.progress or 0) >= (mission.target or 1) then
+					gift = true
+				end
+			end
+			menuButtons.natal.Text = Locale.t("menu.natal") .. (if gift then " ❗" else "")
+		end
 	end
 
 	local function renderStats()
@@ -331,7 +355,9 @@ function Hud.mount(remotes: any)
 			`Slimes {tostring(state.usedSlots or 0)}/{tostring(state.maxSlots or 0)}`,
 			luckText,
 			`Pistola nv {tostring(state.gunLevel or 1)}`,
-		}, "   ·   ")
+		}, "   ·   ") .. (if type(state.seasonal) == "table"
+			then `   ·   ❄ {Ui.formatCoins(tonumber(state.seasonal.flocos) or 0)}`
+			else "")
 	end
 
 	local function ownedCharge(chargeId: string): number
@@ -365,6 +391,11 @@ function Hud.mount(remotes: any)
 		renderStats()
 		if state ~= nil then
 			LevelHud.render(state)
+			-- Evento sazonal acabou com o painel aberto: fecha.
+			if openPanel == "natal" and type(state.seasonal) ~= "table" then
+				openPanel = nil
+			end
+			SeasonalFx.render(state)
 		end
 		renderPanel()
 		markClaimable()
@@ -408,6 +439,12 @@ function Hud.mount(remotes: any)
 		end
 		openPanel = nil
 		renderPanel()
+	end
+	-- Rodada 7: calendário, loja de Natal e missões do evento.
+	actions.eventAction = function(payload: any)
+		if remotes.eventAction ~= nil then
+			remotes.eventAction:FireServer(payload)
+		end
 	end
 	actions.refreshPanel = renderPanel
 	actions.getSelectedCharge = function(): string
@@ -677,6 +714,7 @@ function Hud.mount(remotes: any)
 	SettingsPanel.setConfig(Config)
 	Nameplates.start()
 	EventFx.mount(gui, Config)
+	SeasonalFx.start()
 	BattleUi.mount(gui, actions)
 	BagMenu.mount(gui, Config, actions)
 	TutorialUi.mount(gui)

@@ -552,4 +552,167 @@ table.insert(
 	})
 )
 
+-- Rodada 7: Natal (source "evento"). Loja de Natal (Flocos), calendário do
+-- Advento, chefe Monarca Natalino e Passe de Natal. Também são os acessórios que
+-- as espécies de Natal já usam (Config/EventSlimes.defaultCosmetics).
+local RED = { 210, 40, 50 }
+local GREEN = { 40, 150, 70 }
+local SNOW = { 250, 250, 255 }
+local NATAL: { CosmeticDef } = {
+	item({
+		id = "gorro_natal",
+		displayName = "Gorro de Natal",
+		slot = "cabeca",
+		source = "evento",
+		description = "Loja de Natal (Flocos).",
+		parts = {
+			part("VCylinder", { 0.72, 0.12, 0.72 }, { 0, 0.46, 0 }, SNOW, "Fabric"),
+			part("Wedge", { 0.5, 0.42, 0.5 }, { 0.04, 0.72, 0 }, RED, "Fabric", { 0, 90, -12 }),
+			part("Ball", { 0.16 }, { 0.16, 0.92, 0 }, SNOW, "Fabric"),
+		},
+	}),
+	item({
+		id = "cachecol_natal",
+		displayName = "Cachecol Listrado",
+		slot = "rosto",
+		source = "evento",
+		description = "Loja de Natal (Flocos).",
+		parts = {
+			part("VCylinder", { 1.16, 0.12, 1.16 }, { 0, -0.04, 0 }, RED, "Fabric"),
+			part("VCylinder", { 1.17, 0.04, 1.17 }, { 0, -0.04, 0 }, SNOW, "Fabric"),
+			part("Block", { 0.14, 0.34, 0.05 }, { 0.22, -0.2, -0.56 }, RED, "Fabric", { 0, 0, 8 }),
+		},
+	}),
+	item({
+		id = "chifre_rena",
+		displayName = "Chifres de Rena",
+		slot = "cabeca",
+		source = "evento",
+		description = "Loja de Natal (Flocos).",
+		parts = {
+			part(
+				"VCylinder",
+				{ 0.06, 0.34, 0.06 },
+				{ -0.22, 0.6, 0 },
+				{ 140, 95, 60 },
+				"Wood",
+				{ 0, 0, 18 }
+			),
+			part(
+				"VCylinder",
+				{ 0.06, 0.34, 0.06 },
+				{ 0.22, 0.6, 0 },
+				{ 140, 95, 60 },
+				"Wood",
+				{ 0, 0, -18 }
+			),
+			part(
+				"VCylinder",
+				{ 0.05, 0.18, 0.05 },
+				{ -0.33, 0.7, 0 },
+				{ 140, 95, 60 },
+				"Wood",
+				{ 0, 0, 60 }
+			),
+			part(
+				"VCylinder",
+				{ 0.05, 0.18, 0.05 },
+				{ 0.33, 0.7, 0 },
+				{ 140, 95, 60 },
+				"Wood",
+				{ 0, 0, -60 }
+			),
+			part("Ball", { 0.14 }, { 0, 0.05, -0.6 }, RED, "Neon"),
+		},
+	}),
+	item({
+		id = "sueter_natal",
+		displayName = "Suéter de Natal",
+		slot = "costas",
+		source = "evento",
+		description = "Loja de Natal (Flocos).",
+		parts = {
+			part("VCylinder", { 1.24, 0.3, 1.24 }, { 0, -0.18, 0 }, GREEN, "Fabric"),
+			part("VCylinder", { 1.25, 0.06, 1.25 }, { 0, -0.12, 0 }, SNOW, "Fabric"),
+			part("Ball", { 0.1 }, { 0, -0.14, -0.62 }, RED, "Fabric"),
+		},
+	}),
+	item({
+		id = "laco_natal",
+		displayName = "Laço de Presente",
+		slot = "cabeca",
+		source = "evento",
+		description = "Calendário do Advento.",
+		parts = {
+			part("Ellipsoid", { 0.3, 0.2, 0.14 }, { -0.15, 0.56, 0 }, RED, nil, { 0, 0, 20 }),
+			part("Ellipsoid", { 0.3, 0.2, 0.14 }, { 0.15, 0.56, 0 }, RED, nil, { 0, 0, -20 }),
+			part("Ball", { 0.12 }, { 0, 0.56, 0 }, GOLD),
+		},
+	}),
+	item({
+		id = "pisca_pisca",
+		displayName = "Pisca-pisca",
+		slot = "costas",
+		source = "evento",
+		description = "Calendário do Advento.",
+		parts = join(
+			{ part("VCylinder", { 1.22, 0.03, 1.22 }, { 0, 0.08, 0 }, GREEN) },
+			ring(4, 0.61, 0.08, "Ball", { 0.09 }, RED, "Neon"),
+			ring(4, 0.61, 0.08, "Ball", { 0.09 }, GOLD, "Neon", { 0, 45, 0 })
+		),
+	}),
+	item({
+		id = "estrela_natal",
+		displayName = "Estrela da Árvore",
+		slot = "cabeca",
+		source = "evento",
+		description = "Calendário do Advento.",
+		parts = {
+			part("Wedge", { 0.08, 0.3, 0.3 }, { 0, 0.68, 0 }, GOLD, "Neon", { 0, 90, 0 }),
+			part("Wedge", { 0.08, 0.3, 0.3 }, { 0, 0.62, 0 }, GOLD, "Neon", { 180, 90, 0 }),
+			part("VCylinder", { 0.06, 0.12, 0.06 }, { 0, 0.5, 0 }, GOLD),
+		},
+	}),
+	item({
+		id = "coroa_natalina",
+		displayName = "Coroa Natalina",
+		slot = "cabeca",
+		source = "chefe",
+		description = "Cai do Monarca Natalino, na Vila Nevada (só no Natal).",
+		parts = join({
+			part("VCylinder", { 0.66, 0.14, 0.66 }, { 0, 0.52, 0 }, SNOW, "Fabric"),
+			part("VCylinder", { 0.6, 0.12, 0.6 }, { 0, 0.62, 0 }, RED, "Fabric"),
+		}, ring(5, 0.27, 0.74, "Wedge", { 0.08, 0.2, 0.1 }, GOLD, "Neon")),
+	}),
+	item({
+		id = "manto_noel",
+		displayName = "Manto Natalino",
+		slot = "costas",
+		source = "recompensa",
+		description = "Exclusivo do Passe de Natal.",
+		parts = {
+			part("Block", { 0.9, 0.7, 0.06 }, { 0, 0.02, 0.6 }, RED, "Fabric", { -12, 0, 0 }),
+			part("Block", { 0.94, 0.1, 0.08 }, { 0, -0.34, 0.66 }, SNOW, "Fabric", { -12, 0, 0 }),
+			part("Ball", { 0.12 }, { 0, 0.34, 0.55 }, GOLD, "Neon"),
+		},
+	}),
+	item({
+		id = "rastro_neve",
+		displayName = "Rastro de Neve",
+		slot = "rastro",
+		source = "evento",
+		description = "Presente do dia 25 do calendário.",
+		trail = {
+			color0 = { 255, 255, 255 },
+			color1 = { 170, 220, 255 },
+			lifetime = 0.9,
+			width = 0.5,
+			sparkles = true,
+		},
+	}),
+}
+for _, natalItem in NATAL do
+	table.insert(Cosmetics, natalItem)
+end
+
 return Cosmetics

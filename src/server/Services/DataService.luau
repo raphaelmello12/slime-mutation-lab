@@ -71,6 +71,9 @@ local TEMPLATE = {
 	xp = 0,
 	-- Rodada 7: pontos de viagem já descobertos (id → true).
 	waypoints = {},
+	-- Rodada 7: estado dos eventos sazonais por id (Flocos, calendário, missões,
+	-- enfeites). Ver shared/Seasonal.state.
+	events = {},
 }
 
 local DataService = {}

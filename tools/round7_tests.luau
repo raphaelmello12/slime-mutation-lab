@@ -8,6 +8,10 @@ local Migrations = require("../src/shared/Migrations")
 local WorldLayout = require("../src/shared/WorldLayout")
 local TravelRules = require("../src/shared/TravelRules")
 local RNG = require("../src/shared/RNG")
+local Seasonal = require("../src/shared/Seasonal")
+local WorldEvents = require("../src/shared/WorldEvents")
+local CosmeticRules = require("../src/shared/CosmeticRules")
+local Dex = require("../src/shared/Dex")
 
 return function(test: any, eq: any, _close: any, config: any)
 	test("rodada 7: curva do jogador bate com as âncoras do Raphael", function()
@@ -309,5 +313,244 @@ return function(test: any, eq: any, _close: any, config: any)
 		local fresh: any = { dataVersion = 3, inventory = {} }
 		Migrations.run(fresh, config, 0)
 		eq(fresh.xp, 0, "perfil sem treinador começa com 0 XP")
+	end)
+
+	-- Evento de Natal ----------------------------------------------------------------
+
+	local natal = config.seasonalById.natal
+	local function at(y: number, m: number, d: number, h: number?): number
+		return Seasonal.toUnix({ y, m, d, h or 12, 0, 0 })
+	end
+	local function newData(): any
+		return { coins = 0, inventory = {}, maxSlots = 50, cosmetics = {}, charges = {} }
+	end
+	local function fixedRng(value: number): () -> number
+		return function()
+			return value
+		end
+	end
+
+	test("natal: datas UTC e liga/desliga sozinho", function()
+		eq(Seasonal.toUnix({ 1970, 1, 1, 0, 0, 0 }), 0, "época")
+		eq(Seasonal.toUnix({ 2026, 12, 15, 0, 0, 0 }), 1797292800, "15/12/2026 00:00 UTC")
+		eq(Seasonal.active(config, at(2026, 12, 14, 23), nil, false), nil, "antes: desligado")
+		eq(Seasonal.active(config, at(2026, 12, 15, 0), nil, false), natal, "15/12 liga")
+		eq(Seasonal.active(config, at(2027, 1, 6, 23), nil, false), natal, "06/01 ainda ligado")
+		eq(Seasonal.active(config, at(2027, 1, 7, 0), nil, false), nil, "07/01 desligado")
+		-- Forçar só vale no Studio.
+		eq(
+			Seasonal.active(config, at(2026, 6, 1), "natal", false),
+			nil,
+			"forçado fora do Studio: ignora"
+		)
+		eq(Seasonal.active(config, at(2026, 6, 1), "natal", true), natal, "forçado no Studio")
+		eq(natal.forceInStudio, false, "config publicada não força")
+	end)
+
+	test("natal: espécies, zona, chefe e Slimedex", function()
+		local count = 0
+		for _, slime in config.EventSlimes do
+			count += 1
+			eq(slime.eventId, "natal", "eventId")
+			assert(config.slimesById[slime.id] ~= nil, "indexado")
+			assert(config.SlimeLooks.species[slime.id] ~= nil, `visual {slime.id}`)
+			assert(#CosmeticRules.defaultsFor(config, slime.id, nil) >= 1, `acessório {slime.id}`)
+			for _, egg in config.Eggs do
+				for _, row in egg.loot do
+					assert(row.slimeId ~= slime.id, "slime de Natal não entra em ovo comum")
+				end
+			end
+		end
+		assert(count >= 5 and count <= 6, "5-6 espécies")
+		local biome = config.biomesById.vila_nevada
+		assert(biome ~= nil, "Vila Nevada em biomesById")
+		for _, normal in config.Hunting.biomes do
+			assert(normal.id ~= "vila_nevada", "não entra em Hunting.biomes")
+		end
+		assert(WorldLayout.zones.vila_nevada ~= nil, "área no mapa")
+		eq(config.encountersById.boss_natal.zoneId, "vila_nevada", "chefe na vila")
+		-- Slimedex completa não exige espécie de evento.
+		local data: any = { dex = {} }
+		for _, slime in config.AllSlimes do
+			if slime.eventId == nil then
+				data.dex[slime.id] = true
+			end
+		end
+		assert(Dex.isComplete(data, config, "complete"), "completa sem as de Natal")
+		-- Equipar outro chapéu tira o gorro padrão.
+		local floquinho = CosmeticRules.defaultsFor(config, "evt_floquinho", { cabeca = "cartola" })
+		eq(#floquinho, 0, "gorro some com cartola")
+	end)
+
+	test("natal: Flocos, multiplicadores e teto diário", function()
+		local data = newData()
+		local now = at(2026, 12, 16)
+		eq(Seasonal.earnAmount(natal, "wildWin", 1, false), 1, "luta comum")
+		eq(Seasonal.earnAmount(natal, "captureEvent", 2, false), 10, "Nevasca 2x")
+		eq(Seasonal.earnAmount(natal, "captureEvent", 1, true), 8, "passe 1,5x (arredonda)")
+		eq(
+			Seasonal.flocosAction(natal, config, "capture", { slimeId = "evt_floquinho" }),
+			"captureEvent",
+			"captura Natal"
+		)
+		eq(
+			Seasonal.flocosAction(
+				natal,
+				config,
+				"battle_win",
+				{ kind = "wild", encounterId = "selvagem_natal" }
+			),
+			"wildWinEvent",
+			"luta na vila"
+		)
+		eq(
+			Seasonal.flocosAction(
+				natal,
+				config,
+				"battle_win",
+				{ kind = "boss", encounterId = "boss_natal" }
+			),
+			"bossWin",
+			"chefe"
+		)
+		eq(
+			Seasonal.flocosAction(
+				natal,
+				config,
+				"battle_win",
+				{ kind = "boss", encounterId = "boss_vulcao" }
+			),
+			nil,
+			"outro chefe: nada"
+		)
+		local cap = natal.flocos.dailyCap
+		eq(Seasonal.earn(data, natal, cap - 5, now, true), cap - 5, "abaixo do teto")
+		eq(Seasonal.earn(data, natal, 50, now, true), 5, "corta no teto")
+		eq(Seasonal.earn(data, natal, 50, now, false), 50, "missão/calendário fora do teto")
+		eq(Seasonal.earn(data, natal, 10, now + 86400, true), 10, "teto zera no dia seguinte")
+		eq(Seasonal.flocos(data, "natal"), cap + 60, "saldo")
+	end)
+
+	test("natal: calendário do Advento (hoje grátis, perdido custa, futuro não)", function()
+		local data = newData()
+		local today = at(2026, 12, 16)
+		eq(Seasonal.adventToday(natal, today), 2, "16/12 = dia 2")
+		eq(#natal.advent.gifts, 11, "15 a 25/12")
+		local made = {}
+		local function make(slimeId: string, auraId: string)
+			table.insert(made, { slimeId, auraId })
+			table.insert(data.inventory, { slimeId = slimeId, auraId = auraId })
+		end
+		eq((Seasonal.adventDeny(data, natal, 3, today)), "future", "amanhã")
+		eq((Seasonal.adventDeny(data, natal, 0, today)), "unknown", "dia 0")
+		local code, cost = Seasonal.adventDeny(data, natal, 2, today)
+		eq(code, nil, "hoje liberado")
+		eq(cost, 0, "hoje grátis")
+		Seasonal.claimAdvent(data, config, natal, 2, today, fixedRng(0.5), make)
+		eq((Seasonal.adventDeny(data, natal, 2, today)), "claimed", "não repete")
+		local lateCode, lateCost = Seasonal.adventDeny(data, natal, 1, today)
+		eq(lateCode, "flocos", "perdido sem Flocos")
+		eq(lateCost, natal.advent.recoverCost, "custo de recuperar")
+		Seasonal.earn(data, natal, 100, today, false)
+		eq((Seasonal.adventDeny(data, natal, 1, today)), nil, "com Flocos libera")
+		Seasonal.claimAdvent(data, config, natal, 1, today, fixedRng(0.5), make)
+		eq(
+			Seasonal.flocos(data, "natal"),
+			100 - natal.advent.recoverCost + natal.advent.gifts[1].flocos,
+			"pagou e ganhou"
+		)
+		-- Dia 25: Renilho com Aurora Natalina.
+		local christmas = at(2026, 12, 25)
+		eq(Seasonal.adventToday(natal, christmas), 11, "25/12 = dia 11")
+		Seasonal.claimAdvent(data, config, natal, 11, christmas, fixedRng(0.5), make)
+		eq(made[#made][1], "evt_renilho", "presente especial")
+		eq(made[#made][2], "aurora_natalina", "com aura")
+		assert(table.find(data.cosmetics, "rastro_neve") ~= nil, "rastro de neve")
+		-- Bolsa cheia não recebe slime.
+		data.maxSlots = #data.inventory
+		local full = newData()
+		full.maxSlots = 0
+		eq((Seasonal.adventDeny(full, natal, 7, at(2026, 12, 21))), "full", "ovo com bolsa cheia")
+	end)
+
+	test("natal: loja de Natal (cosmético, enfeite, ovo)", function()
+		local data = newData()
+		local now = at(2026, 12, 20)
+		eq(Seasonal.shopDeny(data, config, natal, "gorro_natal"), "flocos", "sem Flocos")
+		eq(Seasonal.shopDeny(data, config, natal, "nada"), "unknown", "item desconhecido")
+		Seasonal.earn(data, natal, 1000, now, false)
+		eq(Seasonal.shopDeny(data, config, natal, "gorro_natal"), nil, "pode comprar")
+		Seasonal.buy(data, config, natal, "gorro_natal", fixedRng(0.1), function() end)
+		eq(Seasonal.shopDeny(data, config, natal, "gorro_natal"), "owned", "uma vez só")
+		Seasonal.buy(data, config, natal, "arvore_lab", fixedRng(0.1), function() end)
+		eq(data.events.natal.decor.arvore_lab, true, "enfeite salvo")
+		local hatched = {}
+		local _, slimeId = Seasonal.buy(
+			data,
+			config,
+			natal,
+			"ovo_natal",
+			fixedRng(0.1),
+			function(id: string)
+				table.insert(hatched, id)
+			end
+		)
+		eq(slimeId, "evt_floquinho", "ovo choca espécie de Natal")
+		eq(#hatched, 1, "um slime")
+		eq(Seasonal.shopDeny(data, config, natal, "ovo_natal"), nil, "ovo repete")
+		-- Toda espécie do ovo é de Natal e nenhuma é paga.
+		for _, row in natal.egg.loot do
+			eq(config.slimesById[row.slimeId].eventId, "natal", "ovo só de Natal")
+		end
+	end)
+
+	test("natal: missões do dia e Nevasca só no evento", function()
+		local data = newData()
+		local now = at(2026, 12, 18)
+		local missions = Seasonal.missionsFor(natal, Seasonal.dayKey(now))
+		eq(#missions, natal.missions.perDay, "3 por dia")
+		eq(
+			Seasonal.missionsFor(natal, Seasonal.dayKey(now))[1].id,
+			missions[1].id,
+			"mesmo sorteio no dia"
+		)
+		local mission = missions[1]
+		for _ = 1, mission.target do
+			Seasonal.progress(data, natal, now, mission.kind, 1)
+		end
+		local code, gained = Seasonal.claimMission(data, natal, now, mission.id)
+		eq(code, nil, "resgata")
+		eq(gained, mission.flocos, "Flocos da missão")
+		eq((Seasonal.claimMission(data, natal, now, mission.id)), "claimed", "uma vez")
+		local kinds = Seasonal.missionKinds(
+			natal,
+			config,
+			"battle_win",
+			{ kind = "wild", encounterId = "selvagem_natal" }
+		)
+		assert(table.find(kinds, "battle_event") ~= nil, "luta na vila conta")
+		-- Nevasca: só entra no sorteio com o Natal ativo.
+		local function has(list: { any }, id: string): boolean
+			for _, event in list do
+				if event.id == id then
+					return true
+				end
+			end
+			return false
+		end
+		assert(
+			not has(WorldEvents.eligible(config, 12, 20, nil), "nevasca"),
+			"sem Natal: sem Nevasca"
+		)
+		assert(has(WorldEvents.eligible(config, 12, 20, "natal"), "nevasca"), "com Natal: Nevasca")
+		eq(
+			WorldEvents.flocosMult(config.WorldEvents.events[#config.WorldEvents.events]),
+			2,
+			"Flocos em dobro"
+		)
+		-- Passe opcional: não trava nenhum slime.
+		local pass = config.gamePassesById.passe_natal
+		assert(pass ~= nil and pass.seasonalId == "natal", "passe sazonal")
+		eq(pass.slimeId, nil, "passe não dá slime exclusivo")
 	end)
 end

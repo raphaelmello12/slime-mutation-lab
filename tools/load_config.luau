@@ -40,4 +40,6 @@ return Index.build({
 	Leaderboards = require("../src/shared/Config/Leaderboards"),
 	Audio = require("../src/shared/Config/Audio"),
 	PlayerLevel = require("../src/shared/Config/PlayerLevel"),
+	EventSlimes = require("../src/shared/Config/EventSlimes"),
+	Seasonal = require("../src/shared/Config/Seasonal"),
 })

@@ -42,4 +42,6 @@ return Index.build({
 	Leaderboards = require(script.Leaderboards),
 	Audio = require(script.Audio),
 	PlayerLevel = require(script.PlayerLevel),
+	EventSlimes = require(script.EventSlimes),
+	Seasonal = require(script.Seasonal),
 })

@@ -78,7 +78,7 @@ return function(test, eq, close, config)
 	test("12 a 18 mutantes híbridos, só na incubadora", function()
 		local count = #config.Mutants
 		assert(count >= 12 and count <= 18, `mutantes: {count}`)
-		eq(#config.AllSlimes, 72 + count, "AllSlimes")
+		eq(#config.AllSlimes, 72 + count + #config.EventSlimes, "AllSlimes")
 		for _, mutant in config.Mutants do
 			assert(config.slimesById[mutant.id] ~= nil, "mutante indexado")
 			assert(config.SlimeLooks.species[mutant.id] ~= nil, `sem visual {mutant.id}`)

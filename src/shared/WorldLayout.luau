@@ -58,12 +58,16 @@ local WorldLayout = {
 		caverna = { center = { -250, 0, 430 }, half = { 92, 40, 88 } },
 		geleira = { center = { 250, 0, 430 }, half = { 92, 40, 88 } },
 		planalto = { center = { 0, 0, 450 }, half = { 88, 40, 88 } },
+		-- Rodada 7: zona do evento de Natal (atrás do laboratório). Só é montada e
+		-- povoada durante o evento (SeasonalService); fora dele a área fica vazia.
+		vila_nevada = { center = { 0, 0, -215 }, half = { 80, 40, 65 } },
 	} :: { [string]: Bounds },
 	-- Onde o chefe de cada bioma fica parado (centro no chão), no fundo do bioma.
 	bossSpots = {
 		vulcao = { -310, 0, 225 },
 		pantano = { 310, 0, 225 },
 		caverna = { -285, 0, 490 },
+		vila_nevada = { 0, 0, -258 },
 	} :: { [string]: { number } },
 	-- Trilhas: listas de pontos {x, z} ligando a praça a cada bioma. O último
 	-- ponto é a entrada (portal) na borda do bioma.
@@ -163,6 +167,15 @@ local WorldLayout = {
 				{ { 0, 470 }, { 50, 470 }, { 64, 512 } },
 			},
 		},
+	},
+	-- Rodada 7: evento sazonal. Portal decorado no hub (perto da praça) que leva à
+	-- Vila Nevada, chegada dentro da vila e portal de volta. Todos em {x, z}.
+	seasonal = {
+		hubPortal = { -30, 84 },
+		arrival = { 0, -160 },
+		returnPortal = { 0, -153 },
+		-- Árvore de Natal do hub (ao lado da praça, fora das trilhas).
+		hubTree = { -13, 72 },
 	},
 	-- Ponto de viagem do hub (ao norte da praça), sempre liberado.
 	hubWaypoint = { 14, 66 },

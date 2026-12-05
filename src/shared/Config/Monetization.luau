@@ -52,6 +52,18 @@ local Monetization = {
 			extraSlots = 30,
 			extraShelf = 2,
 		},
+		-- Rodada 7: Passe de Natal (opcional). +50% de Flocos e o Manto Natalino.
+		-- Não trava nenhum slime do evento. Só aparece na loja durante o evento
+		-- (`seasonalId`); quem comprou fica com o manto para sempre.
+		{
+			id = "passe_natal",
+			displayName = "Passe de Natal",
+			description = "+50% de Flocos no evento de Natal e o cosmético Manto Natalino.",
+			gamePassId = 0,
+			robuxLabel = 149,
+			seasonalId = "natal",
+			cosmeticId = "manto_noel",
+		},
 	},
 	-- Sorte do Servidor (dev product `sorte_servidor`): todos no servidor ganham.
 	serverLuck = {

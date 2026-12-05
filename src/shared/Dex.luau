@@ -49,9 +49,13 @@ function Dex.completeProgress(data: any, config: any): (number, number)
 	local have, total = 0, 0
 	local seen = if type(data.dex) == "table" then data.dex else {}
 	for _, slime in config.AllSlimes do
-		total += 1
-		if seen[slime.id] == true then
-			have += 1
+		-- Rodada 7: espécies de evento sazonal não contam para a Slimedex completa
+		-- (quem entrou depois do evento não pode ficar travado sem elas).
+		if slime.eventId == nil then
+			total += 1
+			if seen[slime.id] == true then
+				have += 1
+			end
 		end
 	end
 	return have, total

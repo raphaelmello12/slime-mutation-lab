@@ -15,6 +15,8 @@
 --   bonusAura {auraId, chance} chance de aura extra na captura/incubadora
 --   flaskIncomeMult           × renda dos frascos (online)
 --   mutantChanceMult          × chance de mutante na incubadora
+--   flocosMult                × Flocos do evento sazonal (Nevasca)
+-- `seasonalId`: só sorteia com aquele evento sazonal ativo (Config/Seasonal).
 -- `sky`: visual no cliente (cor do ambiente, névoa, partículas, estrelas cadentes).
 
 local WorldEvents = {
@@ -116,17 +118,17 @@ local WorldEvents = {
 				color = { 120, 255, 150 },
 			},
 		},
-		-- Sazonal (exemplo para a rodada 7). Desligado até lá.
+		-- Rodada 7: Nevasca. Só entra no sorteio enquanto o evento sazonal "natal"
+		-- (Config/Seasonal) estiver ativo — `seasonalId` liga ao período do evento,
+		-- sem precisar de datas aqui. Peso alto: sai com frequência no Natal.
 		{
-			id = "natal_nevado",
-			displayName = "Natal Nevado",
-			description = "Slimes de Gelo aparecem 3x mais.",
-			weight = 4,
-			enabled = false,
-			season = { from = { 12, 15 }, to = { 12, 31 } },
-			forceInSeason = false,
+			id = "nevasca",
+			displayName = "Nevasca",
+			description = "Neve no mapa todo: Flocos em dobro e slimes de Gelo 2x mais.",
+			weight = 6,
+			seasonalId = "natal",
 			durationSeconds = { 8 * 60, 10 * 60 },
-			modifiers = { elementSpawnMult = { Gelo = 3 } },
+			modifiers = { elementSpawnMult = { Gelo = 2 }, flocosMult = 2 },
 			sky = {
 				ambient = { 170, 190, 220 },
 				fogColor = { 220, 230, 255 },

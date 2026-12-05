@@ -120,9 +120,16 @@ local function badgeRows(data: any, config: any): { any }
 	return rows
 end
 
-local function passRows(data: any, config: any): { any }
+local function passRows(data: any, config: any, seasonalId: string?): { any }
 	local rows = {}
 	for _, pass in Passes.list(config) do
+		-- Rodada 7: passe sazonal só aparece durante o evento (ou para quem tem).
+		local hidden = pass.seasonalId ~= nil
+			and pass.seasonalId ~= seasonalId
+			and not Passes.owns(data, pass.id)
+		if hidden then
+			continue
+		end
 		table.insert(rows, {
 			id = pass.id,
 			displayName = pass.displayName,
@@ -899,7 +906,9 @@ function Snapshot.build(data: any, config: any, luck: number, _pending: any, ext
 		badges = badgeRows(data, config),
 		titles = if type(data.titles) == "table" then table.clone(data.titles) else {},
 		activeTitle = if type(data.activeTitle) == "string" then data.activeTitle else "",
-		passes = passRows(data, config),
+		passes = passRows(data, config, extra.seasonalId),
+		-- Rodada 7: evento sazonal ativo (painel Natal) ou nil.
+		seasonal = extra.seasonal,
 		vip = Passes.isVip(data, config),
 		coinMultiplier = Passes.coinMultiplier(data, config),
 		group = {

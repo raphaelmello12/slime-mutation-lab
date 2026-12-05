@@ -27,13 +27,18 @@ function WorldEvents.inSeason(season: any, month: number, day: number): boolean
 end
 
 -- Eventos que podem sair nesta data. Sazonal com forceInSeason na janela
--- substitui todos os outros.
-function WorldEvents.eligible(config: any, month: number, day: number): { any }
+-- substitui todos os outros. Rodada 7: `seasonalId` só entra com aquele evento
+-- sazonal ativo (`seasonalId` do parâmetro, "" ou nil = nenhum).
+function WorldEvents.eligible(config: any, month: number, day: number, seasonalId: string?): { any }
 	local list = {}
 	local forced = {}
 	for _, event in config.WorldEvents.events do
 		if event.enabled ~= false then
-			if event.season ~= nil then
+			if event.seasonalId ~= nil then
+				if event.seasonalId == seasonalId then
+					table.insert(list, event)
+				end
+			elseif event.season ~= nil then
 				if WorldEvents.inSeason(event.season, month, day) then
 					table.insert(list, event)
 					if event.forceInSeason == true then
@@ -54,9 +59,10 @@ function WorldEvents.pick(
 	month: number,
 	day: number,
 	rng: () -> number,
-	previousId: string?
+	previousId: string?,
+	seasonalId: string?
 ): any?
-	local list = WorldEvents.eligible(config, month, day)
+	local list = WorldEvents.eligible(config, month, day, seasonalId)
 	if #list > 1 and previousId ~= nil then
 		local filtered = {}
 		for _, event in list do
@@ -123,6 +129,10 @@ end
 
 function WorldEvents.flaskMult(event: any?): number
 	return tonumber(mods(event).flaskIncomeMult) or 1
+end
+
+function WorldEvents.flocosMult(event: any?): number
+	return tonumber(mods(event).flocosMult) or 1
 end
 
 function WorldEvents.mutantMult(event: any?): number

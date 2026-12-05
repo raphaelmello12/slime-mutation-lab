@@ -26,6 +26,8 @@ export type DropDef = {
 	materialId: string?,
 	pityGroup: string?,
 	pityAt: number?,
+	-- Rodada 7: slime de drop que já vem com aura (ex.: Aurora Natalina).
+	auraId: string?,
 }
 
 export type BossDef = {
@@ -359,6 +361,69 @@ local Encounters: { EncounterDef } = {
 				pityGroup = "exclusivo_caverna",
 				-- Rodada 4: 40 → 150 (cópias de Mítico escassas por causa da fusão).
 				pityAt = 150,
+			},
+		},
+	},
+	-- Rodada 7: evento de Natal (Vila Nevada). Só existem no mundo durante o
+	-- evento (Config/Seasonal); fora dele ninguém nasce nem luta aqui.
+	{
+		id = "selvagem_natal",
+		displayName = "Selvagem da Vila Nevada",
+		zoneId = "vila_nevada",
+		kind = "wild",
+		coopPlayers = 1,
+		difficulty = 1,
+		slimePool = pool({
+			{ "evt_floquinho", 36 },
+			{ "evt_biscoitinho", 32 },
+			{ "evt_pinheirinho", 16 },
+			{ "slime_gelo_01", 8 },
+			{ "evt_sinetinho", 6 },
+			{ "evt_estrelucia", 1 },
+		}),
+		drops = wildDrops("natal", 30),
+	},
+	{
+		id = "boss_natal",
+		displayName = "Monarca Natalino",
+		zoneId = "vila_nevada",
+		kind = "boss",
+		coopPlayers = 4,
+		difficulty = 2,
+		elementId = "Gelo",
+		rarityId = "Epico",
+		baseStats = { hp = 420, atk = 11, def = 6, spAtk = 14, spDef = 7, spd = 5 },
+		boss = {
+			scale = 5.5,
+			accessories = { "coroa_natalina", "cachecol_natal" },
+			respawnSeconds = 180,
+			color = { 235, 245, 255 },
+		},
+		drops = {
+			coins("natal_boss_moedas", 480, 150),
+			charge("natal_boss_boa", 220, "carga_boa", "Carga de Contenção Boa", 0.5),
+			charge("natal_boss_super", 110, "carga_super", "Carga de Contenção Super", 1),
+			cosmetic("natal_boss_coroa", 40, "coroa_natalina", "Coroa Natalina (cosmético)"),
+			{
+				id = "natal_boss_estrelucia",
+				displayName = "Estrelúcia (slime de Natal)",
+				kind = "slime",
+				weight = 20,
+				luckExponent = 2,
+				slimeId = "evt_estrelucia",
+				amount = 1,
+			},
+			{
+				id = "natal_boss_renilho",
+				displayName = "Renilho com aura Aurora Natalina",
+				kind = "slime",
+				weight = 8,
+				luckExponent = 3,
+				slimeId = "evt_renilho",
+				auraId = "aurora_natalina",
+				amount = 1,
+				pityGroup = "aurora_natalina",
+				pityAt = 60,
 			},
 		},
 	},

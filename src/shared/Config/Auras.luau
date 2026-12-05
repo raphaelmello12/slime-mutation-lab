@@ -30,6 +30,16 @@ local Auras: { AuraDef } = {
 		particleRate = 14,
 		rank = 2,
 	},
+	-- Rodada 7: aura do evento de Natal (drop raro do Monarca Natalino e presente
+	-- do dia 25 do calendário). Só cosmética, como as outras.
+	{
+		id = "aurora_natalina",
+		displayName = "Aurora Natalina",
+		highlightColor = { 120, 255, 190 },
+		particleColor = { 200, 255, 230 },
+		particleRate = 16,
+		rank = 3,
+	},
 }
 
 return Auras
