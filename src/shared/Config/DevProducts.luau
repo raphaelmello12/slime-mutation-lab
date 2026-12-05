@@ -20,6 +20,8 @@ export type DevProductDef = {
 	durationSeconds: number,
 	-- Cosméticos entregues (só visual). Já ter o item não duplica.
 	cosmeticIds: { string }?,
+	-- Faixa de Fusion.robuxBrackets: o recibo dá 1 crédito de fusão dessa faixa.
+	fusionCredit: string?,
 }
 
 local DevProducts: { DevProductDef } = {
@@ -101,6 +103,44 @@ local DevProducts: { DevProductDef } = {
 		luckBonus = 0,
 		durationSeconds = 0,
 		cosmeticIds = { "coroa_dourada", "asas_anjo", "rastro_arcoiris" },
+	},
+	-- Fusão com Robux (rodada 4). Ids 3001+ são PLACEHOLDERS. Só pagam as moedas de
+	-- uma fusão: os dois slimes iguais continuam obrigatórios (estrela não se compra).
+	{
+		id = "fusao_robux_p",
+		displayName = "Fusão P (até 1.500 moedas)",
+		productId = 3001,
+		grants = {},
+		luckBonus = 0,
+		durationSeconds = 0,
+		fusionCredit = "fusao_p",
+	},
+	{
+		id = "fusao_robux_m",
+		displayName = "Fusão M (até 4.000 moedas)",
+		productId = 3002,
+		grants = {},
+		luckBonus = 0,
+		durationSeconds = 0,
+		fusionCredit = "fusao_m",
+	},
+	{
+		id = "fusao_robux_g",
+		displayName = "Fusão G (até 10.000 moedas)",
+		productId = 3003,
+		grants = {},
+		luckBonus = 0,
+		durationSeconds = 0,
+		fusionCredit = "fusao_g",
+	},
+	{
+		id = "fusao_robux_xg",
+		displayName = "Fusão XG (até 30.000 moedas)",
+		productId = 3004,
+		grants = {},
+		luckBonus = 0,
+		durationSeconds = 0,
+		fusionCredit = "fusao_xg",
 	},
 }
 

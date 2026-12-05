@@ -276,6 +276,7 @@ function ValidateConfig.collect(config: any): { string }
 	end
 
 	ValidateConfig.round3(config, problems)
+	ValidateConfig.round4(config, problems)
 
 	return problems
 end
@@ -439,6 +440,119 @@ function ValidateConfig.round3(config: any, problems: { string })
 		end
 		if item.slot == "rastro" and type(item.trail) ~= "table" then
 			problem(problems, `Cosmético "{id}" de rastro sem trail`)
+		end
+	end
+end
+
+-- Golpes, tabela de tipos (matriz) e fusão (rodada 4).
+local EFFECT_TYPES = { buff = true, debuff = true, shield = true, heal = true, status = true }
+local STATS = { atk = true, def = true, spd = true }
+local CHART_VALUES = { [0] = true, [0.5] = true, [1] = true, [2] = true }
+
+function ValidateConfig.round4(config: any, problems: { string })
+	local skills = config.Skills
+	if type(skills) == "table" and type(skills.list) == "table" then
+		for _, element in config.Elements do
+			local kit = config.skillsByElement and config.skillsByElement[element.id] or nil
+			for _, kind in { "basic", "strong", "utility" } do
+				if kit == nil or kit[kind] == nil then
+					problem(problems, `Elemento "{element.id}" sem golpe "{kind}"`)
+				end
+			end
+		end
+		for _, skill in skills.list do
+			local id = tostring(skill.id)
+			if config.elementsById[skill.elementId] == nil then
+				problem(problems, `Golpe "{id}" com elemento desconhecido`)
+			end
+			if type(skill.power) ~= "number" or skill.power < 0 then
+				problem(problems, `Golpe "{id}" precisa de power >= 0`)
+			end
+			if skill.kind ~= "utility" and not isPositiveNumber(skill.power) then
+				problem(problems, `Golpe de ataque "{id}" precisa de power > 0`)
+			end
+			if type(skill.cooldown) ~= "number" or skill.cooldown < 0 then
+				problem(problems, `Golpe "{id}" precisa de cooldown >= 0`)
+			end
+			if skill.kind == "strong" and skill.cooldown < 1 then
+				problem(problems, `Golpe forte "{id}" precisa de recarga`)
+			end
+			local effect = skill.effect
+			if skill.kind == "utility" and effect == nil then
+				problem(problems, `Golpe de suporte "{id}" precisa de effect`)
+			end
+			if effect ~= nil then
+				if not EFFECT_TYPES[effect.type] then
+					problem(problems, `Golpe "{id}" com effect.type inválido`)
+				end
+				if
+					(effect.type == "buff" or effect.type == "debuff") and not STATS[effect.stat]
+				then
+					problem(problems, `Golpe "{id}" com stat inválido`)
+				end
+				if effect.type == "status" and skills.statuses[effect.status] == nil then
+					problem(problems, `Golpe "{id}" com status desconhecido`)
+				end
+				if effect.type ~= "status" and not isPositiveNumber(effect.amount) then
+					problem(problems, `Golpe "{id}" precisa de effect.amount > 0`)
+				end
+			end
+		end
+	end
+
+	local chart = config.TypeChart
+	if type(chart) == "table" and type(chart.matrix) == "table" then
+		local order = chart.order or {}
+		if #order ~= #config.Elements then
+			problem(problems, "TypeChart.order precisa listar todos os elementos")
+		end
+		for index, elementId in order do
+			if config.elementsById[elementId] == nil then
+				problem(problems, `TypeChart.order tem elemento desconhecido "{elementId}"`)
+			end
+			local row = chart.matrix[index]
+			if type(row) ~= "table" or #row ~= #order then
+				problem(problems, `TypeChart.matrix linha {index} com tamanho errado`)
+			else
+				for _, value in row do
+					if not CHART_VALUES[value] then
+						problem(problems, `TypeChart.matrix linha {index} com valor {value}`)
+					end
+				end
+			end
+		end
+	end
+
+	local fusion = config.Fusion
+	if type(fusion) == "table" and type(fusion.byRarity) == "table" then
+		local highest = 0
+		for _, rarity in config.Rarities do
+			local entry = fusion.byRarity[rarity.id]
+			if entry == nil then
+				problem(problems, `Fusion.byRarity sem "{rarity.id}"`)
+			else
+				if not isPositiveNumber(entry.baseCost) then
+					problem(problems, `Fusion "{rarity.id}" precisa de baseCost > 0`)
+				end
+				if not isPositiveNumber(entry.statPerStar) then
+					problem(problems, `Fusion "{rarity.id}" precisa de statPerStar > 0`)
+				end
+				highest = math.max(highest, (entry.baseCost or 0) * (fusion.maxStars or 5))
+			end
+		end
+		local previous = 0
+		for _, bracket in fusion.robuxBrackets or {} do
+			if not isPositiveNumber(bracket.maxCoins) or bracket.maxCoins <= previous then
+				problem(problems, `Faixa de fusão "{bracket.id}" fora de ordem`)
+			end
+			previous = bracket.maxCoins or previous
+			local product = config.devProductsById[bracket.productKey]
+			if product == nil or product.fusionCredit ~= bracket.id then
+				problem(problems, `Faixa de fusão "{bracket.id}" sem produto que a credite`)
+			end
+		end
+		if previous < highest then
+			problem(problems, `A maior faixa de fusão ({previous}) não cobre {highest} moedas`)
 		end
 	end
 end

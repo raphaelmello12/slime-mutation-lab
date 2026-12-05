@@ -47,6 +47,13 @@ local function cleanSlime(slime: any, config: any)
 	if type(slime.obtainedAt) ~= "number" then
 		slime.obtainedAt = 0
 	end
+	-- Estrelas da fusão (rodada 4). Saves antigos não têm o campo: 0.
+	local maxStars = if type(config.Fusion) == "table" then config.Fusion.maxStars else 5
+	local stars = slime.stars
+	if type(stars) ~= "number" or stars ~= stars or stars < 0 then
+		stars = 0
+	end
+	slime.stars = math.min(math.floor(stars), maxStars or 5)
 end
 
 -- Devolve a lista de correções feitas (vazia quando o perfil já estava bom).

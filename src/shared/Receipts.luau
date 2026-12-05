@@ -62,6 +62,16 @@ function Receipts.grant(data: any, product: any, now: number, boostCapSeconds: n
 	if type(product.cosmeticIds) == "table" then
 		CosmeticRules.grant(data, product.cosmeticIds)
 	end
+	-- Crédito de fusão (pagar com Robux): só troca o custo em moedas de UMA fusão.
+	-- Os dois slimes continuam obrigatórios. FusionService usa o crédito depois.
+	local credit = product.fusionCredit
+	if type(credit) == "string" and credit ~= "" then
+		if type(data.fusionCredits) ~= "table" then
+			data.fusionCredits = {}
+		end
+		local owned = data.fusionCredits[credit]
+		data.fusionCredits[credit] = (if type(owned) == "number" then owned else 0) + 1
+	end
 end
 
 -- Devolve "granted", "duplicate", "unknown_product" ou "bad_receipt".
@@ -110,6 +120,9 @@ function Receipts.describe(
 	local duration = product.durationSeconds
 	if type(bonus) == "number" and bonus > 0 and type(duration) == "number" then
 		table.insert(parts, `Sorte x{1 + bonus} por {math.floor(duration / 60)} min`)
+	end
+	if type(product.fusionCredit) == "string" and product.fusionCredit ~= "" then
+		table.insert(parts, "1 crédito de fusão (paga as moedas de uma fusão)")
 	end
 	if type(product.cosmeticIds) == "table" then
 		for _, id in product.cosmeticIds do

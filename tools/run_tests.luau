@@ -404,6 +404,9 @@ mvp(test, eq, close, config)
 local round3 = require("./round3_tests")
 round3(test, eq, close, config)
 
+local round4 = require("./round4_tests")
+round4(test, eq, close, config)
+
 test("simulação de 200000 chocas", function()
 	local report = Odds.simulate(200000, 2)
 	print(table.concat(report.lines, "\n"))
