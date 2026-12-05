@@ -58,7 +58,7 @@ return function(test, eq, close, config)
 			previous = chance
 		end
 		local stunned = Capture.chance(0.1, basic, 0, true, 1, 1, rules, config.Gun)
-		if stunned <= previous then
+		if stunned < previous then
 			error("atordoado deveria ser a maior chance")
 		end
 		local capped = Capture.chance(0.9, 3, 0, true, 5, 10, rules, config.Gun)
@@ -75,19 +75,26 @@ return function(test, eq, close, config)
 		end
 	end)
 
-	test("carga premium só muda aura, nunca a chance", function()
-		eq(rules.premiumAffectsChance, false, "padrão sem pagar para ganhar")
+	test("carga premium multiplica a chance (~1,9x) e garante aura (rodada 4)", function()
+		eq(rules.premiumAffectsChance, true, "decisão do Raphael")
 		local basic = Capture.chargeFactor(config.chargesById.carga_basica, rules)
 		for _, charge in config.Charges do
 			if charge.devProductId > 0 then
 				eq(charge.premium, true, `{charge.id} vendida por Robux é premium`)
-				eq(Capture.chargeFactor(charge, rules), basic, `{charge.id} igual à básica`)
+				if charge.auraId == "" then
+					error(`{charge.id} premium precisa garantir aura`)
+				end
 			end
 		end
-		local premiumOn = table.clone(rules)
-		premiumOn.premiumAffectsChance = true
-		local super = Capture.chargeFactor(config.chargesById.carga_super, premiumOn)
-		eq(super, config.chargesById.carga_super.multiplier, "flag liga o multiplicador")
+		local super = Capture.chargeFactor(config.chargesById.carga_super, rules)
+		close(super / basic, 1.9, 0.05, "super ~1,9x")
+		local premiumOff = table.clone(rules)
+		premiumOff.premiumAffectsChance = false
+		eq(
+			Capture.chargeFactor(config.chargesById.carga_super, premiumOff),
+			1,
+			"flag desligada volta a só mudar aura"
+		)
 	end)
 
 	test("linhas de captura mostram pity e cargas", function()
@@ -95,7 +102,8 @@ return function(test, eq, close, config)
 		local rows = Capture.rows(config, target, 1, 1, 0, { carga_basica = 3 })
 		eq(#rows, #config.Charges, "uma linha por carga")
 		eq(rows[1].owned, 3, "quantidade")
-		local pityRows = Capture.rows(config, target, 1, 1, 7, {})
+		local pityAt = config.raritiesById.Comum.capturePity
+		local pityRows = Capture.rows(config, target, 1, 1, pityAt - 1, {})
 		eq(pityRows[1].chance, 1, "pity armada mostra 100%")
 		local superTarget =
 			{ rarityId = "Lendario", superRare = true, hpFraction = 0, stunned = true }

@@ -22,14 +22,17 @@ local Combat = {
 	-- chance = base da raridade × fator de HP × carga × sorte × pistola, com teto.
 	-- fator de HP = hpFactorFull + (hpFactorLow - hpFactorFull) × (1 - hp)^hpCurveExponent
 	-- Atordoado (HP 0, vencido) usa stunnedFactor, o maior de todos.
+	-- Rodada 4: a base da raridade já é a chance com o selvagem derrotado, então
+	-- atordoado e "quase sem HP" valem 1 e HP cheio vale 0,25 (Comum: 8% → 2%).
 	capture = {
-		hpFactorFull = 0.35,
-		hpFactorLow = 1.6,
+		hpFactorFull = 0.25,
+		hpFactorLow = 1,
 		hpCurveExponent = 1,
-		stunnedFactor = 2.2,
+		stunnedFactor = 1,
 		chanceCap = 0.95,
-		-- false = carga premium só muda a aura, nunca a chance.
-		premiumAffectsChance = false,
+		-- Decisão do Raphael (rodada 4): a carga premium (Robux) multiplica a chance
+		-- (~1,9x) E garante aura. false voltaria ao modo antigo (só aura).
+		premiumAffectsChance = true,
 	},
 }
 

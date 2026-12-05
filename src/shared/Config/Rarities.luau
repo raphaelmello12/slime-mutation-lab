@@ -18,9 +18,13 @@ export type RarityDef = {
 	color: { number },
 	-- Multiplica HP/ATK/DEF/SPD na batalha. Não mexe na renda.
 	statMultiplier: number,
-	-- Chance base de captura com carga x1, pistola nível 1, HP cheio e sorte 1.
+	-- Chance de captura com a Carga Básica, pistola nível 1 e sorte 1 com o
+	-- selvagem derrotado (atordoado) ou quase sem HP. HP cheio = 25% disto.
+	-- Rodada 4 (cópias escassas por causa da fusão): Comum 8%, Incomum 5%,
+	-- Raro 3%, Épico 1,5%, Lendário 0,7%, Mítico 0,3%.
 	captureBase: number,
-	-- Falhas seguidas dessa raridade até a próxima captura ser garantida.
+	-- Falhas seguidas dessa raridade até a próxima captura ser garantida
+	-- (~2,5x as tentativas esperadas, para não virar o caminho normal).
 	capturePity: number,
 }
 
@@ -34,8 +38,8 @@ local Rarities: { RarityDef } = {
 		hatchPity = 0,
 		color = { 176, 184, 196 },
 		statMultiplier = 1,
-		captureBase = 0.45,
-		capturePity = 8,
+		captureBase = 0.08,
+		capturePity = 30,
 	},
 	{
 		id = "Incomum",
@@ -46,8 +50,8 @@ local Rarities: { RarityDef } = {
 		hatchPity = 0,
 		color = { 96, 196, 120 },
 		statMultiplier = 1.04,
-		captureBase = 0.3,
-		capturePity = 12,
+		captureBase = 0.05,
+		capturePity = 50,
 	},
 	{
 		id = "Raro",
@@ -58,8 +62,8 @@ local Rarities: { RarityDef } = {
 		hatchPity = 0,
 		color = { 80, 160, 240 },
 		statMultiplier = 1.08,
-		captureBase = 0.18,
-		capturePity = 20,
+		captureBase = 0.03,
+		capturePity = 80,
 	},
 	{
 		id = "Epico",
@@ -70,8 +74,8 @@ local Rarities: { RarityDef } = {
 		hatchPity = 40,
 		color = { 176, 112, 232 },
 		statMultiplier = 1.12,
-		captureBase = 0.1,
-		capturePity = 30,
+		captureBase = 0.015,
+		capturePity = 160,
 	},
 	{
 		id = "Lendario",
@@ -82,8 +86,8 @@ local Rarities: { RarityDef } = {
 		hatchPity = 250,
 		color = { 240, 180, 64 },
 		statMultiplier = 1.18,
-		captureBase = 0.05,
-		capturePity = 45,
+		captureBase = 0.007,
+		capturePity = 350,
 	},
 	{
 		id = "Mitico",
@@ -94,8 +98,8 @@ local Rarities: { RarityDef } = {
 		hatchPity = 2500,
 		color = { 240, 96, 128 },
 		statMultiplier = 1.25,
-		captureBase = 0.02,
-		capturePity = 60,
+		captureBase = 0.003,
+		capturePity = 800,
 	},
 }
 

@@ -4,8 +4,9 @@
 -- auraId vazio não grava aura. softCost > 0 vende por moeda.
 -- devProductId > 0 é placeholder de Developer Product (recibo ainda não ligado).
 -- Super e Mestra também caem de chefes: pagar só enche o pente mais rápido.
--- premium = true: com Combat.capture.premiumAffectsChance = false (padrão),
--- a carga só grava a aura e a chance usa multiplicador 1 (sem pagar para ganhar).
+-- premium = true (Robux): com Combat.capture.premiumAffectsChance = true (rodada 4,
+-- decisão do Raphael) a chance é multiplicada (~1,9x na Super) E a captura sempre
+-- grava a aura. Comum derrotado: Básica 8%, Boa 10,8%, Super 15,2%, Mestra 20%.
 
 export type ChargeDef = {
 	id: string,
@@ -39,7 +40,7 @@ local Charges: { ChargeDef } = {
 	{
 		id = "carga_super",
 		displayName = "Carga de Contenção Super",
-		multiplier = 1.8,
+		multiplier = 1.9,
 		auraId = "Brilho",
 		softCost = 0,
 		devProductId = 1001,
@@ -48,7 +49,7 @@ local Charges: { ChargeDef } = {
 	{
 		id = "carga_mestra",
 		displayName = "Carga de Contenção Mestra",
-		multiplier = 2.6,
+		multiplier = 2.5,
 		auraId = "Prisma",
 		softCost = 0,
 		devProductId = 1002,

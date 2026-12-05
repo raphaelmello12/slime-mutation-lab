@@ -31,6 +31,10 @@ local Hunting = {
 	stunSeconds = 25,
 	-- Intervalo mínimo entre dois disparos da pistola na mesma luta.
 	captureCooldownSeconds = 1,
+	-- Rodada 4: arremessos de carga por luta. Com 1, se a captura falhar o
+	-- selvagem rompe o feixe e foge (a carga é gasta). Isso deixa as cópias
+	-- escassas por TEMPO de jogo, não por moedas (ver tools/simulate_stars).
+	throwsPerFight = 1,
 	wildRespawnSeconds = 8,
 	wildSpeed = 5,
 	superRare = {
@@ -39,8 +43,9 @@ local Hunting = {
 		rarityWeights = { Lendario = 9, Mitico = 1 },
 		-- Exclusivos de chefe ficam fora (não nascem soltos).
 		excludeSlimeIds = { "slime_fada_04" },
-		-- Captura do super raro = base da raridade × isto.
-		captureMultiplier = 0.5,
+		-- Captura do super raro = base da raridade × isto
+		-- (Lendário 0,7% × 0,45 ≈ 0,3% derrotado; Mítico ≈ 0,14%).
+		captureMultiplier = 0.45,
 		-- O super raro nasce com nível do bioma + isto.
 		levelBonus = 3,
 	},
