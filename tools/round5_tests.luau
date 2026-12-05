@@ -2,7 +2,6 @@
 -- incubadora de mutação, frascos que rendem e eventos globais.
 
 local Breeding = require("../src/shared/Breeding")
-local Fusion = require("../src/shared/Fusion")
 local Income = require("../src/shared/Income")
 local Inventory = require("../src/shared/Inventory")
 local Locale = require("../src/shared/Locale")
@@ -78,7 +77,7 @@ return function(test, eq, close, config)
 	test("12 a 18 mutantes híbridos, só na incubadora", function()
 		local count = #config.Mutants
 		assert(count >= 12 and count <= 18, `mutantes: {count}`)
-		eq(#config.AllSlimes, 72 + count + #config.EventSlimes, "AllSlimes")
+		eq(#config.AllSlimes, 72 + count + #config.EventSlimes + #config.ApexSlimes, "AllSlimes")
 		for _, mutant in config.Mutants do
 			assert(config.slimesById[mutant.id] ~= nil, "mutante indexado")
 			assert(config.SlimeLooks.species[mutant.id] ~= nil, `sem visual {mutant.id}`)
@@ -165,9 +164,7 @@ return function(test, eq, close, config)
 		local b = profile({ slime("b1", "slime_planta_01") }, 0)
 		eq(Trade.slimeDeny(a, "a1", now), "locked", "recém-capturado")
 		eq(Trade.slimeDeny(a, "a1", now + 10), nil, "trava acabou")
-		a.incubator = { a = "a2", b = "a3", readyAt = now + 50 }
-		eq(Trade.slimeDeny(a, "a2", now), "incubating", "pai na incubadora")
-		a.incubator = nil
+		-- Rodada 8: a mutação consome a entrada na hora (ninguém fica preso).
 		eq(
 			Trade.offerDeny(b, { coins = 0, uids = { "b1" }, materials = {} }, now),
 			"last_slime",
@@ -218,71 +215,94 @@ return function(test, eq, close, config)
 		eq(Trade.fee(0, 0.05), 0, "sem moedas sem taxa")
 	end)
 
-	test("incubadora: plano, chances, recarga e pais presos", function()
+	test("laboratório de mutação (rodada 8): consome a entrada e sorteia no início", function()
 		local now = 1000
 		local data = profile({
 			slime("f", "slime_fogo_01"),
 			slime("w", "slime_agua_01"),
 			slime("x", "slime_fogo_01"),
+			slime("y", "slime_fogo_01"),
 		}, 10000)
-		local fogo = config.slimesById.slime_fogo_01
-		local agua = config.slimesById.slime_agua_01
-		local plan = Breeding.plan(config, fogo, agua)
-		eq(plan.mutantId, "mut_vaporelo", "fogo+água = Vaporelo")
-		eq(
-			plan.seconds,
-			config.Breeding.byRarity.Comum.seconds + config.Breeding.mutantPairExtraSeconds,
-			"timer"
-		)
-		local odds = Breeding.odds(config, fogo, agua)
-		local total = 0
-		for _, row in odds.species do
-			total += row.probability
-		end
-		close(total, 1, 1e-9, "soma 1")
-		close(odds.mutantChance, config.Breeding.mutantChance, 1e-9, "mutante")
-		local same = Breeding.odds(config, fogo, fogo)
-		eq(#same.species, 1, "mesma espécie = 100% ela")
-		local boosted = Breeding.odds(config, fogo, agua, { mutantChanceMult = 2 })
-		close(boosted.mutantChance, config.Breeding.mutantChance * 2, 1e-9, "eclipse")
-		-- Raridade maior = timer maior.
-		local last = 0
-		for _, rarity in config.Rarities do
-			local entry = config.Breeding.byRarity[rarity.id]
-			assert(entry.seconds > last, `timer de {rarity.id} deveria crescer`)
-			last = entry.seconds
-		end
-
-		eq(Breeding.deny(data, config, "f", "f", now), "same", "mesmo")
-		eq(Breeding.deny(data, config, "f", "zz", now), "missing", "ausente")
+		eq(Breeding.deny(data, config, { "f" }, now), "count", "mínimo 2")
+		eq(Breeding.deny(data, config, { "f", "w", "x", "y" }, now), "count", "máximo 3")
+		eq(Breeding.deny(data, config, { "f", "f" }, now), "same", "mesmo")
+		eq(Breeding.deny(data, config, { "f", "zz" }, now), "missing", "ausente")
+		data.inventory[1].favorite = true
+		eq(Breeding.deny(data, config, { "f", "w" }, now), "favorite", "favorito não entra")
+		data.inventory[1].favorite = nil
 		table.insert(data.inventory, slime("boss", "slime_fada_04"))
-		eq(Breeding.deny(data, config, "f", "boss", now), "exclusive", "exclusivo do chefe")
+		eq(Breeding.deny(data, config, { "f", "boss" }, now), "exclusive", "exclusivo do chefe")
 		table.remove(data.inventory)
-		eq(Breeding.deny(data, config, "f", "w", now), nil, "ok")
-		Breeding.start(data, config, "f", "w", now)
-		eq(data.coins, 10000 - config.Breeding.byRarity.Comum.cost, "pagou")
-		eq(Breeding.deny(data, config, "x", "w", now), "busy", "uma incubadora")
-		eq(Inventory.release(data, "f"), "incubating", "não libera pai")
-		local fusionDenial = Fusion.deny(data, config, "x", "f")
-		eq(fusionDenial, "incubating", "não funde pai")
-		eq(Breeding.collect(data, config, now + 1, fixed({ 0 }), "kid"), "not_ready", "cedo")
-		-- 0.99 = última fatia (mutante), 0.99 = sem aura.
-		local denial, child =
-			Breeding.collect(data, config, data.incubator.readyAt, fixed({ 0.99, 0.99 }), "kid")
+		eq(Breeding.deny(data, config, { "f", "w" }, now), nil, "ok")
+		local plan, child = Breeding.start(
+			data,
+			config,
+			{ "f", "w" },
+			now,
+			fixed({ 0.99, 0.99, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5 }),
+			"kid"
+		)
+		eq(data.coins, 10000 - plan.cost, "pagou")
+		eq(#data.inventory, 2, "entrada CONSUMIDA")
+		eq(Breeding.deny(data, config, { "x", "y" }, now), "busy", "uma máquina")
+		eq(Breeding.collect(data, config, now + 1), "not_ready", "cedo")
+		local denial, got = Breeding.collect(data, config, data.incubator.readyAt)
 		eq(denial, nil, "coletou")
-		eq(child.slimeId, "mut_vaporelo", "nasceu mutante")
-		eq(child.stars, 0, "0 estrelas")
-		assert(Trade.lockLeft(child, now) > 0, "filhote com trava de troca")
+		eq(got.uid, child.uid, "o mesmo sorteado no início")
+		eq(got.stars, 0, "0 estrelas")
+		assert(Trade.lockLeft(got, now) > 0, "resultado com trava de troca")
 		eq(data.incubator, nil, "vazia")
-		eq(#data.inventory, 4, "pais NÃO consumidos")
-		local readyAt = data.inventory[1].breedReadyAt
-		assert(readyAt ~= nil and readyAt > now, "pai em recarga")
-		eq(Breeding.deny(data, config, "f", "x", now + 10), "cooldown", "recarga")
+		eq(#data.inventory, 3, "resultado entrou")
+		assert(got.breedReadyAt > now, "resultado em recarga de mutação")
+		eq(
+			Breeding.deny(data, config, { "kid", "x" }, now + 10),
+			"cooldown",
+			"recarga do resultado"
+		)
 	end)
 
 	test("pular incubadora com Robux é idempotente e não sorteia", function()
-		local data = profile({ slime("f", "slime_fogo_01"), slime("w", "slime_fogo_01") }, 5000)
-		Breeding.start(data, config, "f", "w", 100)
+		local data = profile({
+			slime("f", "slime_fogo_01"),
+			slime("w", "slime_fogo_01"),
+			slime("k", "slime_fogo_01"),
+			slime("a", "slime_fogo_01"),
+			slime("b", "slime_fogo_01"),
+		}, 50000)
+		local rng = fixed({
+			0.3,
+			0.9,
+			0.5,
+			0.5,
+			0.5,
+			0.5,
+			0.5,
+			0.5,
+			0.5,
+			0.5,
+			0.5,
+			0.5,
+			0.5,
+			0.5,
+			0.5,
+			0.5,
+			0.5,
+			0.5,
+			0.5,
+			0.5,
+			0.5,
+			0.5,
+			0.5,
+			0.5,
+			0.5,
+			0.5,
+			0.5,
+			0.5,
+			0.5,
+			0.5,
+		})
+		local _, child = Breeding.start(data, config, { "f", "w" }, 100, rng, "kid")
+		local rolled = child.slimeId
 		local productId = config.devProductsById.pular_incubadora.productId
 		local options = { historyLimit = 10, boostCapSeconds = 3600 }
 		eq(
@@ -296,11 +316,12 @@ return function(test, eq, close, config)
 			"duplicate",
 			"2ª"
 		)
-		-- Sem ovo incubando: guarda um pulo.
-		data.incubator = nil
+		local _, got = Breeding.collect(data, config, 150)
+		eq(got.slimeId, rolled, "pular não muda o resultado")
+		-- Sem mutação em andamento: guarda um pulo.
 		Receipts.apply(data, "p2", productId, config.DevProducts, 160, options)
 		eq(data.incubatorSkips, 1, "pulo guardado")
-		Breeding.start(data, config, "f", "w", 10000)
+		Breeding.start(data, config, { "a", "b" }, 10000, rng, "kid2")
 		eq(Breeding.useSkip(data, 10000), true, "usou")
 		eq(data.incubatorSkips, 0, "gastou")
 	end)
@@ -381,7 +402,7 @@ return function(test, eq, close, config)
 			profile({ slime("a", "slime_fogo_01", { nickname = 5, tradeLockedUntil = "x" }) })
 		data.zones = nil
 		data.unlockedZones = {}
-		data.incubator = { a = "a", b = "sumiu", readyAt = 10 }
+		data.incubator = { readyAt = 10, child = { uid = 5 } }
 		data.dex = { slime_fogo_01 = true, slime_inexistente = true }
 		ProfileData.sanitize(data, config, 3)
 		eq(data.inventory[1].nickname, nil, "apelido inválido some")

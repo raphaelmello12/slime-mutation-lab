@@ -550,7 +550,7 @@ return function(test: any, eq: any, close: any, config: any)
 			"granted",
 			"1ª"
 		)
-		eq(data.coins, starter.coins, "moedas do pacote")
+		eq(starter.coins, nil, "rodada 8: pacote sem moedas")
 		eq(data.charges.carga_super, 3, "cargas do pacote")
 		eq(
 			Receipts.apply(data, "s1", starter.productId, config.DevProducts, 0, OPTIONS),
@@ -558,14 +558,12 @@ return function(test: any, eq: any, close: any, config: any)
 			"mesmo recibo"
 		)
 		Receipts.apply(data, "s2", starter.productId, config.DevProducts, 0, OPTIONS)
-		eq(data.charges.carga_super, 3, "oferta única não repete as cargas")
-		eq(data.coins, starter.coins + starter.onceFallbackCoins, "recibo extra vira moedas")
+		eq(data.charges.carga_super, 6, "recibo atrasado entrega de novo (pagou)")
+		eq(data.coins, 0, "nunca moedas por Robux")
 		local turbo = config.devProductsById.treino_turbo
 		Receipts.applyProduct(data, "t1", turbo, 0, OPTIONS)
 		eq(data.trainingCredits, 1, "crédito de treino")
-		local coinsBefore = data.coins
-		Receipts.applyProduct(data, "m1", config.devProductsById.moedas_m, 0, OPTIONS)
-		eq(data.coins, coinsBefore + 20000, "pacote de moedas")
+		eq(config.devProductsById.moedas_m, nil, "rodada 8: sem pacote de moedas")
 		for _, product in config.DevProducts do
 			if Receipts.describe(product, config.chargesById, config.cosmeticsById) == "" then
 				error(`produto sem descrição: {product.id}`)
@@ -650,9 +648,10 @@ return function(test: any, eq: any, close: any, config: any)
 		-- Incubadora: filhote nasce com IV herdado.
 		local p1 = slime("p1", "slime_fogo_01", { ivs = flat(99) })
 		local p2 = slime("p2", "slime_agua_01", { ivs = flat(99) })
-		local breed: any = { coins = 1000000, inventory = { p1, p2 }, maxSlots = 25 }
-		Breeding.start(breed, config, "p1", "p2", 0)
-		local denial, child = Breeding.collect(breed, config, 10 ^ 9, fixed(0.99), "c1")
+		local p3 = slime("p3", "slime_agua_01")
+		local breed: any = { coins = 1000000, inventory = { p1, p2, p3 }, maxSlots = 25 }
+		Breeding.start(breed, config, { "p1", "p2" }, 0, fixed(0.99), "c1")
+		local denial, child = Breeding.collect(breed, config, 10 ^ 9)
 		eq(denial, nil, "coletou")
 		eq(child.ivs.hp, 100, "herança passou de 90 e chegou a 100")
 	end)

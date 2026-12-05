@@ -1,50 +1,80 @@
 --!strict
 
--- Rodada 5: Laboratório de Mutação (incubadora de 2 pais). Regras puras em
--- shared/Breeding.luau; o servidor (BreedingService) só aplica.
+-- Laboratório de Mutação. Rodada 8 (parte 0.10, DECISÃO FINAL do Raphael, que
+-- substitui o modelo da rodada 5): regras puras em shared/Breeding.luau.
 --
--- 1. O jogador põe 2 slimes dele (uids diferentes, fora de recarga) e paga `cost`
---    da maior raridade dos pais. O timer (`seconds`) também é o da maior raridade.
--- 2. Quando o timer acaba, ele coleta o ovo e o resultado é sorteado no servidor:
---    - mutante: chance `mutantChance` SE o par de elementos tiver um mutante
---      (Config/Mutants, `parents`); senão essa fatia volta para os pais;
---    - senão, a espécie de um dos pais (50% cada).
---    Em seguida, um teste à parte de aura (`auraChance`, pesos em `auraWeights`).
--- 3. Os pais NÃO são consumidos. Ficam presos na incubadora até a coleta (não dá
---    para trocar, fundir ou liberar) e depois em recarga por `cooldown` segundos
---    (contados do fim do timer).
--- 4. Pular o timer com Robux: produto `pular_incubadora` (DevProducts). Não muda o
---    sorteio, só deixa o ovo pronto.
--- O filhote nasce 0★, nível 1, com trava de troca (Trading.lockSeconds).
+-- 1. Entrada: mínimo 2 e máximo 3 slimes do jogador. TODOS são CONSUMIDOS, com
+--    qualquer resultado (a UI avisa; confirmação extra para Épico+, aura ou IV alto;
+--    favoritos e bloqueados não entram).
+-- 2. Paga `cost` (pela MAIOR raridade da entrada) e espera `seconds`. O resultado
+--    é sorteado NA HORA de começar (pular o timer com Robux nunca muda nada).
+-- 3. Resultado: sempre 1 slime novo, de espécie compatível com os elementos da
+--    entrada (ou um mutante híbrido do par), com raridade sorteada pela qualidade
+--    da entrada e NUNCA pior que a menor raridade usada.
 --
--- Ritmo (tools/simulate_stars, 1 h/dia): Comum 5★ ≈ 7 d, Incomum ≈ 12 d, Raro ≈ 29 d,
--- Épico ≈ 129 d. Timers acima de 24 h (Épico+) seguram o ritmo das raridades altas:
--- com uma incubadora só, o limite é ~1 ovo por timer.
+-- Chances de Mítico/Lendário (referência: 3 slimes da MESMA raridade, todos 5★):
+--   Comum 2% / 6% · Incomum 3% / 9% · Raro 5% / 15% · Épico 8% / 24%
+--   Lendário 10% (teto do Mítico) / resto Lendário
+-- Estrelas: multiplicador = 0,2 + 0,16 × estrelas (0★ = 20% da chance do 5★).
+-- Raridades misturadas = média das chances de cada slime da entrada.
+-- IV médio e aura: bônus relativo pequeno (até +15%).
+-- 2 slimes em vez de 3 = 60% da chance. Tetos: Mítico 10%, Lendário 30%.
+-- O que sobra fica na raridade média da entrada (nunca abaixo da menor), com
+-- `upgradeChance` × estrelas de subir 1 degrau (até Épico).
+--
+-- O slime que sai da mutação não pode voltar ao laboratório por `resultCooldown`
+-- (o "cooldown dos pais": impede encadear mutações sem parar).
 
 export type RarityBreeding = {
 	seconds: number,
-	cooldown: number,
 	cost: number,
+	-- Tempo em que o RESULTADO não pode entrar em outra mutação.
+	resultCooldown: number,
 }
 
 local Breeding = {
-	byRarity = {
-		Comum = { seconds = 30 * 60, cooldown = 60 * 60, cost = 400 },
-		Incomum = { seconds = 2 * 3600, cooldown = 6 * 3600, cost = 800 },
-		Raro = { seconds = 12 * 3600, cooldown = 24 * 3600, cost = 2500 },
-		Epico = { seconds = 36 * 3600, cooldown = 72 * 3600, cost = 6000 },
-		Lendario = { seconds = 48 * 3600, cooldown = 120 * 3600, cost = 12000 },
-		Mitico = { seconds = 72 * 3600, cooldown = 168 * 3600, cost = 30000 },
-	} :: { [string]: RarityBreeding },
-	-- Espécies que NÃO entram na incubadora (drop exclusivo de chefe continua exclusivo).
-	excludedSlimeIds = { "slime_fada_04" },
-	-- Timer extra quando o par pode gerar mutante (o ovo "estranho" demora mais).
-	mutantPairExtraSeconds = 30 * 60,
+	minInputs = 2,
+	maxInputs = 3,
+	twoInputFactor = 0.6,
+	-- [raridade] = { mitico, lendario } com 3 slimes 5★ daquela raridade.
+	apexChances = {
+		Comum = { mitico = 0.02, lendario = 0.06 },
+		Incomum = { mitico = 0.03, lendario = 0.09 },
+		Raro = { mitico = 0.05, lendario = 0.15 },
+		Epico = { mitico = 0.08, lendario = 0.24 },
+		Lendario = { mitico = 0.10, lendario = 0 },
+		Mitico = { mitico = 1, lendario = 0 },
+	},
+	starMult = { base = 0.2, perStar = 0.16 },
+	-- Bônus relativo: IV médio (0..100) até `ivBonus`, aura (fração da entrada
+	-- com aura) até `auraBonus`. Soma limitada a `maxBonus`.
+	ivBonus = 0.10,
+	auraBonus = 0.05,
+	maxBonus = 0.15,
+	caps = { Mitico = 0.10, Lendario = 0.30 },
+	-- Chance (× multiplicador de estrelas médio) de subir 1 degrau a partir da
+	-- raridade média, na parte que não virou Mítico/Lendário. Só até Épico.
+	upgradeChance = 0.25,
+	-- Se o par de elementos tiver um mutante (Config/Mutants) da raridade sorteada,
+	-- esta é a chance de sair o mutante em vez de uma espécie comum.
 	mutantChance = 0.15,
+	-- Custo e timer pela maior raridade da entrada.
+	byRarity = {
+		Comum = { seconds = 20 * 60, cost = 600, resultCooldown = 2 * 3600 },
+		Incomum = { seconds = 60 * 60, cost = 1500, resultCooldown = 6 * 3600 },
+		Raro = { seconds = 4 * 3600, cost = 4000, resultCooldown = 12 * 3600 },
+		Epico = { seconds = 12 * 3600, cost = 10000, resultCooldown = 24 * 3600 },
+		Lendario = { seconds = 24 * 3600, cost = 25000, resultCooldown = 48 * 3600 },
+		Mitico = { seconds = 48 * 3600, cost = 50000, resultCooldown = 72 * 3600 },
+	} :: { [string]: RarityBreeding },
+	-- Espécies que NÃO entram nem saem (drop exclusivo de chefe continua exclusivo).
+	excludedSlimeIds = { "slime_fada_04" },
+	-- Confirmação extra na UI (0.10): Épico ou melhor, aura ou IV médio >= isto.
+	warnRarity = "Epico",
+	warnIvAverage = 70,
 	auraChance = 0.04,
 	auraWeights = { Brilho = 85, Prisma = 15 },
 	skipProductKey = "pular_incubadora",
-	-- Quantas incubadoras o jogador tem (uma na rodada 5).
 	slots = 1,
 }
 

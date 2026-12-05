@@ -51,12 +51,8 @@ function Receipts.grant(data: any, product: any, now: number, boostCapSeconds: n
 		if type(data.onceProducts) ~= "table" then
 			data.onceProducts = {}
 		end
-		if data.onceProducts[product.id] == true then
-			-- Já comprou (o botão some, mas um recibo atrasado ainda pode chegar):
-			-- entrega só o valor em moedas, nunca a oferta duas vezes.
-			data.coins = (data.coins or 0) + (product.onceFallbackCoins or 0)
-			return
-		end
+		-- Rodada 8: recibo atrasado depois da 1ª compra entrega o conteúdo de novo
+		-- (a pessoa pagou); só a vitrine some depois da primeira.
 		data.onceProducts[product.id] = true
 	end
 	if coins > 0 then
@@ -85,6 +81,25 @@ function Receipts.grant(data: any, product: any, now: number, boostCapSeconds: n
 	end
 	if type(product.cosmeticIds) == "table" then
 		CosmeticRules.grant(data, product.cosmeticIds)
+	end
+	-- Rodada 8: Ovos Premium (não ocupam espaço do inventário de ovos), reroll
+	-- garantido e slime direto (créditos usados pelo pedido pendente).
+	if type(product.premiumEggs) == "number" and product.premiumEggs > 0 then
+		if type(data.eggBag) ~= "table" then
+			data.eggBag = {}
+		end
+		local owned = data.eggBag.premium
+		data.eggBag.premium = (if type(owned) == "number" then owned else 0) + product.premiumEggs
+	end
+	if product.rerollCredit == true then
+		data.rerollCredits = (
+			if type(data.rerollCredits) == "number" then data.rerollCredits else 0
+		) + 1
+	end
+	if product.directSlimeCredit == true then
+		data.directSlimeCredits = (
+			if type(data.directSlimeCredits) == "number" then data.directSlimeCredits else 0
+		) + 1
 	end
 	-- Crédito de fusão (pagar com Robux): só troca o custo em moedas de UMA fusão.
 	-- Os dois slimes continuam obrigatórios. FusionService usa o crédito depois.
@@ -191,6 +206,18 @@ function Receipts.describe(
 	end
 	if product.trainingCredit == true then
 		table.insert(parts, "1 Treino Turbo (+10% num atributo, sem espera, até 90%)")
+	end
+	if type(product.premiumEggs) == "number" and product.premiumEggs > 0 then
+		table.insert(parts, `{product.premiumEggs}x Ovo Premium (veja as Chances)`)
+	end
+	if product.rerollCredit == true then
+		table.insert(
+			parts,
+			"troca o elemento de 1 Lendário/Mítico pelo elemento que você escolher"
+		)
+	end
+	if product.directSlimeCredit == true then
+		table.insert(parts, "1 slime Épico à sua escolha (garantido, IV 50)")
 	end
 	if product.onceOnly == true then
 		table.insert(parts, "só 1 vez por conta")

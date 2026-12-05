@@ -27,8 +27,12 @@ export type DevProductDef = {
 	fusionCredit: string?,
 	-- Rodada 5: deixa o ovo da incubadora pronto (ou guarda 1 pulo se não houver).
 	incubatorSkip: boolean?,
-	-- Rodada 6.
+	-- Rodada 6. Rodada 8: NENHUM produto pode dar moedas (Config/Policy).
 	coins: number?,
+	-- Rodada 8: Ovos Premium, crédito de reroll garantido e de slime direto.
+	premiumEggs: number?,
+	rerollCredit: boolean?,
+	directSlimeCredit: boolean?,
 	-- Oferta única por conta. Recibo repetido (raro) vira `onceFallbackCoins`.
 	onceOnly: boolean?,
 	onceFallbackCoins: number?,
@@ -183,9 +187,9 @@ local DevProducts: { DevProductDef } = {
 		},
 		luckBonus = 0,
 		durationSeconds = 0,
-		coins = 3000,
+		-- Rodada 8: sem moedas (o jogo não vende moedas por Robux). Recibo repetido
+		-- entrega as cargas de novo (a pessoa pagou).
 		onceOnly = true,
-		onceFallbackCoins = 3000,
 	},
 	{
 		id = "sorte_servidor",
@@ -209,38 +213,67 @@ local DevProducts: { DevProductDef } = {
 		durationSeconds = 0,
 		trainingCredit = true,
 	},
+	-- Rodada 8 -------------------------------------------------------------------
+	-- Ovo Premium (item ALEATÓRIO pago): mesmo pool e chances do Ovo de Chefe
+	-- (grátis), com pity e piso de IV um pouco maior. Some onde
+	-- ArePaidRandomItemsRestricted (Config/Policy). Chances na tela "Chances".
 	{
-		id = "moedas_p",
-		displayName = "Saco de Moedas (5.000)",
+		id = "ovo_premium_1",
+		displayName = "Ovo Premium",
 		productId = 0,
 		robuxLabel = 49,
-		category = "moedas",
+		category = "ovos",
 		grants = {},
 		luckBonus = 0,
 		durationSeconds = 0,
-		coins = 5000,
+		premiumEggs = 1,
 	},
 	{
-		id = "moedas_m",
-		displayName = "Baú de Moedas (20.000)",
+		id = "ovo_premium_3",
+		displayName = "3 Ovos Premium",
 		productId = 0,
-		robuxLabel = 149,
-		category = "moedas",
+		robuxLabel = 129,
+		category = "ovos",
 		grants = {},
 		luckBonus = 0,
 		durationSeconds = 0,
-		coins = 20000,
+		premiumEggs = 3,
 	},
 	{
-		id = "moedas_g",
-		displayName = "Cofre de Moedas (75.000)",
+		id = "ovo_premium_10",
+		displayName = "10 Ovos Premium",
 		productId = 0,
-		robuxLabel = 449,
-		category = "moedas",
+		robuxLabel = 399,
+		category = "ovos",
 		grants = {},
 		luckBonus = 0,
 		durationSeconds = 0,
-		coins = 75000,
+		premiumEggs = 10,
+	},
+	-- Reroll de elemento GARANTIDO (escolhe o elemento). Compra direta, não aleatória.
+	{
+		id = "reroll_escolher",
+		displayName = "Escolher Elemento (reroll garantido)",
+		productId = 0,
+		robuxLabel = 199,
+		category = "reroll",
+		grants = {},
+		luckBonus = 0,
+		durationSeconds = 0,
+		rerollCredit = true,
+	},
+	-- Alternativa DIRETA onde o aleatório pago é restrito (Brasil etc.): escolhe
+	-- uma espécie Épica que também sai de graça no Ovo de Chefe; IV fixo 50.
+	{
+		id = "slime_escolhido_epico",
+		displayName = "Slime Épico à Escolha (garantido)",
+		productId = 0,
+		robuxLabel = 249,
+		category = "direto",
+		grants = {},
+		luckBonus = 0,
+		durationSeconds = 0,
+		directSlimeCredit = true,
 	},
 }
 

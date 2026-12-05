@@ -68,6 +68,16 @@ local function cleanSlime(slime: any, config: any)
 	if type(slime.breedReadyAt) ~= "number" or slime.breedReadyAt ~= slime.breedReadyAt then
 		slime.breedReadyAt = nil
 	end
+	-- Rodada 8: favorito, cadeado, origem paga aleatória e usos de reroll.
+	for _, flag in { "favorite", "locked", "paidRandom" } do
+		if slime[flag] ~= true then
+			slime[flag] = nil
+		end
+	end
+	if type(slime.rerollCount) ~= "number" or type(slime.rerollWeek) ~= "number" then
+		slime.rerollCount = nil
+		slime.rerollWeek = nil
+	end
 	-- Rodada 6: IV nos 6 atributos (0..100). Inválido ou ausente = estável pelo uid.
 	slime.ivs = Potential.clean(slime.ivs) or Potential.rollFromUid(config, slime.uid)
 end
@@ -192,25 +202,48 @@ function ProfileData.sanitize(data: any, config: any, teamSize: number): { strin
 	data.dex = dex
 	data.incubatorSkips = math.floor(nonNegative(data.incubatorSkips))
 	data.flaskPending = math.floor(nonNegative(data.flaskPending))
+	-- Rodada 8: a mutação guarda o resultado já sorteado (`child`).
 	local incubator = data.incubator
 	if incubator ~= nil then
+		local child = if type(incubator) == "table" then incubator.child else nil
 		local ok = type(incubator) == "table"
-			and type(incubator.a) == "string"
-			and type(incubator.b) == "string"
 			and type(incubator.readyAt) == "number"
+			and type(child) == "table"
+			and type(child.uid) == "string"
+			and type(child.slimeId) == "string"
+			and config.slimesById[child.slimeId] ~= nil
 		if ok then
-			local found = 0
-			for _, slime in data.inventory do
-				if slime.uid == incubator.a or slime.uid == incubator.b then
-					found += 1
-				end
-			end
-			ok = found == 2
-		end
-		if not ok then
+			cleanSlime(child, config)
+		else
 			data.incubator = nil
 			table.insert(notes, "incubadora inválida")
 		end
+	end
+	-- Rodada 8: ovos, reroll e créditos de compra direta.
+	local bag = {}
+	if type(data.eggBag) == "table" then
+		for key, amount in data.eggBag do
+			if type(key) == "string" and type(amount) == "number" and amount >= 1 then
+				bag[key] = math.floor(amount)
+			end
+		end
+	end
+	data.eggBag = bag
+	if type(data.eggBagMax) ~= "number" or data.eggBagMax ~= data.eggBagMax then
+		data.eggBagMax = nil
+	end
+	for _, key in { "eggPity", "bossEggDay" } do
+		if type(data[key]) ~= "table" then
+			data[key] = {}
+		end
+	end
+	data.rerollCredits = math.floor(nonNegative(data.rerollCredits))
+	data.directSlimeCredits = math.floor(nonNegative(data.directSlimeCredits))
+	if data.pendingReroll ~= nil and type(data.pendingReroll) ~= "table" then
+		data.pendingReroll = nil
+	end
+	if type(data.rerollLog) ~= "table" then
+		data.rerollLog = {}
 	end
 	if type(data.tradeLog) ~= "table" then
 		data.tradeLog = {}

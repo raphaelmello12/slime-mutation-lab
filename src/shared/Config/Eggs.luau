@@ -41,7 +41,9 @@ local Eggs: { EggDef } = {
 	{
 		id = "ovo_caverna",
 		displayName = "Ovo da Caverna",
-		cost = 400,
+		-- Rodada 8: 400 → 1.200 (5,6% de Lendário por 400 dava lucro vendendo ao
+		-- Comprador; ver tools/simulate_economy e a regra anti-arbitragem).
+		cost = 1200,
 		zoneId = "caverna",
 		loot = {
 			{ slimeId = "slime_terra_03", weight = 1 },
@@ -57,7 +59,8 @@ local Eggs: { EggDef } = {
 	{
 		id = "ovo_abismo",
 		displayName = "Ovo do Abismo",
-		cost = 2500,
+		-- Rodada 8: 2.500 → 500 (era quase só Comum por um preço alto).
+		cost = 500,
 		zoneId = "abismo",
 		loot = {
 			{ slimeId = "slime_normal_01", weight = 1 },
@@ -75,7 +78,8 @@ local Eggs: { EggDef } = {
 	{
 		id = "ovo_ruinas",
 		displayName = "Ovo das Ruínas",
-		cost = 8000,
+		-- Rodada 8: 8.000 → 600 (mesmo motivo; ainda tem 0,1% de Mítico).
+		cost = 600,
 		zoneId = "ruinas",
 		loot = {
 			{ slimeId = "slime_normal_01", weight = 1 },

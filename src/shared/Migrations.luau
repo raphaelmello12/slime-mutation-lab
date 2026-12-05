@@ -110,6 +110,41 @@ local STEPS: { Step } = {
 			end
 		end,
 	},
+	{
+		-- Rodada 8: ovos por tier e Laboratório de Mutação novo (entrada consumida).
+		-- Uma incubação no formato antigo (pais presos, sem resultado sorteado) é
+		-- cancelada: os pais já estão no inventário e o custo antigo volta.
+		version = 5,
+		note = "ovos por tier e mutação nova",
+		apply = function(data: any)
+			local OLD_COST = {
+				Comum = 400,
+				Incomum = 800,
+				Raro = 2500,
+				Epico = 6000,
+				Lendario = 12000,
+				Mitico = 30000,
+			}
+			local incubator = data.incubator
+			if type(incubator) == "table" and type(incubator.child) ~= "table" then
+				local refund = OLD_COST[incubator.rarityId] or 0
+				data.coins = (if type(data.coins) == "number" then data.coins else 0) + refund
+				data.incubator = nil
+			end
+			if type(data.inventory) == "table" then
+				for _, slime in data.inventory do
+					if type(slime) == "table" then
+						slime.breedReadyAt = nil
+					end
+				end
+			end
+			for _, key in { "eggBag", "eggPity", "bossEggDay", "rerollLog" } do
+				if type(data[key]) ~= "table" then
+					data[key] = {}
+				end
+			end
+		end,
+	},
 }
 
 Migrations.CURRENT = STEPS[#STEPS].version
