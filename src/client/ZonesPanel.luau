@@ -22,7 +22,10 @@ local function rulesCard(body: Instance, rules: any)
 			.. "selvagem atordoado (vencido). Chance = base da raridade × fator de HP × carga × "
 			.. `pistola × sorte, até {Ui.formatPercent(tonumber(rules.chanceCap) or 1)}. `
 			.. `Fator de HP: x{hpFull} com HP cheio até x{hpLow} quase sem HP; atordoado x{stunned}. `
-			.. `O atordoado espera {tostring(rules.stunSeconds)} s antes de fugir.`,
+			.. `O atordoado espera {tostring(rules.stunSeconds)} s antes de fugir. `
+			.. `{tostring(rules.throwsPerFight or 1)} arremesso(s) por luta: se falhar, o slime rompe `
+			.. "o feixe e foge (a carga é gasta). A base abaixo é a chance com a Carga Básica e "
+			.. "o selvagem derrotado.",
 		12,
 		Ui.COLORS.ink
 	).LayoutOrder =
@@ -39,7 +42,7 @@ local function rulesCard(body: Instance, rules: any)
 	).LayoutOrder =
 		3
 	local premium = if rules.premiumAffectsChance == true
-		then "Cargas premium aumentam a chance."
+		then "Cargas premium (Robux) multiplicam a chance (Super ~1,9x, Mestra 2,5x) e sempre gravam aura."
 		else "Cargas premium (Super/Mestra) só gravam a aura: a chance é igual à da Básica."
 	Ui.paragraph(card, premium, 12, Ui.COLORS.warn).LayoutOrder = 4
 	Ui.paragraph(

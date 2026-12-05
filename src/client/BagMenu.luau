@@ -28,7 +28,7 @@ local function signature(state: any): string
 			`{slime.uid}:{tostring(slime.fighting)}:{tostring(slime.inTeam)}:{table.concat(
 				visual.cosmetics or {},
 				","
-			)}:{tostring(slime.auraId)}`
+			)}:{tostring(slime.auraId)}:{tostring(slime.stars)}:{tostring(visual.mutationId)}`
 		)
 	end
 	return table.concat(parts, "|")
@@ -65,7 +65,12 @@ local function row(parent: Instance, slime: any, order: number, teamSize: number
 	SlimeVisual.portrait(card, slime.visual, config, UDim2.fromOffset(62, 62)).Position =
 		UDim2.fromOffset(6, 6)
 
-	local name = Ui.label(card, tostring(slime.displayName), 14, Ui.colorFrom(slime.rarityColor))
+	local name = Ui.label(
+		card,
+		`{tostring(slime.displayName)} {tostring(slime.starsText or "")}`,
+		14,
+		Ui.colorFrom(slime.rarityColor)
+	)
 	name.Font = Enum.Font.GothamBold
 	name.Position = UDim2.fromOffset(76, 4)
 	name.Size = UDim2.new(1, -82, 0, 18)
@@ -117,7 +122,7 @@ local function applyExpanded()
 	end
 	(list :: ScrollingFrame).Visible = expanded;
 	(header :: TextLabel).Visible = expanded
-	main.Size = if expanded then UDim2.new(0, 250, 1, -304) else UDim2.fromOffset(96, 44)
+	main.Size = if expanded then UDim2.new(0, 250, 1, -340) else UDim2.fromOffset(96, 44)
 	main.BackgroundTransparency = if expanded then 0.1 else 1
 	(toggle :: TextButton).Text = if expanded then "<" else "Bolsa >"
 	(toggle :: TextButton).Size = if expanded

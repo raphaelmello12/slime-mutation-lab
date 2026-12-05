@@ -18,6 +18,7 @@ local EggPanel = require(script.Parent:WaitForChild("EggPanel")) :: any
 local ShopPanel = require(script.Parent:WaitForChild("ShopPanel")) :: any
 local CosmeticPanel = require(script.Parent:WaitForChild("CosmeticPanel")) :: any
 local ZonesPanel = require(script.Parent:WaitForChild("ZonesPanel")) :: any
+local FusionPanel = require(script.Parent:WaitForChild("FusionPanel")) :: any
 local Showcase = require(script.Parent:WaitForChild("Showcase")) :: any
 local WildFx = require(script.Parent:WaitForChild("WildFx")) :: any
 local BattleUi = require(script.Parent:WaitForChild("BattleUi")) :: any
@@ -32,12 +33,13 @@ local TOAST_SECONDS = 6
 
 local PANELS: { [string]: { title: string, module: any } } = {
 	laboratorio = { title = "Laboratório", module = LabPanel },
+	fusao = { title = "Fusão de Estrelas", module = FusionPanel },
 	ovos = { title = "Ovos", module = EggPanel },
 	loja = { title = "Loja", module = ShopPanel },
 	cosmeticos = { title = "Ateliê", module = CosmeticPanel },
 	zonas = { title = "Zonas e chances", module = ZonesPanel },
 }
-local MENU_ORDER = { "laboratorio", "ovos", "loja", "cosmeticos", "zonas" }
+local MENU_ORDER = { "laboratorio", "fusao", "ovos", "loja", "cosmeticos", "zonas" }
 
 function Hud.mount(remotes: any)
 	local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config")) :: any
@@ -209,7 +211,7 @@ function Hud.mount(remotes: any)
 		end
 		stats.Text = table.concat({
 			`Moedas {Ui.formatCoins(tonumber(state.coins) or 0)}`,
-			`+{Ui.formatRate(tonumber(state.incomePerSecond) or 0)}/s`,
+			`+{Ui.formatRate((tonumber(state.incomePerSecond) or 0) * 60)}/min`,
 			`Slimes {tostring(state.usedSlots or 0)}/{tostring(state.maxSlots or 0)}`,
 			luckText,
 			`Pistola nv {tostring(state.gunLevel or 1)}`,
@@ -325,6 +327,17 @@ function Hud.mount(remotes: any)
 		openPanel = "cosmeticos"
 		renderPanel()
 	end
+	actions.fuse = function(uidA: string, uidB: string, method: string)
+		remotes.fuse:FireServer(uidA, uidB, method)
+	end
+	actions.cancelFusion = function()
+		remotes.cancelFusion:FireServer()
+	end
+	actions.openFusion = function(uid: string)
+		FusionPanel.select(uid)
+		openPanel = "fusao"
+		renderPanel()
+	end
 	actions.flee = function()
 		remotes.flee:FireServer()
 	end
@@ -358,6 +371,8 @@ function Hud.mount(remotes: any)
 		remotes.simulate:FireServer(productKey)
 	end
 
+	actions.confirm = confirm
+	FusionPanel.setConfig(Config)
 	BattleUi.mount(gui, actions)
 	BagMenu.mount(gui, Config, actions)
 	TutorialUi.mount(gui)

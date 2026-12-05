@@ -96,14 +96,43 @@ local function rebuild(player: Player, owner: Owner)
 		then
 			local visual = {
 				slimeId = entry.s,
+				elementId = config.slimesById[entry.s].elementId,
 				rarityId = config.slimesById[entry.s].rarityId,
 				auraId = if type(entry.a) == "string" then entry.a else "",
 				cosmetics = if type(entry.c) == "table" then entry.c else {},
+				stars = if type(entry.t) == "number" then entry.t else 0,
+				mutationId = if type(entry.m) == "string" then entry.m else "",
 			}
 			local model = SlimeVisual.build(visual, config, {
 				scale = SCALE,
 				name = `{player.Name}_{index}`,
 			})
+			-- Plaquinha com nome e estrelas em cima do acompanhante.
+			local body = model.PrimaryPart
+			if body ~= nil then
+				local plate = Instance.new("BillboardGui")
+				plate.Name = "Plaquinha"
+				plate.Size = UDim2.fromOffset(140, 30)
+				plate.StudsOffsetWorldSpace = Vector3.new(0, body.Size.Y * 0.5 + 1.4, 0)
+				plate.MaxDistance = 60
+				plate.Parent = body
+				local text = Instance.new("TextLabel")
+				text.BackgroundTransparency = 1
+				text.Size = UDim2.fromScale(1, 1)
+				text.Font = Enum.Font.GothamBold
+				text.TextScaled = true
+				text.TextStrokeTransparency = 0.4
+				text.AutoLocalize = false
+				local rarity = config.raritiesById[visual.rarityId]
+				text.TextColor3 = if rarity ~= nil
+					then Color3.fromRGB(rarity.color[1], rarity.color[2], rarity.color[3])
+					else Color3.new(1, 1, 1)
+				local stars = if visual.stars > 0
+					then " " .. string.rep("★", visual.stars)
+					else ""
+				text.Text = config.slimesById[entry.s].displayName .. stars
+				text.Parent = plate
+			end
 			model.Parent = ensureFolder()
 			table.insert(owner.followers, {
 				model = model,
@@ -231,6 +260,19 @@ local function step(dt: number)
 			follower.model:PivotTo(CFrame.lookAt(base, base + facing))
 		end
 	end
+end
+
+-- Centro do corpo do acompanhante `index` do jogador (para efeitos de luta).
+function Followers.positionOf(player: Player, index: number): Vector3?
+	local owner = owners[player]
+	if owner == nil then
+		return nil
+	end
+	local follower = owner.followers[index]
+	if follower == nil or follower.model.PrimaryPart == nil then
+		return nil
+	end
+	return (follower.model.PrimaryPart :: BasePart).Position
 end
 
 function Followers.start(sharedConfig: any)

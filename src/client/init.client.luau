@@ -37,6 +37,8 @@ Hud.mount({
 	tutorialHatch = remote("TutorialHatch"),
 	buyCosmetic = remote("BuyCosmetic"),
 	equipCosmetic = remote("EquipCosmetic"),
+	fuse = remote("Fuse"),
+	cancelFusion = remote("CancelFusion"),
 	-- Só existe no Studio (o servidor não cria em jogo publicado).
 	simulate = if simulate ~= nil and simulate:IsA("RemoteEvent") then simulate else nil,
 })

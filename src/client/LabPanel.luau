@@ -64,7 +64,8 @@ local function slimeCard(body: Instance, slime: any, order: number, state: any, 
 		table.insert(tags, "PRATELEIRA")
 	end
 	local tagText = if #tags > 0 then "   [" .. table.concat(tags, " · ") .. "]" else ""
-	local title = Ui.label(card, `{name} · {tostring(slime.rarityName)}{tagText}`, 16)
+	local starText = if type(slime.starsText) == "string" then ` {slime.starsText}` else ""
+	local title = Ui.label(card, `{name}{starText} · {tostring(slime.rarityName)}{tagText}`, 16)
 	title.Font = Enum.Font.GothamBold
 	title.TextColor3 = Ui.colorFrom(slime.rarityColor)
 	title.LayoutOrder = 1
@@ -73,7 +74,7 @@ local function slimeCard(body: Instance, slime: any, order: number, state: any, 
 		tostring(slime.elementName),
 		`nível {tostring(slime.level or 1)}`,
 		`Poder {tostring(slime.power or 0)}`,
-		`+{Ui.formatRate(tonumber(slime.incomePerSecond) or 0)}/s`,
+		`+{Ui.formatRate((tonumber(slime.incomePerSecond) or 0) * 60)}/min`,
 	}
 	if type(slime.mutationNames) == "table" and #slime.mutationNames > 0 then
 		table.insert(details, "Mutação " .. table.concat(slime.mutationNames, ", "))
@@ -83,6 +84,35 @@ local function slimeCard(body: Instance, slime: any, order: number, state: any, 
 	end
 	local detail = Ui.label(card, table.concat(details, " · "), 13, Ui.COLORS.muted)
 	detail.LayoutOrder = 2
+
+	-- Golpes: os 3 do elemento; os trancados dizem quantas estrelas faltam.
+	local skillParts: { string } = {}
+	for _, skill in slime.skills or {} do
+		if skill.learned == true then
+			table.insert(skillParts, `{skill.kindName}: {skill.name}`)
+		else
+			table.insert(skillParts, `{skill.name} (trancado: +{skill.starsMissing}★)`)
+		end
+	end
+	if #skillParts > 0 then
+		local skillLine =
+			Ui.paragraph(card, "Golpes: " .. table.concat(skillParts, " · "), 12, Ui.COLORS.muted)
+		skillLine.LayoutOrder = 2
+	end
+	local partners = if type(slime.fusion) == "table" then #(slime.fusion.partners or {}) else 0
+	if partners > 0 then
+		local fuseRow = Ui.row(card, 4, 28)
+		local fuseButton = Ui.button(
+			fuseRow,
+			`★ Fundir (tem {partners} igual)`,
+			"premium",
+			UDim2.fromOffset(180, 26),
+			function()
+				actions.openFusion(uid)
+			end
+		)
+		fuseButton.TextSize = 12
+	end
 
 	local buttons = Ui.row(card, 3, 32)
 	local size = UDim2.new(0.32, -4, 1, 0)

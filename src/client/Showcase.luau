@@ -59,7 +59,9 @@ local function signature(shelf: { any }): string
 			local cosmetics = if type(visual.cosmetics) == "table" then visual.cosmetics else {}
 			table.insert(
 				parts,
-				`{tostring(slot.uid)}:{tostring(slot.auraId)}:{table.concat(cosmetics, ",")}`
+				`{tostring(slot.uid)}:{tostring(slot.auraId)}:{table.concat(cosmetics, ",")}:{tostring(
+					slot.stars
+				)}:{tostring(visual.mutationId)}`
 			)
 		end
 	end
@@ -108,6 +110,9 @@ local function flask(parent: Instance, cf: CFrame, slot: any, config: any)
 	cork.Material = Enum.Material.Wood
 
 	local title = if empty then "Vazio" else tostring(slot.displayName or "Slime")
+	if not empty and type(slot.stars) == "number" and slot.stars > 0 then
+		title ..= " " .. string.rep("★", slot.stars)
+	end
 	if type(slot.auraName) == "string" and slot.auraName ~= "" then
 		title ..= ` · {slot.auraName}`
 	end

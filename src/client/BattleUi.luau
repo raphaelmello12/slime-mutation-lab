@@ -5,7 +5,11 @@
 -- Mostra HP do time e do inimigo, a chance de captura de cada carga AGORA
 -- (sobe quando o HP cai; atordoado = máxima) e, nos chefes, as chances de drop.
 
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
+
 local Ui = require(script.Parent:WaitForChild("Ui")) :: any
+local BattleFx = require(script.Parent:WaitForChild("BattleFx")) :: any
 
 local BattleUi = {}
 
@@ -24,6 +28,68 @@ local chargeButtons: { [string]: TextButton } = {}
 local dropsLabel: TextLabel? = nil
 local helpLabel: TextLabel? = nil
 local actionsRef: any = nil
+local movesLabel: TextLabel? = nil
+local popupHolder: Frame? = nil
+local config: any = nil
+
+local function getConfig(): any
+	if config == nil then
+		config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config")) :: any
+	end
+	return config
+end
+
+local POPUP_COLORS = {
+	super = Color3.fromRGB(255, 214, 80),
+	weak = Color3.fromRGB(170, 176, 196),
+	immune = Color3.fromRGB(150, 150, 160),
+}
+
+-- Pop-up grande de eficácia ("Super eficaz!", "Pouco eficaz", "Sem efeito") acima
+-- do painel da luta, com o nome do golpe. Sobe e some.
+local function popup(text: string, skillName: string, color: Color3)
+	local holder = popupHolder
+	if holder == nil then
+		return
+	end
+	local label = Instance.new("TextLabel")
+	label.BackgroundTransparency = 1
+	label.AnchorPoint = Vector2.new(0.5, 1)
+	label.Position = UDim2.new(0.5, math.random(-120, 120), 1, 0)
+	label.Size = UDim2.fromOffset(360, 44)
+	label.Font = Enum.Font.GothamBlack
+	label.TextSize = 30
+	label.TextColor3 = color
+	label.TextStrokeTransparency = 0.2
+	label.Text = if skillName ~= "" then `{text}  ({skillName})` else text
+	label.AutoLocalize = false
+	label.Parent = holder
+	local tween = TweenService:Create(label, TweenInfo.new(1.3, Enum.EasingStyle.Quad), {
+		Position = label.Position - UDim2.fromOffset(0, 70),
+		TextTransparency = 1,
+		TextStrokeTransparency = 1,
+	})
+	tween:Play()
+	tween.Completed:Connect(function()
+		label:Destroy()
+	end)
+end
+
+local function onHit(hit: any)
+	local multiplier = tonumber(hit.multiplier) or 1
+	if hit.kind == "utility" and multiplier == 1 then
+		return
+	end
+	local labels = getConfig().TypeChart.labels or {}
+	local name = tostring(hit.skillName or "")
+	if multiplier <= 0 then
+		popup(labels.immune or "Sem efeito", name, POPUP_COLORS.immune)
+	elseif multiplier > 1 then
+		popup(labels.super or "Super eficaz!", name, POPUP_COLORS.super)
+	elseif multiplier < 1 then
+		popup(labels.weak or "Pouco eficaz", name, POPUP_COLORS.weak)
+	end
+end
 
 local function shortCharge(name: string): string
 	if string.sub(name, 1, #CHARGE_PREFIX) == CHARGE_PREFIX then
@@ -66,6 +132,76 @@ function BattleUi.mount(gui: ScreenGui, actions: any)
 	Ui.padding(frame, 10)
 	Ui.list(frame, 6)
 	root = frame
+	-- Área dos pop-ups, logo acima do painel.
+	local holder = Ui.frame(gui, "PopupsLuta")
+	holder.AnchorPoint = Vector2.new(0.5, 1)
+	holder.Position = UDim2.new(0.5, 0, 1, -260)
+	holder.Size = UDim2.fromOffset(700, 120)
+	holder.ZIndex = 20
+	popupHolder = holder
+end
+
+local STATUS_SHORT: { [string]: string } = {
+	queimadura = "QUEIMADO",
+	veneno = "ENVENENADO",
+	paralisia = "PARALISADO",
+	congelado = "CONGELADO",
+	sono = "DORMINDO",
+}
+
+local function unitTag(unit: any): string
+	local parts: { string } = {}
+	local stars = tonumber(unit.stars) or 0
+	if stars > 0 then
+		table.insert(parts, string.rep("★", stars))
+	end
+	if (tonumber(unit.shield) or 0) > 0 then
+		table.insert(parts, `escudo {unit.shield}`)
+	end
+	local statusName = STATUS_SHORT[tostring(unit.status or "")]
+	if statusName ~= nil then
+		table.insert(parts, statusName)
+	end
+	return if #parts > 0 then " " .. table.concat(parts, " ") else ""
+end
+
+-- Linha "quem usou qual golpe" da última rodada.
+local function movesText(view: any): string
+	local names: { [string]: string } = {}
+	for _, unit in view.players or {} do
+		names[unit.key] = unit.name
+	end
+	for _, unit in view.enemies or {} do
+		names[unit.key] = unit.name
+	end
+	local labels = getConfig().TypeChart.labels or {}
+	local parts: { string } = {}
+	for _, hit in view.hits or {} do
+		local who = names[tostring(hit.from)] or "?"
+		if hit.kind == "skip" then
+			table.insert(parts, `{who} perdeu a vez`)
+		elseif hit.kind == "status" then
+			table.insert(parts, `{who} sofreu {hit.amount} ({hit.skillName})`)
+		else
+			local text = `{who}: {hit.skillName}`
+			local multiplier = tonumber(hit.multiplier) or 1
+			if (tonumber(hit.amount) or 0) > 0 then
+				text ..= ` −{hit.amount}`
+			end
+			if multiplier <= 0 then
+				text ..= ` ({labels.immune or "Sem efeito"})`
+			elseif multiplier > 1 then
+				text ..= ` ({labels.super or "Super eficaz!"})`
+			elseif multiplier < 1 then
+				text ..= ` ({labels.weak or "Pouco eficaz"})`
+			end
+			if type(hit.effectText) == "string" and hit.effectText ~= "" then
+				text ..= ` · {hit.effectText}`
+			end
+			table.insert(parts, text)
+		end
+	end
+	return table.concat(parts, "   |   ")
 end
 
 local function build(payload: any)
@@ -83,8 +219,12 @@ local function build(payload: any)
 	line.LayoutOrder = 2
 	status = line
 	enemyBar = bar(frame, 3, Color3.fromRGB(220, 80, 80), 20)
+	local moves = Ui.paragraph(frame, "", 12, Ui.COLORS.ink)
+	moves.LayoutOrder = 4
+	movesLabel = moves
 
 	local teamRow = Ui.row(frame, 4, 18)
+	teamRow.LayoutOrder = 5
 	local players = if type(payload.view) == "table" then payload.view.players else {}
 	local width = UDim2.new(1 / math.max(#players, 1), -6, 1, 0)
 	for _, unit in players do
@@ -96,9 +236,9 @@ local function build(payload: any)
 
 	if payload.kind == "wild" then
 		local help = Ui.paragraph(frame, "", 12, Ui.COLORS.muted)
-		help.LayoutOrder = 5
+		help.LayoutOrder = 6
 		helpLabel = help
-		local row = Ui.row(frame, 6, 44)
+		local row = Ui.row(frame, 7, 44)
 		local rows = payload.captureRows or {}
 		local buttonWidth = UDim2.new(1 / math.max(#rows, 1), -6, 1, 0)
 		for _, chance in rows do
@@ -111,15 +251,15 @@ local function build(payload: any)
 		end
 	else
 		local drops = Ui.paragraph(frame, "", 12, Ui.COLORS.muted)
-		drops.LayoutOrder = 5
+		drops.LayoutOrder = 6
 		dropsLabel = drops
 	end
 
 	local feedback = Ui.paragraph(frame, "", 13, Ui.COLORS.accent)
-	feedback.LayoutOrder = 7
+	feedback.LayoutOrder = 8
 	note = feedback
 
-	local bottom = Ui.row(frame, 8, 30)
+	local bottom = Ui.row(frame, 9, 30)
 	Ui.button(bottom, "Fugir da luta", "danger", UDim2.fromOffset(140, 30), function()
 		actionsRef.flee()
 	end)
@@ -151,16 +291,23 @@ local function update(payload: any)
 	local enemyUnit = if type(view.enemies) == "table" then view.enemies[1] else nil
 	if enemyUnit ~= nil and enemyBar ~= nil then
 		local fraction = (tonumber(enemyUnit.hp) or 0) / math.max(1, tonumber(enemyUnit.maxHp) or 1)
-		setBar(enemyBar, fraction, `{enemyUnit.name}: {enemyUnit.hp}/{enemyUnit.maxHp} HP`)
+		setBar(
+			enemyBar,
+			fraction,
+			`{enemyUnit.name}{unitTag(enemyUnit)}: {enemyUnit.hp}/{enemyUnit.maxHp} HP`
+		)
 	end
 	if type(view.players) == "table" then
 		for _, unit in view.players do
 			local target = teamBars[unit.key]
 			if target ~= nil then
 				local fraction = (tonumber(unit.hp) or 0) / math.max(1, tonumber(unit.maxHp) or 1)
-				setBar(target, fraction, `{unit.name} {unit.hp}/{unit.maxHp}`)
+				setBar(target, fraction, `{unit.name}{unitTag(unit)} {unit.hp}/{unit.maxHp}`)
 			end
 		end
+	end
+	if movesLabel ~= nil and type(view.hits) == "table" and #view.hits > 0 then
+		movesLabel.Text = movesText(view)
 	end
 
 	if payload.kind == "wild" then
@@ -177,7 +324,7 @@ local function update(payload: any)
 				end
 				button.Text = text
 				local color = Ui.COLORS.panelAlt
-				if owned <= 0 then
+				if owned <= 0 or (tonumber(payload.throwsLeft) or 1) <= 0 then
 					color = Ui.COLORS.disabled
 				elseif tostring(chance.chargeId) == selected then
 					color = Ui.COLORS.accentDark
@@ -186,9 +333,12 @@ local function update(payload: any)
 			end
 		end
 		local pity = tonumber(payload.pityLeft) or 0
-		local help = "Chance de captura AGORA (clique com a Pistola de Vácuo ou numa carga). "
-			.. "Quanto menos HP, maior a chance; atordoado é a maior. "
-			.. "Cargas premium só mudam a aura, não a chance."
+		local throwsLeft = tonumber(payload.throwsLeft) or 0
+		local help = "Chance de captura AGORA por carga (clique com a Pistola de Vácuo ou numa carga). "
+			.. "Quanto menos HP, maior a chance; derrotado (atordoado) é a maior. "
+			.. "Cargas premium (Robux): ~1,9x de chance e aura garantida. "
+			.. `Arremessos nesta luta: {throwsLeft}/{tonumber(payload.throwsPerFight) or 1} `
+			.. "(se falhar, ele rompe o feixe e foge; a carga é gasta)."
 		if pity > 0 then
 			help ..= ` Captura garantida em até {pity} tentativas.`
 		end
@@ -230,6 +380,7 @@ function BattleUi.render(payload: any)
 	end
 	frame.Visible = true
 	update(payload)
+	BattleFx.play(payload, onHit)
 end
 
 function BattleUi.isOpen(): boolean
