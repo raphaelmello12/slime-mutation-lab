@@ -372,7 +372,7 @@ local Encounters: { EncounterDef } = {
 		zoneId = "vila_nevada",
 		kind = "wild",
 		coopPlayers = 1,
-		difficulty = 1,
+		difficulty = 0,
 		slimePool = pool({
 			{ "evt_floquinho", 36 },
 			{ "evt_biscoitinho", 32 },
@@ -392,7 +392,7 @@ local Encounters: { EncounterDef } = {
 		difficulty = 2,
 		elementId = "Gelo",
 		rarityId = "Epico",
-		baseStats = { hp = 420, atk = 11, def = 6, spAtk = 14, spDef = 7, spd = 5 },
+		baseStats = { hp = 280, atk = 10, def = 6, spAtk = 12, spDef = 7, spd = 5 },
 		boss = {
 			scale = 5.5,
 			accessories = { "coroa_natalina", "cachecol_natal" },

@@ -106,6 +106,25 @@ print("Inicial sozinho vs selvagens da Clareira")
 record("starter_z1", "Brasinha vs Gelatino dif 0", starter, wild("slime_normal_01", 0))
 record("starter_z1b", "Brasinha vs Fagulho dif 2", starter, wild("slime_fogo_02", 2))
 print("")
+print("Rodada 7: evento de Natal (Vila Nevada, aberta desde o nível 1)")
+local function natalWild(slimeId: string): () -> { any }
+	return wild(slimeId, config.encountersById.selvagem_natal.difficulty)
+end
+local iceStarter = function()
+	return team({ mine("slime_gelo_01") })
+end
+record("natal_floquinho", "Inicial Gelo vs Floquinho", iceStarter, natalWild("evt_floquinho"))
+record("natal_biscoitinho", "Brasinha vs Biscoitinho", starter, natalWild("evt_biscoitinho"))
+record(
+	"natal_pinheirinho",
+	"Brasinha vs Pinheirinho (Incomum)",
+	starter,
+	natalWild("evt_pinheirinho")
+)
+record("natal_sinetinho", "Trio comum vs Sinetinho (Raro)", trio, natalWild("evt_sinetinho"))
+record("natal_boss_trio", "Trio comum vs Monarca Natalino", trio, boss("boss_natal"))
+record("natal_boss_mid", "Time médio vs Monarca Natalino", mid, boss("boss_natal"))
+print("")
 print("Trio comum vs selvagens")
 record("trio_lvl3", "Trio comum vs Incomum dif 2", trio, wild("slime_normal_02", 2))
 record("trio_lvl5", "Trio comum vs Raro dif 4", trio, wild("slime_terra_02", 4))

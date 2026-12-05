@@ -64,7 +64,7 @@ local EventSlimes: { EventSlimeDef } = {
 		"Gelo",
 		nil,
 		"Comum",
-		{ 43, 10, 11, 12, 13, 10 },
+		{ 40, 9, 10, 10, 11, 9 },
 		{ "gorro_natal" },
 		"Nasce do primeiro floco de neve da noite e nunca tira o gorro."
 	),
@@ -74,7 +74,7 @@ local EventSlimes: { EventSlimeDef } = {
 		"Normal",
 		nil,
 		"Comum",
-		{ 44, 11, 10, 10, 11, 11 },
+		{ 40, 10, 9, 9, 10, 9 },
 		{ "cachecol_natal" },
 		"Cheira a gengibre e canela. Adora ficar perto do forno."
 	),

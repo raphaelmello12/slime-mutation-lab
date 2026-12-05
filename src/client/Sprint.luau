@@ -60,4 +60,13 @@ function Sprint.mount(config: any)
 	apply()
 end
 
+-- Esconde o botão "Correr" do toque enquanto um painel está aberto (o painel
+-- ocupa o lado direito da tela, onde o botão fica).
+function Sprint.setHidden(hidden: boolean)
+	local button = ContextActionService:GetButton("SlimeLabCorrer")
+	if button ~= nil then
+		button.Visible = not hidden
+	end
+end
+
 return Sprint

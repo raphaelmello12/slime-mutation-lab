@@ -211,7 +211,10 @@ return function(test, eq, close, config)
 				if #boss.accessories < 2 then
 					error(`{encounter.id} com poucos acessórios`)
 				end
-				if encounter.baseStats.hp < 400 then
+				-- Rodada 7: chefe de evento sazonal abre no nível 1 (piso menor).
+				local biome = config.biomesById[encounter.zoneId]
+				local floorHp = if biome ~= nil and biome.eventId ~= nil then 250 else 400
+				if encounter.baseStats.hp < floorHp then
 					error(`{encounter.id} com pouco HP`)
 				end
 				eq(Battle.bossFighter(encounter).capturable, false, "chefe não é capturável")

@@ -240,10 +240,12 @@ function Hud.mount(remotes: any)
 		local key = openPanel
 		if key == nil or state == nil then
 			panel.Visible = false
+			Sprint.setHidden(false)
 			return
 		end
 		local entry = PANELS[key]
 		panel.Visible = true
+		Sprint.setHidden(true)
 		panelTitle.Text = Locale.t(entry.title)
 		local scroll = body.CanvasPosition
 		Ui.clear(body)
