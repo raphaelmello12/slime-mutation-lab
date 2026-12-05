@@ -220,8 +220,8 @@ return function(test, eq, close, config)
 	test("custo de fusão = base da raridade × estrela de destino", function()
 		-- Base afinada pela simulação: Comum 1000 (o pedido citava 500 como exemplo).
 		eq(Fusion.cost(config, "Comum", 1), 1000, "0→1")
-		eq(Fusion.cost(config, "Comum", 5), 5000, "4→5")
-		eq(Fusion.totalCost(config, "Comum", 5), 57000, "5★ comum soma")
+		eq(Fusion.cost(config, "Comum", 5), 15000, "4→5 (marco do 5★, rodada 8)")
+		eq(Fusion.totalCost(config, "Comum", 5), 67000, "5★ comum soma")
 		eq(Fusion.copiesFor(5), 32, "32 cópias")
 		local ratios = { Comum = 1, Incomum = 1.5, Raro = 3, Epico = 4, Lendario = 6, Mitico = 12 }
 		for rarityId, ratio in ratios do
@@ -234,8 +234,14 @@ return function(test, eq, close, config)
 		end
 		eq(Fusion.bracketFor(config, 1000).id, "fusao_p", "faixa P")
 		eq(Fusion.bracketFor(config, 4000).id, "fusao_m", "faixa M")
-		eq(Fusion.bracketFor(config, 60000).id, "fusao_xg", "faixa XG cobre mítico 5★")
-		eq(Fusion.bracketFor(config, 60001), nil, "acima da maior faixa")
+		eq(Fusion.bracketFor(config, 60000).id, "fusao_xg", "faixa XG")
+		-- Rodada 8: XXG cobre o marco do 5★ Mítico (180.000).
+		eq(
+			Fusion.bracketFor(config, Fusion.cost(config, "Mitico", 5)).id,
+			"fusao_xxg",
+			"faixa XXG cobre mítico 5★"
+		)
+		eq(Fusion.bracketFor(config, 200001), nil, "acima da maior faixa")
 	end)
 
 	test("fusão: mesma espécie e estrelas, resultado +1★ com o melhor dos dois", function()

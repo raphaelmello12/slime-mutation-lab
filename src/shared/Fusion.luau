@@ -52,7 +52,10 @@ function Fusion.cost(config: any, rarityId: string, targetStars: number): number
 	if entry == nil then
 		return 0
 	end
-	return entry.baseCost * targetStars
+	local milestone = if type(config.Fusion.milestoneMult) == "table"
+		then config.Fusion.milestoneMult[targetStars] or 1
+		else 1
+	return entry.baseCost * targetStars * milestone
 end
 
 -- Moedas para levar uma cópia de 0★ até `stars`, somando todas as fusões.

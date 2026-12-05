@@ -163,6 +163,16 @@ local DevProducts: { DevProductDef } = {
 		durationSeconds = 0,
 		fusionCredit = "fusao_xg",
 	},
+	{
+		id = "fusao_robux_xxg",
+		displayName = "Fusão XXG (até 200.000 moedas)",
+		productId = 0,
+		grants = {},
+		luckBonus = 0,
+		durationSeconds = 0,
+		fusionCredit = "fusao_xxg",
+	},
+
 	-- Laboratório de Mutação (rodada 5). Id 4001 é PLACEHOLDER. Só pula o timer:
 	-- o sorteio do ovo é o mesmo, e os pais continuam obrigatórios.
 	{

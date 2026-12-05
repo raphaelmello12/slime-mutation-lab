@@ -80,7 +80,18 @@ local Fusion = {
 			productKey = "fusao_robux_xg",
 			robuxLabel = "199 R$",
 		},
+		-- Rodada 8: o 5★ virou marco caro (milestoneMult); Lendário/Mítico 4→5 passa de 60 mil.
+		{
+			id = "fusao_xxg",
+			displayName = "Fusão XXG",
+			maxCoins = 200000,
+			productKey = "fusao_robux_xxg",
+			robuxLabel = "399 R$",
+		},
 	} :: { RobuxBracket },
+	-- Rodada 8 (0.9): multiplicador extra do custo por estrela de DESTINO. O 5★ é
+	-- o marco caro: 4→5 custa ×3 (Comum 15.000; Mítico 180.000).
+	milestoneMult = { [5] = 3 } :: { [number]: number },
 	-- Uma fusão pendente (esperando recibo) expira depois disto.
 	pendingSeconds = 10 * 60,
 }

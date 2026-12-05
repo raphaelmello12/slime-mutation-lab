@@ -43,6 +43,8 @@ local Pacing = {
 	-- e, jogando, reinicia sempre que fica pronto.
 	breedingOnline = true,
 	breedingOfflinePerDay = 1,
+	-- Rodada 8: Ovos de Chefe por dia do jogador normal (1 chefe vencido por dia).
+	bossEggsPerDay = 1,
 	-- Uma espécie-alvo por raridade (onde ela nasce e qual ovo a tem).
 	targets = {
 		{ rarityId = "Comum", slimeId = "slime_fogo_01", biomeId = "vulcao" },

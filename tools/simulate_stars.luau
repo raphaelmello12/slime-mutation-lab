@@ -28,12 +28,11 @@ local Fusion = require("../src/shared/Fusion")
 local HatchRoll = require("../src/shared/HatchRoll")
 local Spawning = require("../src/shared/Spawning")
 local RNG = require("../src/shared/RNG")
+local EggRules = require("../src/shared/EggRules")
 
 local pacing = config.Pacing
 local runs = tonumber(process.args[1]) or pacing.runs or 200
 local START_ZONE = "clareira"
--- Ovos da incubadora por rodada (só para o relatório).
-local breeds = 0
 
 local function referenceIncome(): number
 	-- Rodada 5: renda/segundo da prateleira de referência (só frascos expostos rendem).
@@ -353,13 +352,9 @@ local function runOnce(
 		return reserve
 	end
 
-	-- Incubadora de mutação (rodada 5). Pais da espécie-alvo: com 2+ cópias o ovo
-	-- é 100% a espécie; com 1 cópia (par com outra espécie, sem mutante) é 50%.
-	-- Com menos de 4 cópias os mesmos pais esperam a recarga entre ovos.
-	local breeding = config.Breeding.byRarity[target.rarityId]
-	local breedingAllowed = table.find(config.Breeding.excludedSlimeIds or {}, target.slimeId)
-		== nil
-	breeds = 0
+	-- Rodada 8: a mutação CONSOME 2–3 slimes e sorteia uma espécie do elemento,
+	-- então não é fonte de cópias da espécie-alvo (fica fora). Fonte extra nova:
+	-- ovos por tier (Básico/Bioma caem de selvagens; 1 Ovo de Chefe por dia).
 	local function copies(): number
 		local have = 0
 		for stars = 0, config.Fusion.maxStars do
@@ -367,35 +362,33 @@ local function runOnce(
 		end
 		return have
 	end
-	local function breedOnce()
-		local have = copies()
-		if have < 1 or copiesMissing() <= 0 then
-			return false
+	local _ = copies
+	local function tierEggChance(key: string): number
+		local odds = EggRules.odds(config, key, 1)
+		if odds == nil then
+			return 0
 		end
-		local reserve = if scenario.robuxFusion then 0 else waitingFusionCost()
-		if coins - breeding.cost < reserve then
-			return false
+		for _, row in odds.slimes do
+			if row.slimeId == target.slimeId then
+				return row.probability
+			end
 		end
-		coins -= breeding.cost
-		breeds += 1
-		local copyChance = if have >= 2 then 1 else 0.5
-		if rng() < copyChance then
+		return 0
+	end
+	local biomeEgg = EggRules.biome(config, target.biomeId)
+	local pBasico = tierEggChance(EggRules.key("basico", target.biomeId))
+	local pBioma = tierEggChance(EggRules.key("bioma", target.biomeId))
+	local pChefe = tierEggChance(EggRules.key("chefe"))
+	local biomaDrop = if biomeEgg ~= nil
+		then config.EggTiers.drops.biomaChanceByOrder[biomeEgg.order] or 0
+		else 0
+	local function wildEggs()
+		if rng() < config.EggTiers.drops.basicoChance and rng() < pBasico then
 			addCopy()
 		end
-		return true
-	end
-	-- Ovos por dia (tempo real): 1 deixado ao sair + os que cabem na hora de jogo,
-	-- limitado pela recarga dos pais (com 4+ cópias dá para revezar pais).
-	-- Ovos por dia (tempo real, fracionário): 1 deixado ao sair + os que cabem na
-	-- hora de jogo, limitado pelo timer e pela recarga dos pais (com 4+ cópias dá
-	-- para revezar pares e só o timer limita).
-	local breedCredit = 0
-	local function breedsPerDay(): number
-		local online = if pacing.breedingOnline == true
-			then math.floor(pacing.playHoursPerDay * 3600 / breeding.seconds)
-			else 0
-		local cycle = breeding.seconds + (if copies() >= 4 then 0 else breeding.cooldown)
-		return math.min((pacing.breedingOfflinePerDay or 0) + online, 86400 / cycle)
+		if biomaDrop > 0 and rng() < biomaDrop and rng() < pBioma then
+			addCopy()
+		end
 	end
 
 	local function hatch()
@@ -453,6 +446,7 @@ local function runOnce(
 				local entry, nextPity = Drops.roll(target.encounter.drops, 1, rng, dropPity, true)
 				dropPity = nextPity
 				applyDrop(entry)
+				wildEggs()
 			end
 			if isTarget and won and copiesMissing() > 0 then
 				local canThrow = true
@@ -479,11 +473,9 @@ local function runOnce(
 		if t >= nextDay then
 			nextDay += dayLength
 			coins += offlinePerDay
-			if breedingAllowed then
-				breedCredit += breedsPerDay()
-				while breedCredit >= 1 do
-					breedCredit -= 1
-					breedOnce()
+			for _ = 1, pacing.bossEggsPerDay or 0 do
+				if rng() < pChefe then
+					addCopy()
 				end
 			end
 		end
