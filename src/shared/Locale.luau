@@ -305,4 +305,17 @@ function Locale.keys(): { [string]: { pt: string, en: string } }
 	return STRINGS
 end
 
+-- Rodada 8: textos do Ateliê 2.0 e nomes do catálogo (arquivo separado).
+do
+	local ok, className = pcall(function()
+		return script.ClassName
+	end)
+	local extra = if ok and className == "ModuleScript"
+		then require(script.Parent.LocaleCosmetics) :: any
+		else (require :: any)("./LocaleCosmetics")
+	for key, entry in extra do
+		STRINGS[key] = entry
+	end
+end
+
 return Locale

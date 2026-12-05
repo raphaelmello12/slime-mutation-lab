@@ -6,13 +6,28 @@
 
 local CosmeticRules = {}
 
-CosmeticRules.SLOTS = { "cabeca", "rosto", "costas", "rastro" }
+-- Rodada 8: traje do personagem e conjuntos (CosmeticShop requer este módulo,
+-- então o require é feito só na hora de usar).
+local function pruneOutfit(data: any, config: any)
+	local ok, className = pcall(function()
+		return script.ClassName
+	end)
+	local shop = if ok and className == "ModuleScript"
+		then require(script.Parent.CosmeticShop) :: any
+		else (require :: any)("./CosmeticShop")
+	shop.prune(data, config)
+end
+
+-- Rodada 8: + "corpo" (cor/estampa) e "efeito" (partículas).
+CosmeticRules.SLOTS = { "cabeca", "rosto", "costas", "corpo", "rastro", "efeito" }
 
 CosmeticRules.SLOT_NAMES = {
 	cabeca = "Cabeça",
 	rosto = "Rosto",
 	costas = "Costas",
+	corpo = "Corpo",
 	rastro = "Rastro",
+	efeito = "Efeito",
 }
 
 local function findSlime(data: any, uid: string): any?
@@ -58,7 +73,9 @@ function CosmeticRules.buyDeny(data: any, config: any, cosmeticId: any): string?
 	if CosmeticRules.owns(data, cosmeticId) then
 		return "owned"
 	end
-	if item.source ~= "loja" or type(item.coins) ~= "number" or item.coins <= 0 then
+	-- Rodada 8 (regra de ouro): todo item com preço em moedas se compra com
+	-- moedas, mesmo os que também têm Robux. Temporada: CosmeticShop.buyDeny.
+	if type(item.coins) ~= "number" or item.coins <= 0 then
 		return "not_for_coins"
 	end
 	if type(data.coins) ~= "number" or data.coins < item.coins then
@@ -149,6 +166,7 @@ function CosmeticRules.prune(data: any, config: any)
 	data.cosmetics = owned
 	if type(data.equipped) ~= "table" then
 		data.equipped = {}
+		pruneOutfit(data, config)
 		return
 	end
 	local kept: { [string]: any } = {}
@@ -167,6 +185,7 @@ function CosmeticRules.prune(data: any, config: any)
 		end
 	end
 	data.equipped = kept
+	pruneOutfit(data, config)
 end
 
 -- Acessórios padrão da espécie (Config/EventSlimes.defaultCosmetics) nos slots
