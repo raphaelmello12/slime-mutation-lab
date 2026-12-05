@@ -390,6 +390,10 @@ end
 function Snapshot.cosmetics(data: any, config: any): { any }
 	local list = {}
 	for _, item in config.Cosmetics do
+		-- Rodada 8: o catálogo novo vai pelo remote CosmeticShopState (leve).
+		if item.catalog == true then
+			continue
+		end
 		local product = if item.productKey ~= ""
 			then config.devProductsById[item.productKey]
 			else nil
@@ -886,6 +890,10 @@ function Snapshot.build(data: any, config: any, luck: number, _pending: any, ext
 
 	local products = {}
 	for _, product in config.DevProducts do
+		-- Rodada 8: produtos do catálogo de cosméticos ficam no Ateliê (Config).
+		if product.catalog == true then
+			continue
+		end
 		table.insert(products, {
 			id = product.id,
 			displayName = product.displayName,
