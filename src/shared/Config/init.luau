@@ -22,6 +22,7 @@ return Index.build({
 	Hunting = require(script.Hunting),
 	Tutorial = require(script.Tutorial),
 	Cosmetics = require(script.Cosmetics),
+	CosmeticCatalog = require(script.CosmeticCatalog),
 	RarityAuras = require(script.RarityAuras),
 	Skills = require(script.Skills),
 	Fusion = require(script.Fusion),

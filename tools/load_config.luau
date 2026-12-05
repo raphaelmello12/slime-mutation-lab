@@ -20,6 +20,7 @@ return Index.build({
 	Hunting = require("../src/shared/Config/Hunting"),
 	Tutorial = require("../src/shared/Config/Tutorial"),
 	Cosmetics = require("../src/shared/Config/Cosmetics"),
+	CosmeticCatalog = require("../src/shared/Config/CosmeticCatalog"),
 	RarityAuras = require("../src/shared/Config/RarityAuras"),
 	Skills = require("../src/shared/Config/Skills"),
 	Fusion = require("../src/shared/Config/Fusion"),

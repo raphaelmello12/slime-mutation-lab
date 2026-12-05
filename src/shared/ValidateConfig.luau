@@ -4,7 +4,9 @@
 
 local ValidateConfig = {}
 
-local SLOTS = { cabeca = true, rosto = true, costas = true, rastro = true }
+-- Rodada 8: + corpo e efeito (catálogo completo em CosmeticShop.validate).
+local SLOTS =
+	{ cabeca = true, rosto = true, costas = true, corpo = true, rastro = true, efeito = true }
 local SOURCES =
 	{ loja = true, robux = true, chefe = true, drop = true, recompensa = true, evento = true }
 

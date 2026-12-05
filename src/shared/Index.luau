@@ -47,6 +47,7 @@ function Index.build(parts: {
 	Hunting: any?,
 	Tutorial: any?,
 	Cosmetics: { any }?,
+	CosmeticCatalog: any?,
 	RarityAuras: { any }?,
 	Skills: any?,
 	Fusion: any?,
@@ -79,6 +80,26 @@ function Index.build(parts: {
 	-- Os quatro últimos são opcionais para os testes montarem configs parciais.
 	local hunting = parts.Hunting or { biomes = {} }
 	local cosmetics = parts.Cosmetics or {}
+	-- Rodada 8: catálogo de cosméticos. Itens de slime entram em `Cosmetics`;
+	-- trajes/skins em `Outfits`; os dois em `cosmeticsById`; produtos Robux do
+	-- catálogo (ids em Config/CosmeticProductIds) somam em `DevProducts`.
+	local catalog = parts.CosmeticCatalog
+	local outfits: { any } = if catalog ~= nil then catalog.outfits else {}
+	local devProducts: { any } = parts.DevProducts
+	if catalog ~= nil then
+		cosmetics = table.clone(cosmetics)
+		for _, item in catalog.slimeItems do
+			table.insert(cosmetics, item)
+		end
+		devProducts = table.clone(parts.DevProducts)
+		for _, product in catalog.products do
+			table.insert(devProducts, product)
+		end
+	end
+	local allCosmetics: { any } = table.clone(cosmetics)
+	for _, item in outfits do
+		table.insert(allCosmetics, item)
+	end
 	local rarityAuras = parts.RarityAuras or {}
 	local rarityAurasByRarity: { [string]: any } = {}
 	for _, aura in rarityAuras do
@@ -171,7 +192,9 @@ function Index.build(parts: {
 		Auras = parts.Auras,
 		Charges = parts.Charges,
 		Encounters = parts.Encounters,
-		DevProducts = parts.DevProducts,
+		DevProducts = devProducts,
+		CosmeticCatalog = catalog,
+		Outfits = outfits,
 		TypeChart = parts.TypeChart,
 		Combat = parts.Combat,
 		Gun = parts.Gun,
@@ -187,7 +210,7 @@ function Index.build(parts: {
 		skillsById = Index.byId(skills.list, "Golpe"),
 		skillsByElement = skillsByElement,
 		biomesById = Index.byId(allBiomes, "Bioma"),
-		cosmeticsById = Index.byId(cosmetics, "Cosmético"),
+		cosmeticsById = Index.byId(allCosmetics, "Cosmético"),
 		rarityAurasByRarity = rarityAurasByRarity,
 		raritiesById = Index.byId(parts.Rarities, "Raridade"),
 		mutationsById = Index.byId(parts.Mutations, "Mutação"),
@@ -198,7 +221,7 @@ function Index.build(parts: {
 		aurasById = Index.byId(parts.Auras, "Aura"),
 		chargesById = Index.byId(parts.Charges, "Carga"),
 		encountersById = Index.byId(parts.Encounters, "Encontro"),
-		devProductsById = Index.byId(parts.DevProducts, "Produto"),
+		devProductsById = Index.byId(devProducts, "Produto"),
 	}
 end
 
