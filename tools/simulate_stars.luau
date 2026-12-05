@@ -174,7 +174,12 @@ local function prepareTarget(spec: any): Target
 		end
 	end
 	local level = Spawning.difficulty(encounter, superRare, config)
-	local visible = 1 - (1 - q) ^ biome.wildCount
+	-- Rodada 7: perto do jogador ficam ~idleWildCount + perPlayerWilds (mapa 5x).
+	local nearby = math.min(
+		biome.wildCount,
+		(biome.idleWildCount or biome.wildCount) + (config.Hunting.perPlayerWilds or 0)
+	)
+	local visible = 1 - (1 - q) ^ nearby
 	local fightSeconds, targetWin = fightStats(spec.slimeId, level)
 	local otherSeconds = fightStats(mostCommon :: string, encounter.difficulty)
 	-- Chefe que dropa a espécie (ex.: exclusivo da caverna).

@@ -242,8 +242,17 @@ return function(test, eq, close, config)
 		local bounds = WorldLayout.zones.clareira
 		local center = bounds.center
 		eq(WorldLayout.contains(bounds, center, 0), true, "centro")
-		eq(WorldLayout.contains(bounds, { center[1] + 46, 3, center[3] }, 8), true, "na folga")
-		eq(WorldLayout.contains(bounds, { center[1] + 60, 3, center[3] }, 8), false, "fora em x")
+		local edge = bounds.half[1]
+		eq(
+			WorldLayout.contains(bounds, { center[1] + edge + 6, 3, center[3] }, 8),
+			true,
+			"na folga"
+		)
+		eq(
+			WorldLayout.contains(bounds, { center[1] + edge + 20, 3, center[3] }, 8),
+			false,
+			"fora em x"
+		)
 		eq(WorldLayout.contains(bounds, { 0, 3, 0 }, 8), false, "laboratório não é a clareira")
 		eq(WorldLayout.contains(bounds, { center[1], 500, center[3] }, 8), false, "alto demais")
 		local rng = RNG.makeStream(9)

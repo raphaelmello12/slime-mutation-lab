@@ -5,6 +5,9 @@ local Battle = require("../src/shared/Battle")
 local Power = require("../src/shared/Power")
 local PlayerLevel = require("../src/shared/PlayerLevel")
 local Migrations = require("../src/shared/Migrations")
+local WorldLayout = require("../src/shared/WorldLayout")
+local TravelRules = require("../src/shared/TravelRules")
+local RNG = require("../src/shared/RNG")
 
 return function(test: any, eq: any, _close: any, config: any)
 	test("rodada 7: curva do jogador bate com as âncoras do Raphael", function()
@@ -128,6 +131,161 @@ return function(test: any, eq: any, _close: any, config: any)
 			config.Combat.damage.baseLevel,
 			"L = base fixa para Comum"
 		)
+	end)
+
+	test("rodada 7: mapa 5x maior (área por bioma ~4,5–5,5x a da rodada 6)", function()
+		local old = {
+			clareira = { 40, 32 },
+			vulcao = { 42, 40 },
+			pantano = { 42, 40 },
+			caverna = { 42, 40 },
+			geleira = { 42, 40 },
+			planalto = { 40, 40 },
+		}
+		for zoneId, half in old do
+			local bounds = WorldLayout.zones[zoneId]
+			local ratio = (bounds.half[1] * bounds.half[3]) / (half[1] * half[2])
+			eq(ratio >= 4.5 and ratio <= 5.5, true, `{zoneId}: área {ratio}x`)
+		end
+	end)
+
+	test("rodada 7: pontos de interesse dentro do bioma, longe da entrada", function()
+		for _, biome in config.Hunting.biomes do
+			local poi = WorldLayout.pois[biome.id]
+			eq(poi ~= nil, true, `{biome.id} tem POIs`)
+			local bounds = WorldLayout.zones[biome.id]
+			local function inside(point: { number }, label: string)
+				eq(
+					WorldLayout.contains(bounds, { point[1], 0, point[2] }, 0),
+					true,
+					`{biome.id}: {label} dentro`
+				)
+			end
+			inside(poi.waypoint, "ponto de viagem")
+			inside(poi.trainer, "treinador")
+			inside(poi.landmark, "marco")
+			inside({ poi.secret[1], poi.secret[2] }, "área secreta")
+			for _, clearing in poi.clearings do
+				inside(clearing, "clareira")
+			end
+			for _, path in poi.paths do
+				for _, point in path do
+					eq(
+						WorldLayout.contains(bounds, { point[1], 0, point[2] }, 1),
+						true,
+						`{biome.id}: caminho dentro`
+					)
+				end
+			end
+			local entry = WorldLayout.entryOf(biome.id) :: any
+			local function far(point: { number }, label: string, minimum: number)
+				local d = math.sqrt((point[1] - entry[1]) ^ 2 + (point[2] - entry[3]) ^ 2)
+				eq(d >= minimum, true, `{biome.id}: {label} a {math.floor(d)} studs da entrada`)
+			end
+			far(poi.trainer, "treinador", 80)
+			far({ poi.secret[1], poi.secret[2] }, "área secreta", 90)
+			local boss = WorldLayout.bossSpots[biome.id]
+			if boss ~= nil then
+				far({ boss[1], boss[3] }, "chefe", 100)
+			end
+			-- Nenhum caminho passa por dentro da área secreta.
+			for _, path in poi.paths do
+				for _, point in path do
+					eq(
+						WorldLayout.inSecret(biome.id, point[1], point[2], 0),
+						false,
+						`{biome.id}: caminho fora do segredo`
+					)
+				end
+			end
+		end
+	end)
+
+	test("rodada 7: caminhada máxima entre pontos importantes ≤ 90 s", function()
+		local speed = config.Hunting.walkSpeed
+		local function trailLength(zoneId: string): number
+			local total = 0
+			for _, trail in WorldLayout.trails do
+				if trail.zoneId == zoneId then
+					for index = 1, #trail.points - 1 do
+						local a, b = trail.points[index], trail.points[index + 1]
+						total += math.sqrt((a[1] - b[1]) ^ 2 + (a[2] - b[2]) ^ 2)
+					end
+				end
+			end
+			return total
+		end
+		for _, biome in config.Hunting.biomes do
+			local poi = WorldLayout.pois[biome.id]
+			-- Do ponto de viagem do bioma até o ponto mais distante (chefe, treinador, segredo).
+			local targets = { poi.trainer, { poi.secret[1], poi.secret[2] } }
+			local boss = WorldLayout.bossSpots[biome.id]
+			if boss ~= nil then
+				table.insert(targets, { boss[1], boss[3] })
+			end
+			for _, target in targets do
+				local d =
+					math.sqrt((target[1] - poi.waypoint[1]) ^ 2 + (target[2] - poi.waypoint[2]) ^ 2)
+				eq(
+					d / speed <= 60,
+					true,
+					`{biome.id}: {math.floor(d / speed)} s do ponto de viagem`
+				)
+			end
+			-- Trilha do hub (ou do bioma anterior) até a entrada.
+			eq(
+				trailLength(biome.id) / speed <= 90,
+				true,
+				`{biome.id}: trilha {math.floor(trailLength(biome.id) / speed)} s`
+			)
+		end
+	end)
+
+	test("rodada 7: nascer perto do jogador, na área secreta e andar em volta", function()
+		local rng = RNG.makeStream(77)
+		for _, biome in config.Hunting.biomes do
+			local bounds = WorldLayout.zones[biome.id]
+			local poi = WorldLayout.pois[biome.id]
+			for _ = 1, 200 do
+				local p = WorldLayout.nearPoint(
+					biome.id,
+					bounds.center,
+					WorldLayout.nearSpawnRadius,
+					rng,
+					18
+				)
+				if not WorldLayout.contains(bounds, p, 0) then
+					error(`{biome.id}: ponto perto fora do bioma`)
+				end
+				if WorldLayout.inSecret(biome.id, p[1], p[3], 0) then
+					error(`{biome.id}: selvagem normal na área secreta`)
+				end
+				local s = WorldLayout.secretPoint(biome.id, rng) :: any
+				if not WorldLayout.inSecret(biome.id, s[1], s[3], 0) then
+					error(`{biome.id}: ponto secreto fora da área`)
+				end
+			end
+			eq(poi.secret[3] > 4, true, "área secreta cabe um slime")
+		end
+		eq(
+			config.Hunting.biomes[1].wildCount,
+			config.Hunting.biomes[1].idleWildCount * 5,
+			"teto 5x"
+		)
+	end)
+
+	test("rodada 7: pontos de viagem (descoberta e nível)", function()
+		local data: any = { xp = 0, waypoints = {} }
+		eq(TravelRules.deny(data, config, "hub"), nil, "hub sempre liberado")
+		eq(TravelRules.deny(data, config, "clareira"), "locked", "não descoberto")
+		eq(TravelRules.deny(data, config, "nao_existe"), "unknown", "desconhecido")
+		data.waypoints.vulcao = true
+		local denial, needed = TravelRules.deny(data, config, "vulcao")
+		eq(denial, "level", "zona 2 trava no nv1")
+		eq(needed, config.PlayerLevel.zoneLevels[2], "nível da zona 2")
+		data.xp = PlayerLevel.totalFor(config, needed)
+		eq(TravelRules.deny(data, config, "vulcao"), nil, "liberado no nível")
+		eq(#TravelRules.rows(data, config), #config.Hunting.biomes + 1, "hub + 1 por bioma")
 	end)
 
 	test("rodada 7: migração v4 tira nível de slime e dá XP por treinador vencido", function()

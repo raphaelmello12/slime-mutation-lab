@@ -206,6 +206,7 @@ local STRINGS: { [string]: { pt: string, en: string } } = {
 		en = "Travel point discovered: {name}!",
 	},
 	["sprint.button"] = { pt = "Correr", en = "Sprint" },
+	["menu.travel"] = { pt = "Viagem", en = "Travel" },
 }
 
 function Locale.t(key: string, args: { [string]: any }?): string

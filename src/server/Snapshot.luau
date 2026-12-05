@@ -27,6 +27,7 @@ local Potential = require(Shared:WaitForChild("Potential")) :: any
 local Quests = require(Shared:WaitForChild("Quests")) :: any
 local Dex = require(Shared:WaitForChild("Dex")) :: any
 local PlayerLevel = require(Shared:WaitForChild("PlayerLevel")) :: any
+local TravelRules = require(Shared:WaitForChild("TravelRules")) :: any
 local TrainerRules = require(Shared:WaitForChild("TrainerRules")) :: any
 
 local Snapshot = {}
@@ -924,6 +925,7 @@ function Snapshot.build(data: any, config: any, luck: number, _pending: any, ext
 		level = PlayerLevel.progress(config, data.xp),
 		zoneLevels = config.PlayerLevel.zoneLevels,
 		shelfNextLevel = PlayerLevel.shelfSlotLevel(config, shelfSlots + 1),
+		travel = TravelRules.rows(data, config),
 		serverTime = now,
 	}
 end

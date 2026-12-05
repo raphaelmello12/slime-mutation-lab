@@ -32,11 +32,16 @@ local function rgb(list: { number }): Color3
 	return Color3.fromRGB(list[1], list[2], list[3])
 end
 
--- Ponto do NPC: na borda do bioma voltada para o laboratório, um pouco ao lado da trilha.
+-- Ponto do NPC. Rodada 7: fica no fundo do bioma (WorldLayout.pois.trainer),
+-- longe da entrada. Sem POI, cai na borda voltada para o laboratório.
 function TrainerService.spotFor(biomeId: string): Vector3?
 	local zone = WorldLayout.zones[biomeId]
 	if zone == nil then
 		return nil
+	end
+	local poi = WorldLayout.pois[biomeId]
+	if poi ~= nil and poi.trainer ~= nil then
+		return Vector3.new(poi.trainer[1], 0, poi.trainer[2])
 	end
 	local center = Vector3.new(zone.center[1], 0, zone.center[3])
 	local toHub = Vector3.new(-center.X, 0, -center.Z)

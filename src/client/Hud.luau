@@ -37,6 +37,8 @@ local RankingPanel = require(script.Parent:WaitForChild("RankingPanel")) :: any
 local SettingsPanel = require(script.Parent:WaitForChild("SettingsPanel")) :: any
 local Nameplates = require(script.Parent:WaitForChild("Nameplates")) :: any
 local LevelHud = require(script.Parent:WaitForChild("LevelHud")) :: any
+local TravelPanel = require(script.Parent:WaitForChild("TravelPanel")) :: any
+local Sprint = require(script.Parent:WaitForChild("Sprint")) :: any
 local Locale = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Locale")) :: any
 
 local Hud = {}
@@ -62,6 +64,8 @@ local PANELS: { [string]: { title: string, menu: string, module: any } } = {
 	perfil = { title = "panel.profile", menu = "menu.profile", module = ProfilePanel },
 	ranking = { title = "panel.ranking", menu = "menu.ranking", module = RankingPanel },
 	opcoes = { title = "panel.settings", menu = "menu.settings", module = SettingsPanel },
+	-- Rodada 7.
+	viagem = { title = "travel.title", menu = "menu.travel", module = TravelPanel },
 }
 local MENU_ORDER = {
 	"missoes",
@@ -77,6 +81,7 @@ local MENU_ORDER = {
 	"cosmeticos",
 	"ranking",
 	"zonas",
+	"viagem",
 	"opcoes",
 }
 
@@ -133,6 +138,7 @@ function Hud.mount(remotes: any)
 	stats.Font = Enum.Font.GothamBold
 	-- Rodada 7: nível do jogador e barra de XP logo abaixo do status.
 	LevelHud.mount(gui, top)
+	Sprint.mount(Config)
 
 	-- Aviso (mensagens do servidor).
 	local toast = Ui.label(gui, "", 15, Ui.COLORS.ink)
@@ -395,6 +401,14 @@ function Hud.mount(remotes: any)
 
 	actions.toast = showToast
 	actions.confirm = confirm
+	-- Rodada 7: viagem rápida (o servidor confere tudo).
+	actions.travel = function(waypointId: string)
+		if remotes.travel ~= nil then
+			remotes.travel:FireServer(waypointId)
+		end
+		openPanel = nil
+		renderPanel()
+	end
 	actions.refreshPanel = renderPanel
 	actions.getSelectedCharge = function(): string
 		return selectedCharge

@@ -6,6 +6,7 @@
 -- Funciona num place vazio do `rojo build` ou num Baseplate do Studio.
 -- Arte é de peças simples; troque por modelos depois.
 
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
@@ -28,6 +29,9 @@ export type Wild = {
 	slimeId: string,
 	superRare: boolean,
 	difficulty: number,
+	-- Rodada 7: onde nasceu (anda só em volta) e se é da área secreta.
+	home: Vector3,
+	secret: boolean,
 	model: Model,
 	body: BasePart,
 	prompt: ProximityPrompt,
@@ -196,11 +200,13 @@ end
 -- Chão grande e a praça --------------------------------------------------------
 
 local function buildGround(folder: Folder)
+	-- Rodada 7: chão maior (mapa 5x). Medidas em WorldLayout.ground.
+	local ground = WorldLayout.ground
 	block(
 		folder,
 		"Chao",
-		Vector3.new(900, 2, 900),
-		CFrame.new(0, GROUND_TOP - 1, 150),
+		Vector3.new(ground.size[1], 2, ground.size[2]),
+		CFrame.new(ground.center[1], GROUND_TOP - 1, ground.center[3]),
 		Color3.fromRGB(86, 140, 74),
 		Enum.Material.Grass
 	)
@@ -705,7 +711,7 @@ local function edgePoints(biomeId: string, count: number, seed: number, inset: n
 			> 14
 		local clearBoss = bossAt == nil
 			or (Vector3.new(x, 0, z) - Vector3.new(bossAt.X, 0, bossAt.Z)).Magnitude > 16
-		if clearEntry and clearBoss then
+		if clearEntry and clearBoss and WorldLayout.isOpen(biomeId, x, z, 1) then
 			table.insert(list, point)
 		end
 	end
@@ -725,7 +731,7 @@ local function innerPoints(biomeId: string, count: number, seed: number): { Vect
 		local p = WorldLayout.randomPoint(bounds, 8, rng)
 		local okEntry = entry == nil or math.abs(p[1] - entry[1]) + math.abs(p[3] - entry[3]) > 16
 		local okBoss = boss == nil or math.abs(p[1] - boss[1]) + math.abs(p[3] - boss[3]) > 18
-		if okEntry and okBoss then
+		if okEntry and okBoss and WorldLayout.isOpen(biomeId, p[1], p[3], 1.5) then
 			table.insert(list, Vector3.new(p[1], FLOOR_TOP, p[3]))
 		end
 	end
@@ -750,10 +756,10 @@ local THEMES: { [string]: (model: Model, biome: any) -> () } = {}
 
 THEMES.floresta = function(model: Model, biome: any)
 	floor(model, biome.id, Color3.fromRGB(116, 182, 88), Enum.Material.Grass)
-	for index, at in edgePoints(biome.id, 16, 7, -3) do
+	for index, at in edgePoints(biome.id, 36, 7, -3) do
 		tree(model, at, 0.8 + (index % 4) * 0.15, Color3.fromRGB(70, 150 + (index % 3) * 15, 70))
 	end
-	for _, at in innerPoints(biome.id, 10, 8) do
+	for _, at in innerPoints(biome.id, 40, 8) do
 		decor(
 			ball(
 				model,
@@ -769,10 +775,9 @@ end
 
 THEMES.vulcao = function(model: Model, biome: any)
 	floor(model, biome.id, Color3.fromRGB(62, 48, 44), Enum.Material.Basalt)
-	local bounds = WorldLayout.zones[biome.id]
-	local center = vec(bounds.center)
-	-- Vulcão no fundo do bioma.
-	local cone = Vector3.new(center.X - 18, GROUND_TOP, center.Z - 24)
+	-- Vulcão no marco do bioma (WorldLayout.pois.landmark).
+	local mark = WorldLayout.pois[biome.id].landmark
+	local cone = Vector3.new(mark[1], GROUND_TOP, mark[2])
 	for tier = 0, 4 do
 		pillar(
 			model,
@@ -807,7 +812,7 @@ THEMES.vulcao = function(model: Model, biome: any)
 	smoke.Color = Color3.fromRGB(90, 80, 80)
 	smoke.Opacity = 0.25
 	smoke.Parent = crater
-	for index, at in innerPoints(biome.id, 9, 11) do
+	for index, at in innerPoints(biome.id, 24, 11) do
 		local pool = decor(
 			pillar(
 				model,
@@ -819,12 +824,14 @@ THEMES.vulcao = function(model: Model, biome: any)
 				Enum.Material.Neon
 			)
 		)
-		local light = Instance.new("PointLight")
-		light.Color = Color3.fromRGB(255, 120, 40)
-		light.Range = 12
-		light.Parent = pool
+		if index % 3 == 0 then
+			local light = Instance.new("PointLight")
+			light.Color = Color3.fromRGB(255, 120, 40)
+			light.Range = 12
+			light.Parent = pool
+		end
 	end
-	for index, at in edgePoints(biome.id, 14, 12, -2) do
+	for index, at in edgePoints(biome.id, 32, 12, -2) do
 		local size = 3 + (index % 4)
 		block(
 			model,
@@ -839,7 +846,7 @@ end
 
 THEMES.pantano = function(model: Model, biome: any)
 	floor(model, biome.id, Color3.fromRGB(84, 92, 62), Enum.Material.Mud)
-	for index, at in innerPoints(biome.id, 10, 21) do
+	for index, at in innerPoints(biome.id, 30, 21) do
 		local water = decor(
 			pillar(
 				model,
@@ -864,7 +871,7 @@ THEMES.pantano = function(model: Model, biome: any)
 			)
 		)
 	end
-	for index, at in edgePoints(biome.id, 30, 22, 2) do
+	for index, at in edgePoints(biome.id, 60, 22, 2) do
 		local height = 3 + (index % 3)
 		decor(
 			pillar(
@@ -888,7 +895,7 @@ THEMES.pantano = function(model: Model, biome: any)
 			)
 		)
 	end
-	for index, at in edgePoints(biome.id, 7, 23, -3) do
+	for index, at in edgePoints(biome.id, 16, 23, -3) do
 		tree(model, at, 0.7 + (index % 3) * 0.1, Color3.fromRGB(80, 110, 70))
 	end
 end
@@ -896,7 +903,7 @@ end
 THEMES.caverna = function(model: Model, biome: any)
 	floor(model, biome.id, Color3.fromRGB(70, 70, 80), Enum.Material.Slate)
 	-- Paredões de pedra em volta (com folga na entrada).
-	for index, at in edgePoints(biome.id, 26, 31, -2) do
+	for index, at in edgePoints(biome.id, 58, 31, -2) do
 		local height = 10 + (index % 5) * 3
 		block(
 			model,
@@ -912,7 +919,7 @@ THEMES.caverna = function(model: Model, biome: any)
 		Color3.fromRGB(190, 120, 255),
 		Color3.fromRGB(120, 255, 210),
 	}
-	for index, at in innerPoints(biome.id, 14, 32) do
+	for index, at in innerPoints(biome.id, 40, 32) do
 		local color = colors[(index % #colors) + 1]
 		local height = 2 + (index % 3) * 1.5
 		local crystal = Instance.new("WedgePart")
@@ -925,20 +932,22 @@ THEMES.caverna = function(model: Model, biome: any)
 		crystal.Material = Enum.Material.Neon
 		crystal.Transparency = 0.15
 		crystal.Parent = model
-		local light = Instance.new("PointLight")
-		light.Color = color
-		light.Range = 10
-		light.Brightness = 0.8
-		light.Parent = crystal
+		if index % 3 == 0 then
+			local light = Instance.new("PointLight")
+			light.Color = color
+			light.Range = 10
+			light.Brightness = 0.8
+			light.Parent = crystal
+		end
 	end
 end
 
 THEMES.gelo = function(model: Model, biome: any)
 	floor(model, biome.id, Color3.fromRGB(220, 236, 248), Enum.Material.Glacier)
-	for index, at in edgePoints(biome.id, 14, 41, -3) do
+	for index, at in edgePoints(biome.id, 32, 41, -3) do
 		pine(model, at, 0.9 + (index % 3) * 0.15)
 	end
-	for index, at in innerPoints(biome.id, 10, 42) do
+	for index, at in innerPoints(biome.id, 36, 42) do
 		if index % 2 == 0 then
 			ball(
 				model,
@@ -962,11 +971,12 @@ THEMES.gelo = function(model: Model, biome: any)
 	end
 	local snow = Instance.new("ParticleEmitter")
 	local center = vec(WorldLayout.zones[biome.id].center)
+	local half = WorldLayout.zones[biome.id].half
 	local emitterPart = decor(
 		block(
 			model,
 			"Nevasca",
-			Vector3.new(80, 1, 80),
+			Vector3.new(half[1] * 2, 1, half[3] * 2),
 			CFrame.new(center + Vector3.new(0, 30, 0)),
 			Color3.new(1, 1, 1),
 			Enum.Material.SmoothPlastic
@@ -974,7 +984,7 @@ THEMES.gelo = function(model: Model, biome: any)
 	)
 	emitterPart.Transparency = 1
 	snow.Texture = "rbxasset://textures/particles/sparkles_main.dds"
-	snow.Rate = 40
+	snow.Rate = 90
 	snow.Lifetime = NumberRange.new(5, 7)
 	snow.Speed = NumberRange.new(4, 6)
 	snow.EmissionDirection = Enum.NormalId.Bottom
@@ -984,7 +994,7 @@ end
 
 THEMES.eletrico = function(model: Model, biome: any)
 	floor(model, biome.id, Color3.fromRGB(120, 118, 100), Enum.Material.Concrete)
-	local towers = edgePoints(biome.id, 8, 51, 2)
+	local towers = edgePoints(biome.id, 16, 51, 2)
 	for index, at in towers do
 		block(
 			model,
@@ -1033,7 +1043,7 @@ THEMES.eletrico = function(model: Model, biome: any)
 			)
 		end
 	end
-	for index, at in innerPoints(biome.id, 8, 52) do
+	for index, at in innerPoints(biome.id, 30, 52) do
 		block(
 			model,
 			"Pedra",
@@ -1045,26 +1055,351 @@ THEMES.eletrico = function(model: Model, biome: any)
 	end
 end
 
+-- Rodada 7: pontos de interesse ------------------------------------------------
+
+local PATH_COLORS: { [string]: Color3 } = {
+	floresta = Color3.fromRGB(176, 150, 104),
+	vulcao = Color3.fromRGB(96, 70, 60),
+	pantano = Color3.fromRGB(120, 104, 74),
+	caverna = Color3.fromRGB(110, 108, 118),
+	gelo = Color3.fromRGB(196, 214, 230),
+	eletrico = Color3.fromRGB(150, 140, 110),
+}
+
+-- Caminhos internos (da entrada às clareiras, ao chefe e ao treinador).
+local function buildPaths(model: Model, biome: any)
+	local poi = WorldLayout.pois[biome.id]
+	local width = WorldLayout.pathWidth
+	local color = PATH_COLORS[biome.theme] or PATH_COLORS.floresta
+	for _, path in poi.paths do
+		for index = 1, #path - 1 do
+			local a = Vector3.new(path[index][1], FLOOR_TOP + 0.05, path[index][2])
+			local b = Vector3.new(path[index + 1][1], FLOOR_TOP + 0.05, path[index + 1][2])
+			decor(
+				block(
+					model,
+					"Caminho",
+					Vector3.new(width, 0.1, (b - a).Magnitude),
+					CFrame.lookAt((a + b) / 2, b),
+					color,
+					Enum.Material.Ground
+				)
+			)
+			decor(
+				pillar(
+					model,
+					"CaminhoCurva",
+					width,
+					0.1,
+					Vector3.new(b.X, FLOOR_TOP, b.Z),
+					color,
+					Enum.Material.Ground
+				)
+			)
+		end
+	end
+end
+
+-- Clareira: piso redondo mais claro e um anel de pedras baixas.
+local function buildClearings(model: Model, biome: any)
+	local poi = WorldLayout.pois[biome.id]
+	local color = THEME_COLORS[biome.theme] or Color3.new(1, 1, 1)
+	for index, clearing in poi.clearings do
+		local at = Vector3.new(clearing[1], FLOOR_TOP, clearing[2])
+		local patch = decor(
+			pillar(
+				model,
+				"Clareira",
+				clearing[3] * 2,
+				0.08,
+				at,
+				color:Lerp(Color3.new(1, 1, 1), 0.55),
+				Enum.Material.Grass
+			)
+		)
+		patch.Transparency = 0.35
+		for stone = 1, 6 do
+			local angle = stone / 6 * math.pi * 2 + index
+			local spot = at + Vector3.new(math.cos(angle), 0, math.sin(angle)) * (clearing[3] + 1.5)
+			block(
+				model,
+				"PedraClareira",
+				Vector3.new(1.6, 1, 1.4),
+				CFrame.new(spot + Vector3.new(0, 0.5, 0)) * CFrame.Angles(0, angle, 0.1),
+				Color3.fromRGB(130, 126, 118),
+				Enum.Material.Slate
+			)
+		end
+	end
+end
+
+-- Área secreta: muro de pedra com uma fresta estreita virada para o centro do
+-- bioma e um brilho fraco lá dentro (é onde os super raros aparecem mais).
+local function buildSecret(model: Model, biome: any)
+	local poi = WorldLayout.pois[biome.id]
+	local secret = poi.secret
+	local center = WorldLayout.zones[biome.id].center
+	local at = Vector3.new(secret[1], FLOOR_TOP, secret[2])
+	local half = secret[3]
+	local height = 9
+	local wallColor = Color3.fromRGB(92, 88, 84)
+	-- Lado da fresta: o que aponta para o centro do bioma (eixo dominante).
+	local dx, dz = center[1] - secret[1], center[3] - secret[2]
+	local gapSide = if math.abs(dx) > math.abs(dz)
+		then (if dx > 0 then "east" else "west")
+		else (if dz > 0 then "north" else "south")
+	local gap = 3.2
+	local sides = {
+		east = { Vector3.new(half, 0, 0), Vector3.new(1.4, height, half * 2 + 1.4) },
+		west = { Vector3.new(-half, 0, 0), Vector3.new(1.4, height, half * 2 + 1.4) },
+		north = { Vector3.new(0, 0, half), Vector3.new(half * 2 + 1.4, height, 1.4) },
+		south = { Vector3.new(0, 0, -half), Vector3.new(half * 2 + 1.4, height, 1.4) },
+	}
+	for side, spec in sides do
+		local offset, size = spec[1], spec[2]
+		if side ~= gapSide then
+			block(
+				model,
+				"MuroSecreto",
+				size,
+				CFrame.new(at + offset + Vector3.new(0, height / 2, 0)),
+				wallColor,
+				Enum.Material.Rock
+			)
+		else
+			-- Duas metades com a fresta no meio.
+			local alongX = size.X > size.Z
+			local piece = ((if alongX then size.X else size.Z) - gap) / 2
+			for _, direction in { -1, 1 } do
+				local shift = direction * (gap / 2 + piece / 2)
+				block(
+					model,
+					"MuroSecreto",
+					if alongX
+						then Vector3.new(piece, height, size.Z)
+						else Vector3.new(size.X, height, piece),
+					CFrame.new(
+						at
+							+ offset
+							+ (if alongX then Vector3.new(shift, 0, 0) else Vector3.new(0, 0, shift))
+							+ Vector3.new(0, height / 2, 0)
+					),
+					wallColor,
+					Enum.Material.Rock
+				)
+			end
+		end
+	end
+	local glow = decor(
+		ball(
+			model,
+			"BrilhoSecreto",
+			Vector3.new(1.2, 1.2, 1.2),
+			at + Vector3.new(0, 6, 0),
+			Color3.fromRGB(255, 230, 140),
+			Enum.Material.Neon
+		)
+	)
+	local sparkle = Instance.new("ParticleEmitter")
+	sparkle.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+	sparkle.Rate = 4
+	sparkle.Lifetime = NumberRange.new(1, 2)
+	sparkle.Speed = NumberRange.new(0.5, 1.5)
+	sparkle.SpreadAngle = Vector2.new(180, 180)
+	sparkle.LightEmission = 1
+	sparkle.Color = ColorSequence.new(Color3.fromRGB(255, 230, 140))
+	sparkle.Parent = glow
+end
+
+-- Decoração extra por tema (variedade), em lugares livres do bioma.
+local EXTRAS: { [string]: { { kind: string, count: number } } } = {
+	floresta = {
+		{ kind = "arbusto", count = 26 },
+		{ kind = "tronco", count = 8 },
+		{ kind = "cogumelo", count = 12 },
+	},
+	vulcao = { { kind = "obsidiana", count = 20 }, { kind = "cinzas", count = 10 } },
+	pantano = { { kind = "cogumelo", count = 14 }, { kind = "tronco", count = 10 } },
+	caverna = { { kind = "estalagmite", count = 24 }, { kind = "minerio", count = 10 } },
+	gelo = { { kind = "bloco_gelo", count = 18 }, { kind = "arbusto_neve", count = 12 } },
+	eletrico = { { kind = "sucata", count = 14 }, { kind = "pilha", count = 8 } },
+}
+
+local function extra(model: Model, kind: string, at: Vector3, index: number)
+	if kind == "arbusto" or kind == "arbusto_neve" then
+		local snowy = kind == "arbusto_neve"
+		ball(
+			model,
+			"Arbusto",
+			Vector3.new(3.4, 2.2, 3) * (0.8 + (index % 3) * 0.2),
+			at + Vector3.new(0, 0.9, 0),
+			if snowy
+				then Color3.fromRGB(235, 245, 255)
+				else Color3.fromRGB(70, 140 + (index % 3) * 12, 60),
+			if snowy then Enum.Material.Snow else Enum.Material.Grass
+		)
+	elseif kind == "tronco" then
+		local log = block(
+			model,
+			"TroncoCaido",
+			Vector3.new(6, 1.4, 1.4),
+			CFrame.new(at + Vector3.new(0, 0.7, 0)) * CFrame.Angles(0, index, 0),
+			Color3.fromRGB(100, 72, 50),
+			Enum.Material.Wood
+		)
+		log.Shape = Enum.PartType.Cylinder
+	elseif kind == "cogumelo" then
+		pillar(
+			model,
+			"PeCogumelo",
+			0.5,
+			1.2,
+			at,
+			Color3.fromRGB(240, 230, 210),
+			Enum.Material.SmoothPlastic
+		)
+		decor(
+			ball(
+				model,
+				"ChapeuCogumelo",
+				Vector3.new(1.8, 0.8, 1.8),
+				at + Vector3.new(0, 1.3, 0),
+				if index % 2 == 0
+					then Color3.fromRGB(220, 60, 60)
+					else Color3.fromRGB(190, 140, 220),
+				Enum.Material.SmoothPlastic
+			)
+		)
+	elseif kind == "obsidiana" or kind == "estalagmite" then
+		local spike = Instance.new("WedgePart")
+		spike.Name = if kind == "obsidiana" then "Obsidiana" else "Estalagmite"
+		spike.Anchored = true
+		local height = 3 + (index % 4)
+		spike.Size = Vector3.new(1.6, height, 1.6)
+		spike.CFrame = CFrame.new(at + Vector3.new(0, height / 2, 0)) * CFrame.Angles(0, index, 0)
+		spike.Color = if kind == "obsidiana"
+			then Color3.fromRGB(30, 24, 36)
+			else Color3.fromRGB(96, 92, 100)
+		spike.Material = if kind == "obsidiana" then Enum.Material.Glass else Enum.Material.Rock
+		spike.Parent = model
+	elseif kind == "cinzas" then
+		decor(
+			ball(
+				model,
+				"Cinzas",
+				Vector3.new(5, 1, 4),
+				at + Vector3.new(0, 0.3, 0),
+				Color3.fromRGB(90, 86, 84),
+				Enum.Material.Sand
+			)
+		)
+	elseif kind == "minerio" then
+		block(
+			model,
+			"Minerio",
+			Vector3.new(2.4, 1.8, 2.2),
+			CFrame.new(at + Vector3.new(0, 0.9, 0)) * CFrame.Angles(0.2, index, 0),
+			Color3.fromRGB(70, 66, 72),
+			Enum.Material.Slate
+		)
+		decor(
+			block(
+				model,
+				"Veio",
+				Vector3.new(0.6, 0.6, 0.6),
+				CFrame.new(at + Vector3.new(0.6, 1.6, 0.3)),
+				Color3.fromRGB(240, 200, 90),
+				Enum.Material.Neon
+			)
+		)
+	elseif kind == "bloco_gelo" then
+		local ice = block(
+			model,
+			"BlocoGelo",
+			Vector3.new(3, 2.5, 3) * (0.8 + (index % 3) * 0.25),
+			CFrame.new(at + Vector3.new(0, 1.2, 0)) * CFrame.Angles(0, index, 0),
+			Color3.fromRGB(170, 220, 250),
+			Enum.Material.Ice
+		)
+		ice.Transparency = 0.25
+	elseif kind == "sucata" then
+		block(
+			model,
+			"Sucata",
+			Vector3.new(2.6, 1, 1.8),
+			CFrame.new(at + Vector3.new(0, 0.5, 0)) * CFrame.Angles(0.3, index, 0.2),
+			Color3.fromRGB(120, 124, 132),
+			Enum.Material.CorrodedMetal
+		)
+	elseif kind == "pilha" then
+		pillar(model, "Pilha", 1.6, 3, at, Color3.fromRGB(60, 60, 66), Enum.Material.Metal)
+		decor(
+			pillar(
+				model,
+				"PoloPilha",
+				0.7,
+				0.5,
+				at + Vector3.new(0, 3, 0),
+				Color3.fromRGB(255, 220, 60),
+				Enum.Material.Neon
+			)
+		)
+	end
+end
+
+local function buildExtras(model: Model, biome: any)
+	for kindIndex, entry in EXTRAS[biome.theme] or {} do
+		for index, at in innerPoints(biome.id, entry.count, 900 + kindIndex * 31 + biome.order) do
+			extra(model, entry.kind, at, index)
+		end
+	end
+end
+
 local function buildBiome(folder: Folder, biome: any)
 	local model = Instance.new("Model")
 	model.Name = `Bioma_{biome.id}`
+	-- Rodada 7 (streaming): o bioma é grande; deixa o Roblox mandar por pedaços.
+	model.ModelStreamingMode = Enum.ModelStreamingMode.Nonatomic
 	model.Parent = folder
 	local builder = THEMES[biome.theme] or THEMES.floresta
 	builder(model, biome)
 	buildPortal(model, biome)
+	if WorldLayout.pois[biome.id] ~= nil then
+		buildPaths(model, biome)
+		buildClearings(model, biome)
+		buildSecret(model, biome)
+		buildExtras(model, biome)
+	end
 end
 
 -- Selvagens --------------------------------------------------------------------------
 
-local spawnWild: (biome: any, index: number) -> ()
+local spawnWild: (biome: any, index: number, secret: boolean, near: Vector3?) -> ()
+
+-- Rodada 7: vagas de selvagens por bioma (índice → selvagem). As vagas da área
+-- secreta usam índices a partir de SECRET_BASE.
+local SECRET_BASE = 1000
+local slots: { [string]: { [number]: Wild } } = {}
+local emptyUntil: { [string]: { [number]: number } } = {}
 
 local function wander(wild: Wild)
 	local body = wild.body
 	while body.Parent ~= nil and wild.model.Parent ~= nil do
 		if not wild.busy then
-			local target = WorldLayout.wildPoint(wild.biomeId, 6, function()
-				return random:NextNumber()
-			end)
+			-- Rodada 7: anda só em volta de onde nasceu (o bioma ficou grande).
+			local home = wild.home
+			local target = if wild.secret
+				then WorldLayout.secretPoint(wild.biomeId, function()
+					return random:NextNumber()
+				end) or { home.X, home.Y, home.Z }
+				else WorldLayout.nearPoint(
+					wild.biomeId,
+					{ home.X, home.Y, home.Z },
+					WorldLayout.wanderRadius,
+					function()
+						return random:NextNumber()
+					end
+				)
 			local goal = Vector3.new(target[1], body.Position.Y, target[3])
 			local offset = goal - body.Position
 			if offset.Magnitude > 0.5 then
@@ -1114,23 +1449,44 @@ local function hpBillboard(parent: BasePart, offsetY: number, width: number): (T
 	return title, fill
 end
 
-spawnWild = function(biome: any, index: number)
+spawnWild = function(biome: any, index: number, secret: boolean, near: Vector3?)
 	local folder = wildFolder
 	local encounter = Config.encountersById[biome.encounterId]
 	if folder == nil or encounter == nil then
 		return
 	end
 	-- Evento global (meteoros, tempestade...) muda as chances de nascer.
+	local mods = EventService.spawnMods()
+	if secret then
+		-- Área secreta: chance de super raro multiplicada (Config.Hunting.secret).
+		local boosted = if mods ~= nil
+			then table.clone(mods)
+			else { superRareMult = 1, elementSpawnMult = {} }
+		boosted.superRareMult = (boosted.superRareMult or 1)
+			* (Config.Hunting.secret.superRareMult or 1)
+		mods = boosted
+	end
 	local slimeId, superRare = Spawning.roll(encounter, Config, function()
 		return random:NextNumber()
-	end, EventService.spawnMods())
+	end, mods)
 	local difficulty = Spawning.difficulty(encounter, superRare, Config)
 	local definition = Config.slimesById[slimeId]
 	local element = Config.elementsById[definition.elementId]
 	local rarity = Config.raritiesById[definition.rarityId]
-	local point = WorldLayout.wildPoint(biome.id, 6, function()
+	local function rng(): number
 		return random:NextNumber()
-	end)
+	end
+	-- Rodada 7: nasce perto de um jogador (não colado nele), na área secreta ou solto.
+	local point = if secret
+		then WorldLayout.secretPoint(biome.id, rng) or WorldLayout.wildPoint(biome.id, 6, rng)
+		elseif near ~= nil then WorldLayout.nearPoint(
+			biome.id,
+			{ near.X, near.Y, near.Z },
+			WorldLayout.nearSpawnRadius,
+			rng,
+			18
+		)
+		else WorldLayout.wildPoint(biome.id, 6, rng)
 
 	wildCounter += 1
 	local model = SlimeModel.build({
@@ -1209,6 +1565,8 @@ spawnWild = function(biome: any, index: number)
 		slimeId = slimeId,
 		superRare = superRare,
 		difficulty = difficulty,
+		home = Vector3.new(point[1], FLOOR_TOP, point[3]),
+		secret = secret,
 		model = model,
 		body = body,
 		prompt = proximity,
@@ -1227,7 +1585,12 @@ spawnWild = function(biome: any, index: number)
 		end
 	end)
 
+	model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
 	model.Parent = folder
+	if slots[biome.id] == nil then
+		slots[biome.id] = {}
+	end
+	slots[biome.id][index] = wild
 	task.spawn(wander, wild)
 end
 
@@ -1286,13 +1649,101 @@ function WorldService.releaseWild(wild: Wild)
 	-- O laço `wander` original continua rodando e volta a andar sozinho.
 end
 
--- Capturado ou fugiu: some e nasce outro depois.
+local function freeSlot(wild: Wild, cooldown: number)
+	local list = slots[wild.biomeId]
+	if list ~= nil and list[wild.index] == wild then
+		list[wild.index] = nil
+	end
+	if emptyUntil[wild.biomeId] == nil then
+		emptyUntil[wild.biomeId] = {}
+	end
+	emptyUntil[wild.biomeId][wild.index] = os.clock() + cooldown
+end
+
+-- Capturado ou fugiu: some e o gerente faz nascer outro depois.
 function WorldService.removeWild(wild: Wild)
 	if wild.model.Parent ~= nil then
 		wild.model:Destroy()
 	end
-	local biome = Config.biomesById[wild.biomeId]
-	task.delay(Config.Hunting.wildRespawnSeconds, spawnWild, biome, wild.index)
+	freeSlot(wild, Config.Hunting.wildRespawnSeconds)
+end
+
+-- Rodada 7: gerente de selvagens. Mantém a densidade perto dos jogadores:
+-- sem ninguém no bioma ficam `idleWildCount`; com jogadores, mais
+-- `perPlayerWilds` por jogador (até `wildCount`), nascendo perto deles. Os
+-- livres longe de todo mundo somem para renascer perto de alguém.
+local function playerSpots(biomeId: string): { Vector3 }
+	local bounds = WorldLayout.zones[biomeId]
+	local list: { Vector3 } = {}
+	for _, player in Players:GetPlayers() do
+		local character = player.Character
+		local root = if character ~= nil then character:FindFirstChild("HumanoidRootPart") else nil
+		if root ~= nil and root:IsA("BasePart") then
+			local p = root.Position
+			if WorldLayout.contains(bounds, { p.X, p.Y, p.Z }, 20) then
+				table.insert(list, p)
+			end
+		end
+	end
+	return list
+end
+
+local function farFromAll(wild: Wild, spots: { Vector3 }, distance: number): boolean
+	if wild.busy then
+		return false
+	end
+	local at = wild.body.Position
+	for _, spot in spots do
+		if (Vector3.new(at.X, 0, at.Z) - Vector3.new(spot.X, 0, spot.Z)).Magnitude < distance then
+			return false
+		end
+	end
+	return true
+end
+
+local function tickBiome(biome: any)
+	local hunting = Config.Hunting
+	local spots = playerSpots(biome.id)
+	local idle = biome.idleWildCount or biome.wildCount
+	local desired = if #spots == 0
+		then idle
+		else math.min(biome.wildCount, idle + (hunting.perPlayerWilds or 0) * #spots)
+	local list = slots[biome.id] or {}
+	slots[biome.id] = list
+	local waits = emptyUntil[biome.id] or {}
+	emptyUntil[biome.id] = waits
+	local now = os.clock()
+	local despawn = hunting.despawnDistance or 120
+	-- Some quem está longe de todos (só com gente no bioma) ou passou do desejado.
+	for index, wild in table.clone(list) do
+		local far = #spots > 0 and farFromAll(wild, spots, despawn)
+		local surplus = index > desired and (#spots == 0 or farFromAll(wild, spots, 40))
+		if index < SECRET_BASE and (far or surplus) and not wild.busy then
+			wild.model:Destroy()
+			freeSlot(wild, 0)
+		end
+	end
+	-- Enche as vagas que faltam (no máximo 6 por rodada, para não engasgar).
+	local spawned = 0
+	for index = 1, desired do
+		if spawned >= 6 then
+			break
+		end
+		if list[index] == nil and (waits[index] or 0) <= now then
+			local near = if #spots > 0 then spots[random:NextInteger(1, #spots)] else nil
+			spawnWild(biome, index, false, near)
+			spawned += 1
+		end
+	end
+	local secretCount = if WorldLayout.pois[biome.id] ~= nil
+		then (hunting.secret.wildCount or 0)
+		else 0
+	for offset = 1, secretCount do
+		local index = SECRET_BASE + offset
+		if list[index] == nil and (waits[index] or 0) <= now then
+			spawnWild(biome, index, true, nil)
+		end
+	end
 end
 
 -- Chefes -------------------------------------------------------------------------------
@@ -1527,9 +1978,7 @@ function WorldService.start()
 	folder.Parent = Workspace
 
 	for _, biome in Config.Hunting.biomes do
-		for index = 1, biome.wildCount do
-			spawnWild(biome, index)
-		end
+		tickBiome(biome)
 		if biome.bossEncounterId ~= "" then
 			local encounter = Config.encountersById[biome.bossEncounterId]
 			local boss = buildBossMarker(folder, biome.id, encounter)
@@ -1537,6 +1986,21 @@ function WorldService.start()
 			spawnBoss(boss)
 		end
 	end
+end
+
+-- Rodada 7: laço do gerente de selvagens (densidade perto dos jogadores).
+function WorldService.startWildManager()
+	task.spawn(function()
+		while true do
+			task.wait(Config.Hunting.wildTickSeconds or 3)
+			for _, biome in Config.Hunting.biomes do
+				local ok, err = pcall(tickBiome, biome)
+				if not ok then
+					warn(`[Slime Mutation Lab] selvagens de {biome.id}: {tostring(err)}`)
+				end
+			end
+		end
+	end)
 end
 
 function WorldService.folder(): Folder?

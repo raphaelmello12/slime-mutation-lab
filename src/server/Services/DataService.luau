@@ -69,6 +69,8 @@ local TEMPLATE = {
 	tradeLog = {},
 	-- Rodada 7: XP total do jogador (o nível sai daqui; ver shared/PlayerLevel).
 	xp = 0,
+	-- Rodada 7: pontos de viagem já descobertos (id → true).
+	waypoints = {},
 }
 
 local DataService = {}

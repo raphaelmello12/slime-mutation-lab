@@ -254,7 +254,8 @@ return function(test, eq, close, config)
 				error(`{idA} dentro do laboratório`)
 			end
 		end
-		eq(WorldLayout.zoneAt({ -150, 2, 120 }, 0), "vulcao", "zoneAt")
+		local volcano = WorldLayout.zones.vulcao.center
+		eq(WorldLayout.zoneAt({ volcano[1], 2, volcano[3] }, 0), "vulcao", "zoneAt")
 		eq(WorldLayout.zoneAt({ 0, 2, 0 }, 0), nil, "laboratório não é bioma")
 	end)
 

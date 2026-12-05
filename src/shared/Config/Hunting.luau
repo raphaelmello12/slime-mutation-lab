@@ -17,7 +17,11 @@ export type BiomeDef = {
 	encounterId: string,
 	-- "" = sem chefe.
 	bossEncounterId: string,
+	-- Rodada 7: teto de selvagens do bioma (5x a rodada 6, para o mapa 5x maior).
+	-- Sem jogador no bioma ficam só `idleWildCount`; com jogador, sobe
+	-- `perPlayerWilds` por jogador (até o teto), nascendo perto deles.
 	wildCount: number,
+	idleWildCount: number,
 	-- Tema visual usado pelo WorldService.
 	theme: string,
 	-- Ordem no painel Zonas.
@@ -36,6 +40,21 @@ local Hunting = {
 	-- escassas por TEMPO de jogo, não por moedas (ver tools/simulate_stars).
 	throwsPerFight = 1,
 	wildRespawnSeconds = 8,
+	-- Rodada 7: andar e correr (Shift / botão Correr no toque).
+	walkSpeed = 16,
+	sprintSpeed = 26,
+	-- Rodada 7 (mapa 5x): densidade parecida com a da rodada 6 perto do jogador.
+	-- ~1 selvagem a cada ~850 studs² → ~18 num raio de 70; com os já existentes,
+	-- 14 por jogador mantém a densidade sem encher o servidor.
+	perPlayerWilds = 14,
+	-- Selvagem livre a mais que isso de todo jogador some (e renasce perto de alguém),
+	-- quando o bioma tem mais do que o mínimo ocioso.
+	despawnDistance = 120,
+	-- A cada quantos segundos o servidor ajusta os selvagens de cada bioma.
+	wildTickSeconds = 3,
+	-- Área secreta de cada bioma (WorldLayout.pois.secret): vagas próprias e chance
+	-- de super raro multiplicada (0,4% × 8 = 3,2% por nascimento lá dentro).
+	secret = { wildCount = 2, superRareMult = 8 },
 	wildSpeed = 5,
 	superRare = {
 		-- 0,4% de cada slime que nasce num bioma.
@@ -56,7 +75,8 @@ local Hunting = {
 			elementIds = { "Planta", "Normal", "Inseto" },
 			encounterId = "selvagem_clareira",
 			bossEncounterId = "",
-			wildCount = 6,
+			wildCount = 30,
+			idleWildCount = 6,
 			theme = "floresta",
 			order = 1,
 		},
@@ -66,7 +86,8 @@ local Hunting = {
 			elementIds = { "Fogo", "Dragao" },
 			encounterId = "selvagem_vulcao",
 			bossEncounterId = "boss_vulcao",
-			wildCount = 6,
+			wildCount = 30,
+			idleWildCount = 6,
 			theme = "vulcao",
 			order = 2,
 		},
@@ -76,7 +97,8 @@ local Hunting = {
 			elementIds = { "Agua", "Veneno" },
 			encounterId = "selvagem_pantano",
 			bossEncounterId = "boss_pantano",
-			wildCount = 6,
+			wildCount = 30,
+			idleWildCount = 6,
 			theme = "pantano",
 			order = 3,
 		},
@@ -86,7 +108,8 @@ local Hunting = {
 			elementIds = { "Pedra", "Terra", "Metal" },
 			encounterId = "selvagem_caverna",
 			bossEncounterId = "boss_caverna",
-			wildCount = 6,
+			wildCount = 30,
+			idleWildCount = 6,
 			theme = "caverna",
 			order = 4,
 		},
@@ -96,7 +119,8 @@ local Hunting = {
 			elementIds = { "Gelo" },
 			encounterId = "selvagem_geleira",
 			bossEncounterId = "",
-			wildCount = 5,
+			wildCount = 25,
+			idleWildCount = 5,
 			theme = "gelo",
 			order = 5,
 		},
@@ -106,7 +130,8 @@ local Hunting = {
 			elementIds = { "Eletrico", "Voador" },
 			encounterId = "selvagem_planalto",
 			bossEncounterId = "",
-			wildCount = 5,
+			wildCount = 25,
+			idleWildCount = 5,
 			theme = "eletrico",
 			order = 6,
 		},
