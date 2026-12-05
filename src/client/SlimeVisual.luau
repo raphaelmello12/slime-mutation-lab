@@ -48,6 +48,15 @@ function SlimeVisual.build(visual: any, config: any, options: BuildOptions): Mod
 			end
 		end
 	end
+	-- Visual antigo (sem elementId) ainda funciona: o elemento vem da espécie.
+	local definition = config.slimesById[visual.slimeId]
+	local elementId = if type(visual.elementId) == "string" and visual.elementId ~= ""
+		then visual.elementId
+		elseif definition ~= nil then definition.elementId
+		else nil
+	local mutationId = if type(visual.mutationId) == "string" and visual.mutationId ~= ""
+		then visual.mutationId
+		else nil
 	local model = SlimeModel.build({
 		color = elementColor(visual.slimeId, config),
 		scale = options.scale,
@@ -55,6 +64,11 @@ function SlimeVisual.build(visual: any, config: any, options: BuildOptions): Mod
 		cosmeticsById = config.cosmeticsById,
 		name = options.name,
 		skipTrail = options.skipTrail,
+		elementId = elementId,
+		slimeId = visual.slimeId,
+		stars = tonumber(visual.stars) or 0,
+		mutationId = mutationId,
+		looks = config.SlimeLooks,
 	})
 	if options.noAuras ~= true and model.PrimaryPart ~= nil then
 		AuraVisual.applyVisual(model.PrimaryPart, visual, config)

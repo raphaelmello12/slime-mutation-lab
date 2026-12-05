@@ -1094,6 +1094,10 @@ spawnWild = function(biome: any, index: number)
 		scale = WILD_SCALE,
 		name = `Selvagem_{biome.id}_{index}`,
 		welded = true,
+		elementId = definition.elementId,
+		slimeId = slimeId,
+		stars = 0,
+		looks = Config.SlimeLooks,
 	})
 	local body = model.PrimaryPart :: BasePart
 	body.CanQuery = true
@@ -1183,12 +1187,13 @@ function WorldService.setWildHp(wild: Wild, fraction: number, stunned: boolean)
 			else Color3.fromRGB(110, 230, 120)
 	end
 	wild.model:SetAttribute("HP", fraction)
-	if stunned then
+	if stunned and wild.model:GetAttribute("Estado") ~= "atordoado" then
 		wild.model:SetAttribute("Estado", "atordoado")
-		-- Atordoado: fica achatado e meio transparente.
+		-- Atordoado: tomba de lado e fica meio transparente. Não muda o tamanho do
+		-- corpo: as peças soldadas (chifres, cauda...) descolariam.
 		local body = wild.body
-		body.Transparency = 0.25
-		body.Size = Vector3.new(body.Size.X * 1.15, body.Size.Y * 0.7, body.Size.Z * 1.15)
+		body.Transparency = math.max(body.Transparency, 0.25)
+		body.CFrame = body.CFrame * CFrame.Angles(0, 0, math.rad(20))
 	end
 end
 
@@ -1241,6 +1246,9 @@ local function spawnBoss(boss: Boss)
 		cosmeticsById = Config.cosmeticsById,
 		name = `Chefe_{boss.encounterId}`,
 		welded = true,
+		elementId = encounter.elementId,
+		boss = true,
+		looks = Config.SlimeLooks,
 	})
 	local body = model.PrimaryPart :: BasePart
 	body.CanQuery = true
