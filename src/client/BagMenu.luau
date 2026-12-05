@@ -85,7 +85,7 @@ local function row(parent: Instance, slime: any, order: number, teamSize: number
 	end
 	local detail = `{tostring(slime.elementName)} · {tostring(slime.rarityName)}`
 	if #auras > 0 then
-		detail ..= ` · ✦ {table.concat(auras, " + ")}`
+		detail ..= ` · aura {table.concat(auras, " + ")}`
 	end
 	local info = Ui.label(card, detail, 11, Ui.COLORS.muted)
 	info.Position = UDim2.fromOffset(76, 22)
