@@ -228,7 +228,9 @@ function SlimeModel.build(options: Options): Model
 		end
 	end
 
-	model.WorldPivot = CFrame.new(0, 0, 0)
+	-- Pivô na base do corpo (chão). Com PrimaryPart, o pivô do Model é o do
+	-- PrimaryPart: definir WorldPivot não basta, tem que ser PivotOffset.
+	body.PivotOffset = center:Inverse()
 	return model
 end
 

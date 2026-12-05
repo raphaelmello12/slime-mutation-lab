@@ -152,7 +152,14 @@ local function label(parent: Instance, text: string, color: Color3, size: UDim2?
 	return textLabel
 end
 
-local function sign(parent: Instance, name: string, at: Vector3, text: string, color: Color3)
+local function sign(
+	parent: Instance,
+	name: string,
+	at: Vector3,
+	text: string,
+	color: Color3,
+	maxDistance: number?
+)
 	local post = decor(
 		block(
 			parent,
@@ -166,7 +173,7 @@ local function sign(parent: Instance, name: string, at: Vector3, text: string, c
 	post.Transparency = 1
 	local billboard = Instance.new("BillboardGui")
 	billboard.Size = UDim2.fromOffset(340, 64)
-	billboard.MaxDistance = 220
+	billboard.MaxDistance = maxDistance or 220
 	billboard.Parent = post
 	label(billboard, text, color)
 end
@@ -404,7 +411,8 @@ local function buildLab(folder: Folder)
 		"PlacaIncubadora",
 		Vector3.new(incubatorAt.X, GROUND_TOP + 6, incubatorAt.Z),
 		"Incubadora",
-		Color3.fromRGB(240, 226, 180)
+		Color3.fromRGB(240, 226, 180),
+		60
 	)
 
 	local shopAt = vec(layout.shop)
@@ -422,7 +430,8 @@ local function buildLab(folder: Folder)
 		"PlacaLoja",
 		Vector3.new(shopAt.X, GROUND_TOP + 6, shopAt.Z),
 		"Loja de Cargas",
-		Color3.fromRGB(186, 230, 255)
+		Color3.fromRGB(186, 230, 255),
+		60
 	)
 
 	local atelierAt = vec(layout.cosmeticShop)
@@ -440,7 +449,8 @@ local function buildLab(folder: Folder)
 		"PlacaAtelie",
 		Vector3.new(atelierAt.X, GROUND_TOP + 6, atelierAt.Z),
 		"Ateliê de Cosméticos",
-		Color3.fromRGB(255, 180, 230)
+		Color3.fromRGB(255, 180, 230),
+		60
 	)
 
 	local spawnAt = vec(layout.spawn)
@@ -1005,11 +1015,11 @@ end
 
 local spawnWild: (biome: any, index: number) -> ()
 
-local function wander(wild: Wild, bounds: any)
+local function wander(wild: Wild)
 	local body = wild.body
 	while body.Parent ~= nil and wild.model.Parent ~= nil do
 		if not wild.busy then
-			local target = WorldLayout.randomPoint(bounds, 6, function()
+			local target = WorldLayout.wildPoint(wild.biomeId, 6, function()
 				return random:NextNumber()
 			end)
 			local goal = Vector3.new(target[1], body.Position.Y, target[3])
@@ -1067,7 +1077,6 @@ spawnWild = function(biome: any, index: number)
 	if folder == nil or encounter == nil then
 		return
 	end
-	local bounds = WorldLayout.zones[biome.id]
 	local slimeId, superRare = Spawning.roll(encounter, Config, function()
 		return random:NextNumber()
 	end)
@@ -1075,7 +1084,7 @@ spawnWild = function(biome: any, index: number)
 	local definition = Config.slimesById[slimeId]
 	local element = Config.elementsById[definition.elementId]
 	local rarity = Config.raritiesById[definition.rarityId]
-	local point = WorldLayout.randomPoint(bounds, 6, function()
+	local point = WorldLayout.wildPoint(biome.id, 6, function()
 		return random:NextNumber()
 	end)
 
@@ -1148,7 +1157,7 @@ spawnWild = function(biome: any, index: number)
 	end)
 
 	model.Parent = folder
-	task.spawn(wander, wild, bounds)
+	task.spawn(wander, wild)
 end
 
 -- Selvagem entra em luta: para de andar, some o prompt, mostra a barra de HP.

@@ -117,9 +117,9 @@ local function applyExpanded()
 	end
 	(list :: ScrollingFrame).Visible = expanded;
 	(header :: TextLabel).Visible = expanded
-	main.Size = if expanded then UDim2.new(0, 250, 0.52, 0) else UDim2.fromOffset(44, 44)
+	main.Size = if expanded then UDim2.new(0, 250, 1, -304) else UDim2.fromOffset(96, 44)
 	main.BackgroundTransparency = if expanded then 0.1 else 1
-	(toggle :: TextButton).Text = if expanded then "◂" else "▸ Bolsa"
+	(toggle :: TextButton).Text = if expanded then "<" else "Bolsa >"
 	(toggle :: TextButton).Size = if expanded
 		then UDim2.fromOffset(32, 28)
 		else UDim2.fromOffset(84, 36)
@@ -139,7 +139,7 @@ function BagMenu.mount(gui: ScreenGui, sharedConfig: any, actions: any)
 	title.Size = UDim2.new(1, -50, 0, 22)
 	header = title
 
-	local button = Ui.button(main, "◂", "normal", UDim2.fromOffset(32, 28), function()
+	local button = Ui.button(main, "<", "normal", UDim2.fromOffset(32, 28), function()
 		expanded = not expanded
 		applyExpanded()
 	end)

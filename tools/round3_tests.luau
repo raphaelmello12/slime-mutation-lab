@@ -397,4 +397,25 @@ return function(test, eq, close, config)
 		eq(#data.cosmetics, 2, "sem repetição")
 		eq(type(data.materials), "table", "materiais")
 	end)
+	test("selvagem não nasce na arena do chefe", function()
+		local seed = 7
+		local function rng(): number
+			seed = (seed * 1103515245 + 12345) % 2147483648
+			return seed / 2147483648
+		end
+		for zoneId, spot in WorldLayout.bossSpots do
+			for _ = 1, 300 do
+				local p = WorldLayout.wildPoint(zoneId, 6, rng)
+				local d = math.sqrt((p[1] - spot[1]) ^ 2 + (p[3] - spot[3]) ^ 2)
+				if d < WorldLayout.bossClearance - 0.01 then
+					error(`{zoneId}: selvagem a {d} do chefe`)
+				end
+				if not WorldLayout.contains(WorldLayout.zones[zoneId], p, 0) then
+					error(`{zoneId}: ponto fora da zona`)
+				end
+			end
+		end
+		local free = WorldLayout.wildPoint("clareira", 6, rng)
+		eq(WorldLayout.contains(WorldLayout.zones.clareira, free, 0), true, "sem chefe: dentro")
+	end)
 end

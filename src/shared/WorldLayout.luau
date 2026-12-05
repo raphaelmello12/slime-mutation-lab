@@ -63,6 +63,9 @@ local WorldLayout = {
 	wildSize = 2.6,
 	-- Folga ao checar se o jogador está na zona (studs).
 	zoneMargin = 8,
+	-- Selvagens não nascem nem param a menos disso do centro de um chefe: senão o
+	-- "E" do selvagem rouba o "Desafiar" do chefe.
+	bossClearance = 26,
 }
 
 -- Distância só no plano XZ: a altura é conferida com `half[2]`.
@@ -84,6 +87,31 @@ function WorldLayout.randomPoint(bounds: Bounds, inset: number, rng: () -> numbe
 		bounds.center[2],
 		bounds.center[3] + (rng() * 2 - 1) * halfZ,
 	}
+end
+
+-- Ponto para um selvagem: como randomPoint, mas fora da arena do chefe da zona.
+-- Tenta algumas vezes; se não achar, empurra o ponto para a borda da folga.
+function WorldLayout.wildPoint(zoneId: string, inset: number, rng: () -> number): { number }
+	local bounds = WorldLayout.zones[zoneId]
+	local spot = WorldLayout.bossSpots[zoneId]
+	local point = WorldLayout.randomPoint(bounds, inset, rng)
+	if spot == nil then
+		return point
+	end
+	local clearance = WorldLayout.bossClearance
+	for _ = 1, 12 do
+		local dx = point[1] - spot[1]
+		local dz = point[3] - spot[3]
+		if dx * dx + dz * dz >= clearance * clearance then
+			return point
+		end
+		point = WorldLayout.randomPoint(bounds, inset, rng)
+	end
+	-- Empurra na direção do centro da zona (sempre longe do chefe).
+	local cx = bounds.center[1] - spot[1]
+	local cz = bounds.center[3] - spot[3]
+	local length = math.max(math.sqrt(cx * cx + cz * cz), 0.001)
+	return { spot[1] + cx / length * clearance, bounds.center[2], spot[3] + cz / length * clearance }
 end
 
 -- Laboratório como Bounds (para o tutorial prender o jogador lá dentro).
