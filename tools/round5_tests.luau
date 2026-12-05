@@ -5,6 +5,7 @@ local Breeding = require("../src/shared/Breeding")
 local Fusion = require("../src/shared/Fusion")
 local Income = require("../src/shared/Income")
 local Inventory = require("../src/shared/Inventory")
+local Locale = require("../src/shared/Locale")
 local Nickname = require("../src/shared/Nickname")
 local ProfileData = require("../src/shared/ProfileData")
 local Receipts = require("../src/shared/Receipts")
@@ -388,5 +389,16 @@ return function(test, eq, close, config)
 		eq(data.dex.slime_inexistente, nil, "dex limpa")
 		eq(data.flaskPending, 0, "frascos")
 		eq(type(data.tradeLog), "table", "log")
+	end)
+
+	test("textos novos têm chave pt-BR e EN", function()
+		for key, entry in Locale.keys() do
+			assert(type(entry.pt) == "string" and entry.pt ~= "", `{key} sem pt`)
+			assert(type(entry.en) == "string" and entry.en ~= "", `{key} sem en`)
+		end
+		eq(Locale.t("flasks.collect", { coins = 10 }), "Coletar 10 moedas", "troca {coins}")
+		Locale.language = "en"
+		eq(Locale.t("flasks.collect", { coins = 10 }), "Collect 10 coins", "inglês")
+		Locale.language = "pt"
 	end)
 end

@@ -109,15 +109,19 @@ local function flask(parent: Instance, cf: CFrame, slot: any, config: any)
 	cork.Color = Color3.fromRGB(122, 78, 46)
 	cork.Material = Enum.Material.Wood
 
-	local title = if empty then "Vazio" else tostring(slot.displayName or "Slime")
+	local title = if empty then "Vazio" else tostring(slot.label or slot.displayName or "Slime")
 	if not empty and type(slot.stars) == "number" and slot.stars > 0 then
 		title ..= " " .. string.rep("★", slot.stars)
 	end
 	if type(slot.auraName) == "string" and slot.auraName ~= "" then
 		title ..= ` · {slot.auraName}`
 	end
+	-- Rodada 5: quanto este frasco rende.
+	if not empty and type(slot.flaskPerMinute) == "number" then
+		title ..= "\n+" .. Ui.formatRate(slot.flaskPerMinute) .. " moedas/min"
+	end
 	local billboard = Instance.new("BillboardGui")
-	billboard.Size = UDim2.fromOffset(150, 34)
+	billboard.Size = UDim2.fromOffset(150, 44)
 	billboard.StudsOffset = Vector3.new(0, FLASK_HEIGHT / 2 + 0.8, 0)
 	billboard.MaxDistance = 40
 	billboard.Parent = glass

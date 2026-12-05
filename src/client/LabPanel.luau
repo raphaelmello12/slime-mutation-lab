@@ -54,7 +54,7 @@ end
 local function slimeCard(body: Instance, slime: any, order: number, state: any, actions: any)
 	local card = Ui.card(body, tostring(slime.uid), order)
 	local uid = tostring(slime.uid)
-	local name = tostring(slime.displayName or slime.slimeId)
+	local name = tostring(slime.label or slime.displayName or slime.slimeId)
 
 	local tags: { string } = {}
 	if slime.fighting == true then
@@ -62,6 +62,12 @@ local function slimeCard(body: Instance, slime: any, order: number, state: any, 
 	end
 	if slime.onShelf == true then
 		table.insert(tags, "PRATELEIRA")
+	end
+	if slime.incubating == true then
+		table.insert(tags, "INCUBADORA")
+	end
+	if slime.mutant == true then
+		table.insert(tags, "MUTANTE")
 	end
 	local tagText = if #tags > 0 then "   [" .. table.concat(tags, " · ") .. "]" else ""
 	local starText = if type(slime.starsText) == "string" then ` {slime.starsText}` else ""
@@ -74,8 +80,16 @@ local function slimeCard(body: Instance, slime: any, order: number, state: any, 
 		tostring(slime.elementName),
 		`nível {tostring(slime.level or 1)}`,
 		`Poder {tostring(slime.power or 0)}`,
-		`+{Ui.formatRate((tonumber(slime.incomePerSecond) or 0) * 60)}/min`,
+		if slime.onShelf == true
+			then `rende +{Ui.formatRate(tonumber(slime.flaskPerMinute) or 0)}/min na prateleira`
+			else `renderia +{Ui.formatRate(tonumber(slime.flaskPerMinute) or 0)}/min exposto`,
 	}
+	if (tonumber(slime.tradeLockLeft) or 0) > 0 then
+		table.insert(details, `troca liberada em {math.ceil(slime.tradeLockLeft / 3600)}h`)
+	end
+	if (tonumber(slime.breedCooldownLeft) or 0) > 0 then
+		table.insert(details, `descansando {math.ceil(slime.breedCooldownLeft / 60)} min`)
+	end
 	if type(slime.mutationNames) == "table" and #slime.mutationNames > 0 then
 		table.insert(details, "Mutação " .. table.concat(slime.mutationNames, ", "))
 	end
@@ -115,7 +129,7 @@ local function slimeCard(body: Instance, slime: any, order: number, state: any, 
 	end
 
 	local buttons = Ui.row(card, 3, 32)
-	local size = UDim2.new(0.32, -4, 1, 0)
+	local size = UDim2.new(0.24, -4, 1, 0)
 	local inTeam = slime.inTeam == true
 	local teamText = if inTeam then "Guardar" else "Acompanhar"
 	local teamKind = if inTeam then "primary" else "normal"
@@ -140,6 +154,10 @@ local function slimeCard(body: Instance, slime: any, order: number, state: any, 
 	else
 		Ui.button(buttons, "Sem frasco", "disabled", size, function() end)
 	end
+
+	Ui.button(buttons, "Nome", "normal", size, function()
+		actions.rename(uid, tostring(slime.nickname or ""), tostring(slime.displayName))
+	end)
 
 	Ui.button(buttons, "Liberar", "danger", size, function()
 		actions.confirm(
@@ -185,8 +203,41 @@ function LabPanel.render(body: Instance, state: any, actions: any)
 			end
 		end
 	end
-	local shelfLine = `Prateleira {used}/{tostring(state.shelfSlots or 0)} frascos expostos`
+	local shelfLine = `Prateleira {used}/{tostring(state.shelfSlots or 0)} frascos expostos · `
+		.. `+{Ui.formatRate((tonumber(state.incomePerSecond) or 0) * 60)}/min`
 	Ui.label(summary, shelfLine, 14).LayoutOrder = 4
+	Ui.paragraph(
+		summary,
+		"Só os slimes EXPOSTOS na prateleira rendem moedas (por raridade e estrelas), inclusive offline.",
+		12,
+		Ui.COLORS.muted
+	).LayoutOrder =
+		5
+	local pending = tonumber(state.flaskPending) or 0
+	if pending > 0 then
+		local collectRow = Ui.row(summary, 6, 32)
+		Ui.button(
+			collectRow,
+			`Coletar {Ui.formatCoins(pending)} moedas dos frascos`,
+			"primary",
+			UDim2.fromScale(1, 1),
+			function()
+				actions.collectFlasks()
+			end
+		)
+	end
+	if (tonumber(state.shelfSlots) or 0) < (tonumber(state.shelfMax) or 0) then
+		local upgradeRow = Ui.row(summary, 7, 32)
+		Ui.button(
+			upgradeRow,
+			`Mais um frasco na prateleira ({Ui.formatCoins(tonumber(state.shelfUpgradeCost) or 0)} moedas)`,
+			"normal",
+			UDim2.fromScale(1, 1),
+			function()
+				actions.upgradeShelf()
+			end
+		)
+	end
 
 	for index, slime in sorted(inventory) do
 		slimeCard(body, slime, index + 1, state, actions)

@@ -112,7 +112,7 @@ local function rebuild(player: Player, owner: Owner)
 			if body ~= nil then
 				local plate = Instance.new("BillboardGui")
 				plate.Name = "Plaquinha"
-				plate.Size = UDim2.fromOffset(140, 30)
+				plate.Size = UDim2.fromOffset(220, 30)
 				plate.StudsOffsetWorldSpace = Vector3.new(0, body.Size.Y * 0.5 + 1.4, 0)
 				plate.MaxDistance = 60
 				plate.Parent = body
@@ -130,7 +130,12 @@ local function rebuild(player: Player, owner: Owner)
 				local stars = if visual.stars > 0
 					then " " .. string.rep("★", visual.stars)
 					else ""
-				text.Text = config.slimesById[entry.s].displayName .. stars
+				-- Apelido (já filtrado no servidor) + espécie, para ninguém ser enganado.
+				local species = config.slimesById[entry.s].displayName
+				local nickname = if type(entry.n) == "string" and entry.n ~= ""
+					then entry.n
+					else nil
+				text.Text = (if nickname ~= nil then `{nickname} ({species})` else species) .. stars
 				text.Parent = plate
 			end
 			model.Parent = ensureFolder()

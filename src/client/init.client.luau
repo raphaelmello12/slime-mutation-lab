@@ -39,6 +39,11 @@ Hud.mount({
 	equipCosmetic = remote("EquipCosmetic"),
 	fuse = remote("Fuse"),
 	cancelFusion = remote("CancelFusion"),
+	setNickname = remote("SetNickname"),
+	collectFlasks = remote("CollectFlasks"),
+	incubator = remote("Incubator"),
+	tradeAction = remote("TradeAction"),
+	tradeState = remote("TradeState"),
 	-- Só existe no Studio (o servidor não cria em jogo publicado).
 	simulate = if simulate ~= nil and simulate:IsA("RemoteEvent") then simulate else nil,
 })

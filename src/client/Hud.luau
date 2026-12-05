@@ -25,6 +25,11 @@ local BattleUi = require(script.Parent:WaitForChild("BattleUi")) :: any
 local BagMenu = require(script.Parent:WaitForChild("BagMenu")) :: any
 local TutorialUi = require(script.Parent:WaitForChild("TutorialUi")) :: any
 local Followers = require(script.Parent:WaitForChild("Followers")) :: any
+local MutationPanel = require(script.Parent:WaitForChild("MutationPanel")) :: any
+local TradePanel = require(script.Parent:WaitForChild("TradePanel")) :: any
+local SlimedexPanel = require(script.Parent:WaitForChild("SlimedexPanel")) :: any
+local EventFx = require(script.Parent:WaitForChild("EventFx")) :: any
+local Locale = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Locale")) :: any
 
 local Hud = {}
 
@@ -38,8 +43,29 @@ local PANELS: { [string]: { title: string, module: any } } = {
 	loja = { title = "Loja", module = ShopPanel },
 	cosmeticos = { title = "Ateliê", module = CosmeticPanel },
 	zonas = { title = "Zonas e chances", module = ZonesPanel },
+	mutacao = { title = Locale.t("panel.mutation"), module = MutationPanel },
+	trocas = { title = Locale.t("panel.trade"), module = TradePanel },
+	slimedex = { title = Locale.t("panel.dex"), module = SlimedexPanel },
 }
-local MENU_ORDER = { "laboratorio", "fusao", "ovos", "loja", "cosmeticos", "zonas" }
+local MENU_ORDER = {
+	"laboratorio",
+	"mutacao",
+	"fusao",
+	"ovos",
+	"trocas",
+	"loja",
+	"cosmeticos",
+	"slimedex",
+	"zonas",
+}
+local MENU_LABELS: { [string]: string } = {
+	mutacao = Locale.t("menu.mutation"),
+	trocas = Locale.t("menu.trade"),
+	slimedex = Locale.t("menu.dex"),
+	zonas = "Zonas",
+	cosmeticos = "Ateliê",
+	fusao = "Fusão ★",
+}
 
 function Hud.mount(remotes: any)
 	local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config")) :: any
@@ -47,6 +73,8 @@ function Hud.mount(remotes: any)
 	local playerGui = player:WaitForChild("PlayerGui")
 
 	local state: any = nil
+	local tradeState: any = nil
+	local offlineShown = false
 	local openPanel: string? = nil
 	local selectedCharge = "carga_basica"
 	local lastHatch = 0
@@ -101,12 +129,16 @@ function Hud.mount(remotes: any)
 		end)
 	end
 
-	-- Menu embaixo à esquerda.
+	-- Menu embaixo à esquerda (grade de 2 colunas).
 	local menu = Ui.frame(gui, "Menu")
 	menu.AnchorPoint = Vector2.new(0, 1)
 	menu.Position = UDim2.new(0, 12, 1, -12)
-	menu.Size = UDim2.fromOffset(150, #MENU_ORDER * 44)
-	Ui.list(menu, 6)
+	menu.Size = UDim2.fromOffset(232, math.ceil(#MENU_ORDER / 2) * 40)
+	local grid = Instance.new("UIGridLayout")
+	grid.CellSize = UDim2.fromOffset(112, 34)
+	grid.CellPadding = UDim2.fromOffset(6, 6)
+	grid.SortOrder = Enum.SortOrder.LayoutOrder
+	grid.Parent = menu
 
 	-- Painel à direita.
 	local panel = Ui.frame(gui, "Painel", Ui.COLORS.panel)
@@ -188,7 +220,7 @@ function Hud.mount(remotes: any)
 	for index, key in MENU_ORDER do
 		local menuButton = Ui.button(
 			menu,
-			PANELS[key].title,
+			MENU_LABELS[key] or PANELS[key].title,
 			if key == "cosmeticos" then "premium" else "normal",
 			UDim2.new(1, 0, 0, 38),
 			function()
@@ -196,7 +228,7 @@ function Hud.mount(remotes: any)
 			end
 		)
 		menuButton.LayoutOrder = index
-		menuButton.TextSize = 15
+		menuButton.TextSize = 14
 	end
 
 	local function renderStats()
@@ -243,6 +275,9 @@ function Hud.mount(remotes: any)
 	end
 
 	local function renderAll()
+		if state ~= nil then
+			state.trade = tradeState
+		end
 		renderStats()
 		renderPanel()
 		affordKey = eggAffordKey()
@@ -371,8 +406,125 @@ function Hud.mount(remotes: any)
 		remotes.simulate:FireServer(productKey)
 	end
 
+	-- Caixa de texto (apelido). onSubmit recebe o texto digitado.
+	local function promptText(
+		titleText: string,
+		hint: string,
+		initial: string,
+		maxLength: number,
+		onSubmit: (string) -> ()
+	)
+		Ui.clear(dialog)
+		local title = Ui.paragraph(dialog, titleText, 18, Ui.COLORS.ink)
+		title.Font = Enum.Font.GothamBold
+		title.LayoutOrder = 1
+		title.ZIndex = 52
+		local text = Ui.paragraph(dialog, hint, 13, Ui.COLORS.muted)
+		text.LayoutOrder = 2
+		text.ZIndex = 52
+		local box = Instance.new("TextBox")
+		box.Size = UDim2.new(1, 0, 0, 34)
+		box.BackgroundColor3 = Ui.COLORS.panelAlt
+		box.TextColor3 = Ui.COLORS.ink
+		box.Font = Enum.Font.GothamMedium
+		box.TextSize = 16
+		box.ClearTextOnFocus = false
+		box.Text = initial
+		box.LayoutOrder = 3
+		box.ZIndex = 52
+		box.Parent = dialog
+		Ui.corner(box, 6)
+		box:GetPropertyChangedSignal("Text"):Connect(function()
+			if utf8.len(box.Text) ~= nil and (utf8.len(box.Text) :: number) > maxLength then
+				box.Text = string.sub(box.Text, 1, utf8.offset(box.Text, maxLength + 1) - 1)
+			end
+		end)
+		local row = Ui.row(dialog, 4, 38)
+		local half = UDim2.new(0.5, -3, 1, 0)
+		Ui.button(row, Locale.t("common.cancel"), "normal", half, function()
+			modal.Visible = false
+		end).ZIndex =
+			52
+		Ui.button(row, Locale.t("rename.save"), "primary", half, function()
+			modal.Visible = false
+			onSubmit(box.Text)
+		end).ZIndex =
+			52
+		modal.Visible = true
+		box:CaptureFocus()
+	end
+
+	actions.rename = function(uid: string, nickname: string, speciesName: string)
+		local max = tonumber(state and state.nicknameMax) or 20
+		promptText(
+			Locale.t("rename.title", { species = speciesName }),
+			Locale.t("rename.hint", { max = max }),
+			nickname,
+			max,
+			function(text: string)
+				remotes.setNickname:FireServer(uid, text)
+			end
+		)
+	end
+	actions.collectFlasks = function()
+		remotes.collectFlasks:FireServer()
+	end
+	actions.incubator = function(action: string, a: string?, b: string?)
+		remotes.incubator:FireServer(action, a, b)
+	end
+	actions.trade = function(action: string, a: any?, b: any?)
+		remotes.tradeAction:FireServer(action, a, b)
+	end
+
+	-- Moedas dos frascos enquanto estava fora: aviso com "Coletar" (uma vez).
+	local function offerOfflineCollect()
+		if offlineShown or state == nil then
+			return
+		end
+		local pending = tonumber(state.flaskPending) or 0
+		if pending <= 0 then
+			return
+		end
+		offlineShown = true
+		Ui.clear(dialog)
+		local title = Ui.paragraph(
+			dialog,
+			Locale.t("flasks.offline", { coins = Ui.formatCoins(pending) }),
+			18,
+			Ui.COLORS.warn
+		)
+		title.Font = Enum.Font.GothamBold
+		title.LayoutOrder = 1
+		title.ZIndex = 52
+		local note = Ui.paragraph(
+			dialog,
+			`Só os frascos expostos na prateleira rendem. Offline rende {math.floor(
+				(tonumber(state.flaskOfflineFactor) or 0) * 100
+			)}% por até {tostring(state.flaskOfflineHours or 8)}h.`,
+			13,
+			Ui.COLORS.muted
+		)
+		note.LayoutOrder = 2
+		note.ZIndex = 52
+		local row = Ui.row(dialog, 3, 40)
+		Ui.button(
+			row,
+			Locale.t("flasks.collect", { coins = Ui.formatCoins(pending) }),
+			"primary",
+			UDim2.fromScale(1, 1),
+			function()
+				modal.Visible = false
+				remotes.collectFlasks:FireServer()
+			end
+		).ZIndex =
+			52
+		modal.Visible = true
+	end
+
 	actions.confirm = confirm
 	FusionPanel.setConfig(Config)
+	MutationPanel.setConfig(Config)
+	EventFx.mount(gui, Config)
 	BattleUi.mount(gui, actions)
 	BagMenu.mount(gui, Config, actions)
 	TutorialUi.mount(gui)
@@ -449,10 +601,33 @@ function Hud.mount(remotes: any)
 		end
 		state = payload.state
 		renderAll()
+		offerOfflineCollect()
 		if type(payload.message) == "string" then
 			showToast(payload.message)
 		end
 	end)
+
+	-- Trocas: estado só deste jogador.
+	remotes.tradeState.OnClientEvent:Connect(function(payload: any)
+		if type(payload) ~= "table" then
+			return
+		end
+		local wasActive = tradeState ~= nil and tradeState.active == true
+		tradeState = payload
+		if state ~= nil then
+			state.trade = payload
+		end
+		if payload.openPanel == true or (payload.active == true and not wasActive) then
+			openPanel = "trocas"
+		end
+		if openPanel == "trocas" then
+			renderPanel()
+		end
+		if type(payload.message) == "string" and payload.message ~= "" then
+			showToast(payload.message)
+		end
+	end)
+	remotes.tradeAction:FireServer("state")
 
 	-- A prateleira pode chegar antes do mapa replicar: refaz quando a âncora aparecer.
 	task.spawn(function()

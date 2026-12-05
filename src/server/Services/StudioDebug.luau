@@ -5,14 +5,24 @@
 -- o perfil da sessão). Em servidor publicado não é criada.
 --   StudioDebug:Invoke("seed", { coins = n, slimes = { { id, stars, aura, mutation, level } } })
 --   StudioDebug:Invoke("summary")
+--   StudioDebug:Invoke("event", { id = "chuva_meteoros", seconds = 120 })  (id "" encerra)
+--   StudioDebug:Invoke("offline", { seconds = 3600 })  (simula 1 h fora: frascos pendentes)
+--   StudioDebug:Invoke("incubatorReady")  (ovo da incubadora fica pronto)
 
 local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local ServerStorage = game:GetService("ServerStorage")
 
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
 local DataService = require(script.Parent.DataService)
+local EventService = require(script.Parent.EventService)
 local Remotes = require(script.Parent.Parent.Remotes)
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared:WaitForChild("Config")) :: any
+local Income = require(Shared:WaitForChild("Income")) :: any
 
 local StudioDebug = {}
 
@@ -44,6 +54,7 @@ local function handle(command: string, args: any): any
 				level = entry[5] or 5,
 				obtainedAt = os.time(),
 				inFlask = true,
+				nickname = entry[6],
 			})
 		end
 		if type(args.team) == "table" then
@@ -62,12 +73,24 @@ local function handle(command: string, args: any): any
 			end
 		end
 		Remotes.push(player, "[Studio] perfil de teste preparado")
+	elseif command == "event" then
+		local ok = EventService.force(tostring(args.id or ""), tonumber(args.seconds))
+		return if ok then `evento {tostring(args.id)}` else "evento desconhecido"
+	elseif command == "offline" then
+		local whole = Income.offlineFlasks(data, Config, tonumber(args.seconds) or 3600)
+		data.flaskPending = (data.flaskPending or 0) + whole
+		Remotes.push(player, `[Studio] frascos renderam {whole} offline`)
+	elseif command == "incubatorReady" then
+		if type(data.incubator) == "table" then
+			data.incubator.readyAt = os.time()
+		end
+		Remotes.push(player, nil)
 	end
 	local lines = { `moedas {data.coins}` }
 	for index, slime in data.inventory do
 		table.insert(
 			lines,
-			`{index}:{slime.slimeId}:{slime.stars or 0}★:{slime.auraId}:{table.concat(
+			`{index}:{slime.slimeId}:{slime.nickname or "-"}:{slime.stars or 0}★:{slime.auraId}:{table.concat(
 				slime.mutations,
 				","
 			)}:nv{slime.level}:{string.sub(slime.uid, 1, 8)}`
@@ -79,6 +102,22 @@ local function handle(command: string, args: any): any
 	end
 	table.insert(lines, `créditos {table.concat(credits, ",")}`)
 	table.insert(lines, `pendente {tostring(data.pendingFusion ~= nil)}`)
+	table.insert(
+		lines,
+		`frascos pendentes {tostring(data.flaskPending)} · renda/min {string.format(
+			"%.2f",
+			Income.shelfPerSecond(data, Config) * 60
+		)}`
+	)
+	local incubator = data.incubator
+	table.insert(
+		lines,
+		if type(incubator) == "table"
+			then `incubadora pronta em {incubator.readyAt - os.time()}s`
+			else "incubadora vazia"
+	)
+	local current = EventService.current()
+	table.insert(lines, `evento {if current ~= nil then current.id else "-"}`)
 	return table.concat(lines, "\n")
 end
 

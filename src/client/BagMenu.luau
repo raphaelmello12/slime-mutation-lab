@@ -28,7 +28,9 @@ local function signature(state: any): string
 			`{slime.uid}:{tostring(slime.fighting)}:{tostring(slime.inTeam)}:{table.concat(
 				visual.cosmetics or {},
 				","
-			)}:{tostring(slime.auraId)}:{tostring(slime.stars)}:{tostring(visual.mutationId)}`
+			)}:{tostring(slime.auraId)}:{tostring(slime.stars)}:{tostring(visual.mutationId)}:{tostring(
+				slime.label
+			)}:{tostring(slime.incubating)}`
 		)
 	end
 	return table.concat(parts, "|")
@@ -67,7 +69,7 @@ local function row(parent: Instance, slime: any, order: number, teamSize: number
 
 	local name = Ui.label(
 		card,
-		`{tostring(slime.displayName)} {tostring(slime.starsText or "")}`,
+		`{tostring(slime.label or slime.displayName)} {tostring(slime.starsText or "")}`,
 		14,
 		Ui.colorFrom(slime.rarityColor)
 	)
@@ -113,6 +115,12 @@ local function row(parent: Instance, slime: any, order: number, teamSize: number
 	end)
 	styleButton.Position = UDim2.fromOffset(166, 42)
 	styleButton.TextSize = 12
+	-- Rodada 5: apelido (filtrado no servidor).
+	local renameButton = Ui.button(card, "Nome", "normal", UDim2.new(1, -236, 0, 26), function()
+		actionsRef.rename(uid, tostring(slime.nickname or ""), tostring(slime.displayName))
+	end)
+	renameButton.Position = UDim2.fromOffset(230, 42)
+	renameButton.TextSize = 12
 end
 
 local function applyExpanded()
