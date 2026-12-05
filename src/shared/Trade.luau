@@ -269,6 +269,7 @@ local function describe(data: any, offer: Offer): any
 				slimeId = slime.slimeId,
 				stars = slime.stars or 0,
 				auraId = slime.auraId or "",
+				ivs = slime.ivs,
 			})
 		end
 	end

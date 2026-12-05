@@ -2,6 +2,15 @@
 -- Roda fora do Studio: `lune run tools/run_tests`
 
 local config = require("./load_config")
+
+-- Rodada 6: os productId da config são placeholders (0) até o Raphael criar os
+-- produtos no Creator Hub. Para testar o caminho do recibo, os testes dão ids
+-- fictícios únicos aos produtos (como se já estivessem publicados).
+for index, product in config.DevProducts do
+	if product.productId == 0 then
+		product.productId = 900000 + index
+	end
+end
 local RNG = require("../src/shared/RNG")
 local HatchRoll = require("../src/shared/HatchRoll")
 local HatchRules = require("../src/shared/HatchRules")

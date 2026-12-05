@@ -23,6 +23,7 @@ local Remotes = require(script.Parent.Parent.Remotes)
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config")) :: any
 local Income = require(Shared:WaitForChild("Income")) :: any
+local Potential = require(Shared:WaitForChild("Potential")) :: any
 
 local StudioDebug = {}
 
@@ -55,6 +56,19 @@ local function handle(command: string, args: any): any
 				obtainedAt = os.time(),
 				inFlask = true,
 				nickname = entry[6],
+				-- 7º campo: IV único para os 6 atributos (padrão: sorteado).
+				ivs = if type(entry[7]) == "number"
+					then {
+						hp = entry[7],
+						atk = entry[7],
+						def = entry[7],
+						spAtk = entry[7],
+						spDef = entry[7],
+						spd = entry[7],
+					}
+					else Potential.roll(Config, function()
+						return math.random()
+					end),
 			})
 		end
 		if type(args.team) == "table" then

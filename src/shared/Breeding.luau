@@ -17,6 +17,7 @@ local function loadSibling(name: string): any
 end
 
 local Index = loadSibling("Index")
+local Potential = loadSibling("Potential")
 
 local Breeding = {}
 
@@ -255,6 +256,8 @@ function Breeding.collect(
 		auraId = auraId,
 		inFlask = true,
 		stars = 0,
+		-- Rodada 6: IV herdado dos pais (pode passar de 90 e chegar a 100).
+		ivs = Potential.inherit(config, a, b, rng),
 		tradeLockedUntil = now + lock,
 	}
 	table.insert(data.inventory, child)

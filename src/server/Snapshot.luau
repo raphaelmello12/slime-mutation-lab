@@ -22,6 +22,7 @@ local SkillRules = require(Shared:WaitForChild("SkillRules")) :: any
 local Nickname = require(Shared:WaitForChild("Nickname")) :: any
 local Breeding = require(Shared:WaitForChild("Breeding")) :: any
 local Trade = require(Shared:WaitForChild("Trade")) :: any
+local Passes = require(Shared:WaitForChild("Passes")) :: any
 
 local Snapshot = {}
 
@@ -479,7 +480,7 @@ end
 function Snapshot.build(data: any, config: any, luck: number, _pending: any, extras: any): any
 	local now = os.time()
 	local extraEarly = if type(extras) == "table" then extras else {}
-	local teamSize = config.Combat.teamSize
+	local teamSize = Passes.teamSize(data, config)
 	local fighters = Team.resolve(data.inventory, data.team, teamSize)
 	local explicitTeam = if type(data.team) == "table" then data.team else {}
 	local placed = if type(data.shelf) == "table" then data.shelf else {}
@@ -706,8 +707,8 @@ function Snapshot.build(data: any, config: any, luck: number, _pending: any, ext
 			else 0,
 		shelf = shelf,
 		shelfSlots = shelfSlots,
-		shelfMax = config.Showcase.maxSlots,
-		shelfUpgradeCost = if shelfSlots < config.Showcase.maxSlots
+		shelfMax = Passes.shelfMax(data, config),
+		shelfUpgradeCost = if shelfSlots < Passes.shelfMax(data, config)
 			then Shelf.upgradeCost(shelfSlots, config.Showcase)
 			else 0,
 		charges = charges,

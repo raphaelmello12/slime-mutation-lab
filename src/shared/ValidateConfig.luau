@@ -5,7 +5,7 @@
 local ValidateConfig = {}
 
 local SLOTS = { cabeca = true, rosto = true, costas = true, rastro = true }
-local SOURCES = { loja = true, robux = true, chefe = true, drop = true }
+local SOURCES = { loja = true, robux = true, chefe = true, drop = true, recompensa = true }
 
 local function problem(problems: { string }, message: string)
 	table.insert(problems, message)
@@ -239,8 +239,12 @@ function ValidateConfig.collect(config: any): { string }
 	if type(config.DevProducts) == "table" then
 		local productIds: { [number]: boolean } = {}
 		for _, product in config.DevProducts do
-			if not isPositiveNumber(product.productId) then
-				problem(problems, `Produto "{product.id}" precisa de productId > 0`)
+			-- Rodada 6: 0 = placeholder (ainda não criado no Creator Hub).
+			local id = product.productId
+			if type(id) ~= "number" or id < 0 or id ~= math.floor(id) then
+				problem(problems, `Produto "{product.id}" precisa de productId inteiro >= 0`)
+			elseif id == 0 then
+				-- Placeholder: não conta como repetido.
 			elseif productIds[product.productId] then
 				problem(problems, `Produto "{product.id}" repete o productId {product.productId}`)
 			else
@@ -720,6 +724,162 @@ function ValidateConfig.round6(config: any, problems: { string })
 	for _, skill in (config.Skills or {}).list or {} do
 		if skill.category ~= "physical" and skill.category ~= "elemental" then
 			problem(problems, `Golpe "{skill.id}" sem categoria Física/Elemental`)
+		end
+	end
+
+	-- Recompensas (missões, login, Slimedex, treinadores, códigos, grupo).
+	local function checkReward(label: string, reward: any)
+		if type(reward) ~= "table" then
+			problem(problems, `{label}: recompensa inválida`)
+			return
+		end
+		for chargeId in reward.charges or {} do
+			if config.chargesById[chargeId] == nil then
+				problem(problems, `{label}: carga desconhecida "{chargeId}"`)
+			end
+		end
+		for eggId in reward.eggTokens or {} do
+			if config.eggsById[eggId] == nil then
+				problem(problems, `{label}: ovo desconhecido "{eggId}"`)
+			end
+		end
+		local cosmetics = {}
+		if reward.cosmeticId ~= nil then
+			table.insert(cosmetics, reward.cosmeticId)
+		end
+		for _, id in reward.cosmeticIds or {} do
+			table.insert(cosmetics, id)
+		end
+		for _, id in cosmetics do
+			if config.cosmeticsById[id] == nil then
+				problem(problems, `{label}: cosmético desconhecido "{id}"`)
+			end
+		end
+	end
+
+	local missions = config.Missions or {}
+	local tracks = {
+		capture = true,
+		capture_rare = true,
+		capture_aura = true,
+		hatch = true,
+		battle_win = true,
+		boss_win = true,
+		trainer_win = true,
+		fusion = true,
+		mutation = true,
+		train = true,
+		coins_earned = true,
+		trade = true,
+	}
+	for _, group in { "daily", "weekly" } do
+		local list = missions[group] or {}
+		local count = missions[group .. "Count"] or 3
+		if #list < count + 1 then
+			problem(
+				problems,
+				`Missões {group}: o grupo precisa de mais que {count} opções (reroll)`
+			)
+		end
+		local ids = {}
+		for _, mission in list do
+			if ids[mission.id] then
+				problem(problems, `Missão repetida "{mission.id}"`)
+			end
+			ids[mission.id] = true
+			if not tracks[mission.track] then
+				problem(problems, `Missão "{mission.id}" acompanha evento desconhecido`)
+			end
+			if not isPositiveNumber(mission.goal) then
+				problem(problems, `Missão "{mission.id}" sem meta`)
+			end
+			checkReward(`Missão "{mission.id}"`, mission.reward)
+		end
+	end
+	if #(missions.login or {}) ~= 7 then
+		problem(problems, "Bônus de login precisa de 7 dias")
+	end
+	for day, reward in missions.login or {} do
+		checkReward(`Login dia {day}`, reward)
+	end
+
+	local dexRewards = config.DexRewards or {}
+	for _, element in config.Elements do
+		local cosmeticId = (dexRewards.cosmeticPrefix or "rastro_dex_") .. string.lower(element.id)
+		if config.cosmeticsById[cosmeticId] == nil then
+			problem(problems, `Slimedex: falta o cosmético "{cosmeticId}"`)
+		end
+		if type((dexRewards.titles or {})[element.id]) ~= "string" then
+			problem(problems, `Slimedex: falta o título do elemento {element.id}`)
+		end
+	end
+	if dexRewards.complete ~= nil then
+		checkReward("Slimedex completa", dexRewards.complete)
+	end
+
+	local biomesWithTrainer = {}
+	for _, trainer in config.Trainers or {} do
+		local label = `Treinador "{trainer.id}"`
+		if config.biomesById[trainer.biomeId] == nil then
+			problem(problems, `{label}: bioma desconhecido`)
+		elseif biomesWithTrainer[trainer.biomeId] then
+			problem(problems, `{label}: bioma com dois treinadores`)
+		end
+		biomesWithTrainer[trainer.biomeId] = true
+		if trainer.requires ~= nil and config.trainersById[trainer.requires] == nil then
+			problem(problems, `{label}: requisito desconhecido`)
+		end
+		if type(trainer.team) ~= "table" or #trainer.team == 0 or #trainer.team > 4 then
+			problem(problems, `{label}: time precisa de 1 a 4 slimes`)
+		end
+		for _, member in trainer.team or {} do
+			if config.slimesById[member[1]] == nil then
+				problem(problems, `{label}: slime desconhecido "{tostring(member[1])}"`)
+			end
+		end
+		checkReward(`{label} (1ª vitória)`, trainer.firstReward)
+		checkReward(`{label} (revanche)`, trainer.rematchReward)
+	end
+	for _, biome in (config.Hunting or {}).biomes or {} do
+		if #(config.Trainers or {}) > 0 and not biomesWithTrainer[biome.id] then
+			problem(problems, `Bioma "{biome.id}" sem treinador`)
+		end
+	end
+
+	local monetization = config.Monetization or {}
+	for _, pass in monetization.gamePasses or {} do
+		if type(pass.gamePassId) ~= "number" or pass.gamePassId < 0 then
+			problem(problems, `Gamepass "{pass.id}" com id inválido`)
+		end
+		if pass.cosmeticId ~= nil and config.cosmeticsById[pass.cosmeticId] == nil then
+			problem(problems, `Gamepass "{pass.id}" com cosmético desconhecido`)
+		end
+	end
+	local codes = {}
+	for _, entry in monetization.codes or {} do
+		local code = string.upper(tostring(entry.code))
+		if string.find(code, "[^%w]") ~= nil then
+			problem(problems, `Código "{code}" só pode ter letras e números`)
+		end
+		if codes[code] then
+			problem(problems, `Código repetido "{code}"`)
+		end
+		codes[code] = true
+		checkReward(`Código "{code}"`, entry.reward)
+	end
+	if monetization.group ~= nil then
+		checkReward("Bônus do grupo", monetization.group.reward)
+	end
+	for _, badge in config.Badges or {} do
+		if type(badge.badgeId) ~= "number" or badge.badgeId < 0 then
+			problem(problems, `Insígnia "{badge.id}" com id inválido`)
+		end
+	end
+	for _, product in config.DevProducts or {} do
+		for _, grant in product.grants or {} do
+			if config.chargesById[grant.chargeId] == nil then
+				problem(problems, `Produto "{product.id}" entrega carga desconhecida`)
+			end
 		end
 	end
 end

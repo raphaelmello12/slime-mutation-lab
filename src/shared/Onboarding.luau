@@ -3,6 +3,18 @@
 -- Regras do tutorial do primeiro acesso. Puro (roda no Lune).
 -- Config em Config/Tutorial.luau. O servidor aplica e grava.
 
+local function loadSibling(name: string): any
+	local ok, className = pcall(function()
+		return script.ClassName
+	end)
+	if ok and className == "ModuleScript" then
+		return require(script.Parent[name])
+	end
+	return (require :: any)("./" .. name)
+end
+
+local Potential = loadSibling("Potential")
+
 local Onboarding = {}
 
 -- Perfil novo não tem o campo. Quem já jogou (tem slime, choca ou lastSeen) pula.
@@ -68,6 +80,8 @@ function Onboarding.complete(
 		auraId = "",
 		inFlask = true,
 		stars = 0,
+		-- Rodada 6: IV do inicial sai do uid (aleatório no servidor), mesma distribuição.
+		ivs = Potential.rollFromUid(config, uid),
 	}
 	if type(data.inventory) ~= "table" then
 		data.inventory = {}

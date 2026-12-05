@@ -17,6 +17,8 @@ end
 local Team = loadSibling("Team")
 local Onboarding = loadSibling("Onboarding")
 local CosmeticRules = loadSibling("CosmeticRules")
+local Potential = loadSibling("Potential")
+local Passes = loadSibling("Passes")
 
 local ProfileData = {}
 
@@ -67,6 +69,8 @@ local function cleanSlime(slime: any, config: any)
 	if type(slime.breedReadyAt) ~= "number" or slime.breedReadyAt ~= slime.breedReadyAt then
 		slime.breedReadyAt = nil
 	end
+	-- Rodada 6: IV nos 6 atributos (0..100). Inválido ou ausente = estável pelo uid.
+	slime.ivs = Potential.clean(slime.ivs) or Potential.rollFromUid(config, slime.uid)
 end
 
 -- Devolve a lista de correções feitas (vazia quando o perfil já estava bom).
@@ -138,7 +142,7 @@ function ProfileData.sanitize(data: any, config: any, teamSize: number): { strin
 	if type(slots) ~= "number" or slots ~= math.floor(slots) then
 		slots = showcase.baseSlots
 	end
-	slots = math.clamp(slots, showcase.baseSlots, showcase.maxSlots)
+	slots = math.clamp(slots, showcase.baseSlots, Passes.shelfMax(data, config))
 	data.shelfSlots = slots
 	local shelf: { string } = {}
 	local placed = if type(data.shelf) == "table" then data.shelf else {}

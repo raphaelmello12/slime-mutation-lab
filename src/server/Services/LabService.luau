@@ -16,6 +16,7 @@ local Shelf = require(Shared:WaitForChild("Shelf")) :: any
 local Team = require(Shared:WaitForChild("Team")) :: any
 local Inventory = require(Shared:WaitForChild("Inventory")) :: any
 local CosmeticRules = require(Shared:WaitForChild("CosmeticRules")) :: any
+local Passes = require(Shared:WaitForChild("Passes")) :: any
 
 local GUN_NAME = "Pistola de Vácuo"
 local MAX_UID_LENGTH = 80
@@ -291,7 +292,7 @@ local function upgradeShelf(player: Player)
 	if data == nil then
 		return
 	end
-	if data.shelfSlots >= Config.Showcase.maxSlots then
+	if data.shelfSlots >= Passes.shelfMax(data, Config) then
 		Remotes.push(player, "A prateleira já está no máximo.")
 		return
 	end
@@ -338,7 +339,7 @@ local function setTeam(player: Player, uid: any)
 	if data == nil then
 		return
 	end
-	local size = Config.Combat.teamSize
+	local size = Passes.teamSize(data, Config)
 	local denial, added = Team.toggle(data, uid, size)
 	if denial == "full" then
 		Remotes.push(player, `Você já tem {size} acompanhantes. Guarde um antes.`)

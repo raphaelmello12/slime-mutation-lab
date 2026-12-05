@@ -59,6 +59,12 @@ function Index.build(parts: {
 	WorldEvents: any?,
 	Nicknames: any?,
 	Potential: any?,
+	Missions: any?,
+	DexRewards: any?,
+	Trainers: any?,
+	Monetization: any?,
+	Badges: any?,
+	Leaderboards: any?,
 }): any
 	-- Os quatro últimos são opcionais para os testes montarem configs parciais.
 	local hunting = parts.Hunting or { biomes = {} }
@@ -101,6 +107,18 @@ function Index.build(parts: {
 		WorldEvents = parts.WorldEvents or { events = {} },
 		Nicknames = parts.Nicknames or { maxLength = 20, cooldownSeconds = 10 },
 		Potential = parts.Potential or {},
+		Missions = parts.Missions or { daily = {}, weekly = {}, login = {} },
+		DexRewards = parts.DexRewards or {},
+		Trainers = parts.Trainers or {},
+		Monetization = parts.Monetization or { gamePasses = {}, codes = {} },
+		Badges = parts.Badges or {},
+		Leaderboards = parts.Leaderboards or { boards = {} },
+		trainersById = Index.byId(parts.Trainers or {}, "Treinador"),
+		gamePassesById = Index.byId(
+			(parts.Monetization or { gamePasses = {} }).gamePasses or {},
+			"Gamepass"
+		),
+		badgesById = Index.byId(parts.Badges or {}, "Insígnia"),
 		Rarities = parts.Rarities,
 		Mutations = parts.Mutations,
 		Elements = parts.Elements,

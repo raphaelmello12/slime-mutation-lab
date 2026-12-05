@@ -24,8 +24,9 @@ export type Options = {
 
 local Receipts = {}
 
+-- Rodada 6: id 0 é placeholder e nunca casa com um recibo real.
 function Receipts.findProduct(products: { any }, productId: any): any?
-	if type(productId) ~= "number" then
+	if type(productId) ~= "number" or productId <= 0 then
 		return nil
 	end
 	for _, product in products do
@@ -43,6 +44,29 @@ end
 
 -- Credita o produto no perfil. Não olha recibo; use `apply`.
 function Receipts.grant(data: any, product: any, now: number, boostCapSeconds: number)
+	-- Rodada 6: moedas, oferta única e Treino Turbo. A Sorte do Servidor não mexe no
+	-- perfil (o ReceiptService liga depois do recibo confirmado).
+	local coins = if type(product.coins) == "number" then product.coins else 0
+	if product.onceOnly == true then
+		if type(data.onceProducts) ~= "table" then
+			data.onceProducts = {}
+		end
+		if data.onceProducts[product.id] == true then
+			-- Já comprou (o botão some, mas um recibo atrasado ainda pode chegar):
+			-- entrega só o valor em moedas, nunca a oferta duas vezes.
+			data.coins = (data.coins or 0) + (product.onceFallbackCoins or 0)
+			return
+		end
+		data.onceProducts[product.id] = true
+	end
+	if coins > 0 then
+		data.coins = (data.coins or 0) + coins
+	end
+	if product.trainingCredit == true then
+		data.trainingCredits = (
+			if type(data.trainingCredits) == "number" then data.trainingCredits else 0
+		) + 1
+	end
 	if type(data.charges) ~= "table" then
 		data.charges = {}
 	end
@@ -89,6 +113,31 @@ function Receipts.grant(data: any, product: any, now: number, boostCapSeconds: n
 	end
 end
 
+-- Credita um produto já identificado (Studio: botão Simular, sem productId real).
+function Receipts.applyProduct(
+	data: any,
+	purchaseId: any,
+	product: any,
+	now: number,
+	options: Options
+): string
+	if type(purchaseId) ~= "string" or purchaseId == "" then
+		return "bad_receipt"
+	end
+	if Receipts.hasPurchase(data, purchaseId) then
+		return "duplicate"
+	end
+	Receipts.grant(data, product, now, options.boostCapSeconds)
+	if type(data.purchaseHistory) ~= "table" then
+		data.purchaseHistory = {}
+	end
+	table.insert(data.purchaseHistory, 1, purchaseId)
+	while #data.purchaseHistory > options.historyLimit do
+		table.remove(data.purchaseHistory)
+	end
+	return "granted"
+end
+
 -- Devolve "granted", "duplicate", "unknown_product" ou "bad_receipt".
 function Receipts.apply(
 	data: any,
@@ -108,15 +157,7 @@ function Receipts.apply(
 	if product == nil then
 		return "unknown_product"
 	end
-	Receipts.grant(data, product, now, options.boostCapSeconds)
-	if type(data.purchaseHistory) ~= "table" then
-		data.purchaseHistory = {}
-	end
-	table.insert(data.purchaseHistory, 1, purchaseId)
-	while #data.purchaseHistory > options.historyLimit do
-		table.remove(data.purchaseHistory)
-	end
-	return "granted"
+	return Receipts.applyProduct(data, purchaseId, product, now, options)
 end
 
 -- Texto curto do que o produto entrega, para a loja.
@@ -141,6 +182,18 @@ function Receipts.describe(
 	end
 	if product.incubatorSkip == true then
 		table.insert(parts, "deixa o ovo da incubadora pronto na hora")
+	end
+	if type(product.coins) == "number" and product.coins > 0 then
+		table.insert(parts, 1, `{product.coins} moedas`)
+	end
+	if product.serverLuck == true then
+		table.insert(parts, "Sorte x2 para TODOS no servidor por 15 min")
+	end
+	if product.trainingCredit == true then
+		table.insert(parts, "1 Treino Turbo (+10% num atributo, sem espera, até 90%)")
+	end
+	if product.onceOnly == true then
+		table.insert(parts, "só 1 vez por conta")
 	end
 	if type(product.cosmeticIds) == "table" then
 		for _, id in product.cosmeticIds do

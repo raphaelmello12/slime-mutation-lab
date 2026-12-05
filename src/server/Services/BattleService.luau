@@ -27,6 +27,14 @@ local Drops = require(Shared:WaitForChild("Drops")) :: any
 local Capture = require(Shared:WaitForChild("Capture")) :: any
 local Team = require(Shared:WaitForChild("Team")) :: any
 local CosmeticRules = require(Shared:WaitForChild("CosmeticRules")) :: any
+local Potential = require(Shared:WaitForChild("Potential")) :: any
+local Passes = require(Shared:WaitForChild("Passes")) :: any
+
+-- Gerador para o sorteio de IV (servidor).
+local ivRandom = Random.new()
+local function ivRng(): number
+	return ivRandom:NextNumber()
+end
 
 -- Sorte da captura com o bônus de elemento do evento global (Tempestade Elétrica).
 -- Entra no mesmo fator `luck` da fórmula, então a chance mostrada é a sorteada.
@@ -150,6 +158,7 @@ local function applyDrop(data: any, entry: any): string
 			auraId = "",
 			inFlask = true,
 			stars = 0,
+			ivs = Potential.roll(Config, ivRng),
 			tradeLockedUntil = tradeLock(),
 		})
 		return `Drop: {entry.displayName} no frasco.`
@@ -431,8 +440,9 @@ local function newSession(kind: string, encounter: any, sim: any, at: Vector3): 
 end
 
 local function partyOf(data: any): { any }
-	local fighters = Team.resolve(data.inventory, data.team, Config.Combat.teamSize)
-	return Battle.teamFromInventory(fighters, Config)
+	local size = Passes.teamSize(data, Config)
+	local fighters = Team.resolve(data.inventory, data.team, size)
+	return Battle.teamFromInventory(fighters, Config, size)
 end
 
 function BattleService.fightWild(player: Player, wild: any)
@@ -589,6 +599,8 @@ local function attemptCapture(player: Player, chargeId: any)
 		auraId = auraId,
 		inFlask = true,
 		stars = 0,
+		-- Rodada 6: IV sorteado na captura; carga Robux sobe só o piso do meio.
+		ivs = Potential.roll(Config, ivRng, Potential.chargeFloor(Config, chargeId)),
 		tradeLockedUntil = tradeLock(),
 	})
 	if session.wild ~= nil then

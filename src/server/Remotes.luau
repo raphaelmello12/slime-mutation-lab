@@ -14,6 +14,7 @@ local Config = require(Shared:WaitForChild("Config")) :: any
 local Income = require(Shared:WaitForChild("Income")) :: any
 local Team = require(Shared:WaitForChild("Team")) :: any
 local CosmeticRules = require(Shared:WaitForChild("CosmeticRules")) :: any
+local Passes = require(Shared:WaitForChild("Passes")) :: any
 
 local Remotes = {}
 
@@ -79,7 +80,7 @@ end
 -- Acompanhantes = o time de luta (até 3). Vai num atributo do jogador para
 -- todos os clientes desenharem os slimes seguindo o dono (sem modelo no servidor).
 local function refreshFollowers(player: Player, data: any)
-	local fighters = Team.resolve(data.inventory, data.team, Config.Combat.teamSize)
+	local fighters = Team.resolve(data.inventory, data.team, Passes.teamSize(data, Config))
 	local list = {}
 	if data.tutorialDone == true then
 		for _, slime in fighters do

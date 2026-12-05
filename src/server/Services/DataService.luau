@@ -14,6 +14,8 @@ local Config = require(Shared:WaitForChild("Config")) :: any
 local Constants = require(Shared:WaitForChild("Constants")) :: any
 local Income = require(Shared:WaitForChild("Income")) :: any
 local ProfileData = require(Shared:WaitForChild("ProfileData")) :: any
+local Migrations = require(Shared:WaitForChild("Migrations")) :: any
+local Passes = require(Shared:WaitForChild("Passes")) :: any
 
 local ServerPackages = ServerScriptService:WaitForChild("ServerPackages")
 local ProfileStore = require(ServerPackages:WaitForChild("ProfileStore")) :: any
@@ -133,7 +135,22 @@ local function onPlayerAdded(player: Player)
 
 	profile:AddUserId(player.UserId)
 	profile:Reconcile()
-	local notes = ProfileData.sanitize(profile.Data, Config, Config.Combat.teamSize)
+	-- Rodada 6: save gravado por um servidor mais novo (deploy em andamento) não é
+	-- tocado por este servidor antigo: devolve a sessão e pede para entrar de novo.
+	if Migrations.isFromFuture(profile.Data) then
+		profile:EndSession()
+		if player.Parent == Players then
+			player:Kick("O jogo foi atualizado. Entre de novo para pegar a versão nova.")
+		end
+		return
+	end
+	local migrated = Migrations.run(profile.Data, Config, os.time())
+	if #migrated > 0 then
+		print(
+			`[Slime Mutation Lab] Save de {player.UserId} migrado: {table.concat(migrated, ", ")}`
+		)
+	end
+	local notes = ProfileData.sanitize(profile.Data, Config, Passes.teamSize(profile.Data, Config))
 	if #notes > 0 then
 		warn(
 			`[Slime Mutation Lab] Perfil de {player.UserId} corrigido: {table.concat(notes, ", ")}`

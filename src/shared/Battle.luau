@@ -113,9 +113,9 @@ function Battle.fighterFromSlime(instance: any, config: any, key: string): any
 	}
 end
 
-function Battle.teamFromInventory(inventory: { any }, config: any): { any }
+function Battle.teamFromInventory(inventory: { any }, config: any, size: number?): { any }
 	local team = {}
-	local limit = config.Combat.teamSize
+	local limit = size or config.Combat.teamSize
 	for index, slime in inventory do
 		if #team >= limit then
 			break

@@ -7,6 +7,16 @@ local Potential = require("../src/shared/Potential")
 local Power = require("../src/shared/Power")
 local RNG = require("../src/shared/RNG")
 local ValidateConfig = require("../src/shared/ValidateConfig")
+local Quests = require("../src/shared/Quests")
+local Dex = require("../src/shared/Dex")
+local Codes = require("../src/shared/Codes")
+local Passes = require("../src/shared/Passes")
+local Rewards = require("../src/shared/Rewards")
+local Migrations = require("../src/shared/Migrations")
+local Receipts = require("../src/shared/Receipts")
+local ProfileData = require("../src/shared/ProfileData")
+local Fusion = require("../src/shared/Fusion")
+local Breeding = require("../src/shared/Breeding")
 
 local function slime(uid: string, slimeId: string, extra: any?): any
 	local s = {
@@ -355,5 +365,295 @@ return function(test: any, eq: any, close: any, config: any)
 		if winRate(flat(100)) <= winRate(flat(0)) then
 			error("IV alto deveria ganhar mais")
 		end
+	end)
+	-- Lançamento ------------------------------------------------------------------
+
+	local DAY = 86400
+	-- 2026-12-07 (segunda-feira) 00:00 UTC.
+	local MONDAY = 1796601600
+
+	test("missões: 3 diárias + 3 semanais, reset por UTC, sem repetir", function()
+		eq(os.date("!%w", MONDAY), "1", "a âncora é segunda-feira")
+		local data: any = { coins = 0 }
+		local rng = RNG.makeStream(5)
+		eq(Quests.ensure(data, config, MONDAY + 3600, rng), true, "primeiro sorteio")
+		eq(#data.missions.daily.list, 3, "3 diárias")
+		eq(#data.missions.weekly.list, 3, "3 semanais")
+		local ids = {}
+		for _, entry in data.missions.daily.list do
+			eq(ids[entry.id], nil, "sem repetir")
+			ids[entry.id] = true
+		end
+		eq(Quests.ensure(data, config, MONDAY + DAY - 1, rng), false, "mesmo dia UTC")
+		local weekBefore = data.missions.weekly.period
+		Quests.ensure(data, config, MONDAY + DAY, rng)
+		eq(data.missions.daily.period, Quests.dayOf(MONDAY + DAY), "diárias trocaram à 00:00 UTC")
+		eq(data.missions.weekly.period, weekBefore, "semana continua")
+		Quests.ensure(data, config, MONDAY + 7 * DAY, rng)
+		if data.missions.weekly.period == weekBefore then
+			error("semanais deveriam trocar na segunda 00:00 UTC")
+		end
+		eq(Quests.secondsLeft("daily", MONDAY + 3600), DAY - 3600, "tempo até o reset diário")
+		eq(
+			Quests.secondsLeft("weekly", MONDAY + 3600),
+			7 * DAY - 3600,
+			"tempo até o reset semanal"
+		)
+	end)
+
+	test("missões: progresso, resgate único e reroll grátis depois pago", function()
+		local data: any = {
+			coins = 0,
+			charges = {},
+			missions = {
+				daily = {
+					period = Quests.dayOf(MONDAY),
+					rerolls = 0,
+					list = {
+						{ id = "d_capture_3", progress = 0, claimed = false },
+						{ id = "d_hatch_3", progress = 0, claimed = false },
+						{ id = "d_battle_10", progress = 0, claimed = false },
+					},
+				},
+				weekly = { period = Quests.weekOf(MONDAY), rerolls = 0, list = {} },
+			},
+		}
+		eq(Quests.claim(data, config, "daily", "d_capture_3"), "not_done", "incompleta")
+		Quests.track(data, config, "capture", 2)
+		local done = Quests.track(data, config, "capture", 5)
+		eq(#done, 1, "avisa ao completar")
+		eq(data.missions.daily.list[1].progress, 3, "progresso tem teto na meta")
+		local denial, text = Quests.claim(data, config, "daily", "d_capture_3")
+		eq(denial, nil, "resgata")
+		eq(data.coins, 200, "recompensa em moedas")
+		if text == "" then
+			error("texto da recompensa vazio")
+		end
+		eq(Quests.claim(data, config, "daily", "d_capture_3"), "claimed", "só uma vez")
+		eq(Quests.rerollCost(data, config, "daily"), 0, "1º reroll grátis")
+		local rng = RNG.makeStream(3)
+		eq(Quests.reroll(data, config, "daily", "d_hatch_3", rng), nil, "troca")
+		eq(
+			Quests.reroll(data, config, "daily", "d_capture_3", rng),
+			"done",
+			"não troca concluída"
+		)
+		local paid = Quests.rerollCost(data, config, "daily")
+		eq(paid, config.Missions.reroll.cost.daily, "2º reroll pago")
+		local target = data.missions.daily.list[3].id
+		eq(Quests.reroll(data, config, "daily", target, rng), "coins", "sem moedas")
+		data.coins = paid
+		eq(Quests.reroll(data, config, "daily", target, rng), nil, "pago")
+		eq(data.coins, 0, "cobrou o reroll")
+		local seen = {}
+		for _, entry in data.missions.daily.list do
+			eq(seen[entry.id], nil, "reroll não repete missão")
+			seen[entry.id] = true
+		end
+	end)
+
+	test("login: sequência de 7 dias, perde um dia volta ao 1, capa no 7º", function()
+		local data: any = { coins = 0, charges = {}, eggTokens = {}, cosmetics = {} }
+		local day = MONDAY + 600
+		for expected = 1, 7 do
+			local streak = Quests.login(data, config, day)
+			eq(streak, expected, `dia {expected}`)
+			eq(Quests.login(data, config, day + 3600), nil, "mesmo dia não repete")
+			day += DAY
+		end
+		eq(table.find(data.cosmetics, "capa_constancia") ~= nil, true, "capa no 7º dia")
+		eq(data.charges.carga_mestra, 1, "carga mestra no 7º dia")
+		eq(Quests.login(data, config, day), 1, "depois do 7º recomeça")
+		eq(Quests.login(data, config, day + 3 * DAY), 1, "pulou dias: volta ao 1")
+		local coinsBefore = data.coins
+		-- 2ª capa vira moedas.
+		local again: any = { coins = 0, cosmetics = { "capa_constancia" }, charges = {} }
+		again.login = { lastDay = Quests.dayOf(MONDAY) - 1, streak = 6 }
+		Quests.login(again, config, MONDAY)
+		eq(again.coins, config.Missions.cosmeticFallbackCoins, "capa repetida vira moedas")
+		eq(coinsBefore >= 0, true, "ok")
+	end)
+
+	test("Slimedex: recompensa por elemento e por completar tudo", function()
+		local data: any = { coins = 0, maxSlots = 25, dex = {}, cosmetics = {}, charges = {} }
+		eq(Dex.claim(data, config, "Fogo"), "incomplete", "faltam espécies")
+		for _, definition in config.Slimes do
+			if definition.elementId == "Fogo" then
+				data.dex[definition.id] = true
+			end
+		end
+		local denial = Dex.claim(data, config, "Fogo")
+		eq(denial, nil, "completo")
+		eq(data.maxSlots, 25 + config.DexRewards.slotsPerElement, "slot extra na bolsa")
+		eq(table.find(data.cosmetics, "rastro_dex_fogo") ~= nil, true, "cosmético do elemento")
+		eq(table.find(data.titles, config.DexRewards.titles.Fogo) ~= nil, true, "título")
+		eq(Dex.claim(data, config, "Fogo"), "claimed", "só uma vez")
+		eq(Dex.claim(data, config, "Nada"), "unknown", "elemento inválido")
+		eq(Dex.claim(data, config, "complete"), "incomplete", "falta tudo")
+		for _, definition in config.AllSlimes do
+			data.dex[definition.id] = true
+		end
+		eq(Dex.claim(data, config, "complete"), nil, "Slimedex completa")
+		eq(table.find(data.cosmetics, "coroa_slimedex") ~= nil, true, "coroa")
+		local rows = Dex.rows(data, config)
+		eq(#rows, #config.Elements + 1, "uma linha por elemento + completa")
+	end)
+
+	test("códigos: uso único, expiração e texto normalizado", function()
+		local data: any = { coins = 0, charges = {} }
+		local now = 1796000000
+		eq(Codes.redeem(data, config, "  slime-fofo! ", now), nil, "normaliza")
+		eq(data.coins, 500, "recompensa")
+		eq(Codes.redeem(data, config, "SLIMEFOFO", now), "used", "uso único por conta")
+		eq(Codes.redeem(data, config, "NAOEXISTE", now), "unknown", "desconhecido")
+		eq(Codes.redeem(data, config, "", now), "invalid", "vazio")
+		eq(Codes.redeem(data, config, string.rep("A", 500), now), "invalid", "gigante")
+		eq(Codes.redeem(data, config, "lancamento", 1798761600), "expired", "expirado")
+		eq(Codes.redeem(data, config, "lancamento", 1798761599), nil, "um segundo antes vale")
+	end)
+
+	test("gamepasses: sorte, moedas, VIP, 4º acompanhante e espaço extra uma vez só", function()
+		local data: any =
+			{ coins = 0, maxSlots = 25, shelfSlots = 3, shelf = { "", "", "" }, cosmetics = {} }
+		eq(Passes.luckMultiplier(data, config), 1, "sem passe")
+		eq(Passes.teamSize(data, config), config.Combat.teamSize, "time padrão")
+		eq(Passes.grant(data, config, "sorte_x2"), true, "sorte")
+		eq(Passes.luckMultiplier(data, config), 2, "sorte x2")
+		Passes.grant(data, config, "moedas_x2")
+		Passes.grant(data, config, "vip")
+		close(Passes.coinMultiplier(data, config), 2.2, 1e-9, "moedas x2 e VIP +10%")
+		eq(Passes.isVip(data, config), true, "VIP")
+		eq(table.find(data.cosmetics, "faixa_vip") ~= nil, true, "faixa VIP")
+		Passes.grant(data, config, "acompanhante_4")
+		eq(Passes.teamSize(data, config), config.Combat.teamSize + 1, "4º acompanhante")
+		eq(Passes.grant(data, config, "espaco_extra"), true, "espaço")
+		eq(Passes.grant(data, config, "espaco_extra"), false, "não aplica duas vezes")
+		eq(data.maxSlots, 55, "+30 na bolsa")
+		eq(data.shelfSlots, 5, "+2 frascos")
+		eq(#data.shelf, 5, "prateleira cresceu")
+		eq(Passes.shelfMax(data, config), config.Showcase.maxSlots + 2, "teto da prateleira")
+		-- O sanitize respeita o teto maior.
+		data.inventory = {}
+		data.shelfSlots = config.Showcase.maxSlots + 2
+		ProfileData.sanitize(data, config, Passes.teamSize(data, config))
+		eq(data.shelfSlots, config.Showcase.maxSlots + 2, "sanitize não corta o bônus")
+		eq(Passes.grant(data, config, "nao_existe"), false, "passe desconhecido")
+	end)
+
+	test("produtos da rodada 6: oferta única, moedas, treino turbo e id 0 ignorado", function()
+		local OPTIONS = { historyLimit = 50, boostCapSeconds = 3600 }
+		eq(Receipts.findProduct({ { id = "x", productId = 0 } }, 0), nil, "id 0 nunca casa")
+		local data: any = { coins = 0, charges = {} }
+		local starter = config.devProductsById.pacote_inicial
+		eq(
+			Receipts.apply(data, "s1", starter.productId, config.DevProducts, 0, OPTIONS),
+			"granted",
+			"1ª"
+		)
+		eq(data.coins, starter.coins, "moedas do pacote")
+		eq(data.charges.carga_super, 3, "cargas do pacote")
+		eq(
+			Receipts.apply(data, "s1", starter.productId, config.DevProducts, 0, OPTIONS),
+			"duplicate",
+			"mesmo recibo"
+		)
+		Receipts.apply(data, "s2", starter.productId, config.DevProducts, 0, OPTIONS)
+		eq(data.charges.carga_super, 3, "oferta única não repete as cargas")
+		eq(data.coins, starter.coins + starter.onceFallbackCoins, "recibo extra vira moedas")
+		local turbo = config.devProductsById.treino_turbo
+		Receipts.applyProduct(data, "t1", turbo, 0, OPTIONS)
+		eq(data.trainingCredits, 1, "crédito de treino")
+		local coinsBefore = data.coins
+		Receipts.applyProduct(data, "m1", config.devProductsById.moedas_m, 0, OPTIONS)
+		eq(data.coins, coinsBefore + 20000, "pacote de moedas")
+		for _, product in config.DevProducts do
+			if Receipts.describe(product, config.chargesById, config.cosmeticsById) == "" then
+				error(`produto sem descrição: {product.id}`)
+			end
+		end
+	end)
+
+	test("recompensa padrão entrega tudo e descreve sem mexer no perfil", function()
+		local data: any = { coins = 10, charges = {}, eggTokens = {}, cosmetics = {}, maxSlots = 5 }
+		local reward = {
+			coins = 5,
+			charges = { carga_boa = 2 },
+			eggTokens = { ovo_clareira = 1 },
+			cosmeticId = "rastro_dex_fogo",
+			slots = 2,
+			title = "Teste",
+			trainingCredits = 1,
+		}
+		local text, coins = Rewards.grant(data, config, reward)
+		eq(coins, 5, "moedas")
+		eq(data.coins, 15, "somou")
+		eq(data.charges.carga_boa, 2, "cargas")
+		eq(data.eggTokens.ovo_clareira, 1, "ovo")
+		eq(data.maxSlots, 7, "slots")
+		eq(data.trainingCredits, 1, "treino")
+		if Rewards.describe(config, reward) ~= text then
+			error("descrição deveria bater com o texto entregue")
+		end
+	end)
+
+	test(
+		"migração: save antigo ganha IV, campos novos e versão; futuro não é tocado",
+		function()
+			local old: any = {
+				coins = 5,
+				inventory = { slime("u1", "slime_fogo_01"), slime("u2", "slime_agua_01") },
+				quarantine = { { uid = "q1", slimeId = "sumiu" } },
+			}
+			local notes = Migrations.run(old, config, 0)
+			eq(#notes, Migrations.CURRENT - 1, "aplicou todos os passos")
+			eq(old.dataVersion, Migrations.CURRENT, "versão gravada")
+			for _, s in old.inventory do
+				if Potential.clean(s.ivs) == nil then
+					error("slime antigo sem IV")
+				end
+			end
+			eq(type(old.quarantine[1].ivs), "table", "quarentena também ganha IV")
+			local ivsBefore = old.inventory[1].ivs.atk
+			eq(#Migrations.run(old, config, 0), 0, "rodar de novo não faz nada")
+			eq(old.inventory[1].ivs.atk, ivsBefore, "IV estável")
+			eq(type(old.missions), "table", "campos da rodada 6")
+			local future: any = { dataVersion = Migrations.CURRENT + 1, inventory = {} }
+			eq(Migrations.isFromFuture(future), true, "save do futuro")
+			eq(#Migrations.run(future, config, 0), 0, "não mexe")
+			-- Sanitize conserta IV quebrado sem perder o slime.
+			local broken: any = {
+				coins = 0,
+				inventory = { slime("b1", "slime_fogo_01", { ivs = { hp = "x" } }) },
+			}
+			ProfileData.sanitize(broken, config, 3)
+			eq(Potential.clean(broken.inventory[1].ivs) ~= nil, true, "IV refeito")
+		end
+	)
+
+	test("IV atravessa fusão, incubadora e troca", function()
+		local a = slime(
+			"a",
+			"slime_fogo_01",
+			{ ivs = { hp = 90, atk = 10, def = 10, spAtk = 10, spDef = 10, spd = 10 } }
+		)
+		local b = slime(
+			"b",
+			"slime_fogo_01",
+			{ ivs = { hp = 10, atk = 95, def = 10, spAtk = 10, spDef = 10, spd = 10 } }
+		)
+		local data: any =
+			{ coins = 1000000, inventory = { a, b }, team = {}, shelf = {}, fusionCredits = {} }
+		local result = Fusion.apply(data, config, "a", "b", "coins", 0)
+		eq(result.ivs.hp, 90, "maior HP")
+		eq(result.ivs.atk, 95, "maior ATQ")
+		eq(#data.inventory, 1, "consumiu o parceiro")
+		-- Incubadora: filhote nasce com IV herdado.
+		local p1 = slime("p1", "slime_fogo_01", { ivs = flat(99) })
+		local p2 = slime("p2", "slime_agua_01", { ivs = flat(99) })
+		local breed: any = { coins = 1000000, inventory = { p1, p2 }, maxSlots = 25 }
+		Breeding.start(breed, config, "p1", "p2", 0)
+		local denial, child = Breeding.collect(breed, config, 10 ^ 9, fixed(0.99), "c1")
+		eq(denial, nil, "coletou")
+		eq(child.ivs.hp, 100, "herança passou de 90 e chegou a 100")
 	end)
 end

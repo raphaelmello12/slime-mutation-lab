@@ -32,4 +32,10 @@ return Index.build({
 	WorldEvents = require("../src/shared/Config/WorldEvents"),
 	Nicknames = require("../src/shared/Config/Nicknames"),
 	Potential = require("../src/shared/Config/Potential"),
+	Missions = require("../src/shared/Config/Missions"),
+	DexRewards = require("../src/shared/Config/DexRewards"),
+	Trainers = require("../src/shared/Config/Trainers"),
+	Monetization = require("../src/shared/Config/Monetization"),
+	Badges = require("../src/shared/Config/Badges"),
+	Leaderboards = require("../src/shared/Config/Leaderboards"),
 })

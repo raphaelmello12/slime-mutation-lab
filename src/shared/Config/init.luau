@@ -34,4 +34,10 @@ return Index.build({
 	WorldEvents = require(script.WorldEvents),
 	Nicknames = require(script.Nicknames),
 	Potential = require(script.Potential),
+	Missions = require(script.Missions),
+	DexRewards = require(script.DexRewards),
+	Trainers = require(script.Trainers),
+	Monetization = require(script.Monetization),
+	Badges = require(script.Badges),
+	Leaderboards = require(script.Leaderboards),
 })

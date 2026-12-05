@@ -20,6 +20,7 @@ end
 
 local Inventory = loadSibling("Inventory")
 local Power = loadSibling("Power")
+local Potential = loadSibling("Potential")
 
 local Fusion = {}
 
@@ -249,6 +250,8 @@ function Fusion.apply(
 	a.auraId = bestAura(config, a.auraId or "", b.auraId or "")
 	a.mutations = bestMutation(config, { a.mutations or {}, b.mutations or {} })
 	a.level = math.max(a.level or 1, b.level or 1)
+	-- Rodada 6: o resultado fica com o MAIOR IV de cada atributo.
+	a.ivs = Potential.mergeMax(a, b)
 	a.obtainedAt = math.min(a.obtainedAt or 0, b.obtainedAt or 0)
 	a.inFlask = a.inFlask == true or b.inFlask == true
 	if now ~= nil and type(config.Trading) == "table" then

@@ -26,12 +26,16 @@ local function slime(uid: string, slimeId: string?, inFlask: boolean?): any
 end
 
 return function(test, eq, close, config)
+	-- Rodada 6: ids reais saem da config (placeholders viram ids fictícios no run_tests).
+	local SUPER = config.devProductsById.pacote_cargas_super.productId
+	local MESTRA = config.devProductsById.pacote_cargas_mestras.productId
+	local POCAO = config.devProductsById.pocao_sorte.productId
 	test("recibo credita uma vez por PurchaseId", function()
 		local data: any = { charges = { carga_super = 1 } }
-		local first = Receipts.apply(data, "compra-1", 1001, config.DevProducts, 100, OPTIONS)
+		local first = Receipts.apply(data, "compra-1", SUPER, config.DevProducts, 100, OPTIONS)
 		eq(first, "granted", "primeira entrega")
 		eq(data.charges.carga_super, 6, "5 cargas super")
-		local again = Receipts.apply(data, "compra-1", 1001, config.DevProducts, 100, OPTIONS)
+		local again = Receipts.apply(data, "compra-1", SUPER, config.DevProducts, 100, OPTIONS)
 		eq(again, "duplicate", "mesmo recibo")
 		eq(data.charges.carga_super, 6, "não credita de novo")
 	end)
@@ -44,14 +48,14 @@ return function(test, eq, close, config)
 			"produto"
 		)
 		eq(data.purchaseHistory, nil, "não grava histórico")
-		local empty = Receipts.apply(data, "", 1001, config.DevProducts, 0, OPTIONS)
+		local empty = Receipts.apply(data, "", SUPER, config.DevProducts, 0, OPTIONS)
 		eq(empty, "bad_receipt", "id vazio")
 	end)
 
 	test("histórico de recibos tem teto", function()
 		local data: any = {}
 		for index = 1, 5 do
-			Receipts.apply(data, `c{index}`, 1002, config.DevProducts, 0, OPTIONS)
+			Receipts.apply(data, `c{index}`, MESTRA, config.DevProducts, 0, OPTIONS)
 		end
 		eq(#data.purchaseHistory, 3, "teto")
 		eq(data.purchaseHistory[1], "c5", "mais novo primeiro")
@@ -60,12 +64,12 @@ return function(test, eq, close, config)
 
 	test("poção de sorte tem prazo e teto", function()
 		local data: any = {}
-		Receipts.apply(data, "p1", 1003, config.DevProducts, 1000, OPTIONS)
+		Receipts.apply(data, "p1", POCAO, config.DevProducts, 1000, OPTIONS)
 		eq(data.luckBoostUntil, 1000 + 900, "15 min")
 		eq(Boosts.luckMultiplier(1, data.luckBoostUntil, data.luckBoostBonus, 1500), 2, "ativa")
 		eq(Boosts.luckMultiplier(1, data.luckBoostUntil, data.luckBoostBonus, 1900), 1, "acabou")
 		for index = 2, 10 do
-			Receipts.apply(data, `p{index}`, 1003, config.DevProducts, 1000, OPTIONS)
+			Receipts.apply(data, `p{index}`, POCAO, config.DevProducts, 1000, OPTIONS)
 		end
 		eq(data.luckBoostUntil, 1000 + 3600, "teto de 1 h no teste")
 		eq(Boosts.remaining(data.luckBoostUntil, 1000), 3600, "restante")

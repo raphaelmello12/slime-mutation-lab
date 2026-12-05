@@ -461,4 +461,95 @@ local Cosmetics: { CosmeticDef } = {
 	}),
 }
 
+-- Rodada 6: recompensas (source "recompensa"; não se vendem nem caem em luta).
+-- Um rastro por elemento ao completar o elemento na Slimedex, a coroa da
+-- Slimedex completa, a capa do 7º dia de login e a faixa VIP.
+local ELEMENT_TRAILS: { any } = {
+	{ "Normal", "Normal", { 214, 214, 200 } },
+	{ "Fogo", "Fogo", { 255, 120, 70 } },
+	{ "Agua", "Água", { 80, 160, 255 } },
+	{ "Planta", "Planta", { 110, 210, 100 } },
+	{ "Eletrico", "Elétrico", { 255, 220, 60 } },
+	{ "Gelo", "Gelo", { 170, 235, 255 } },
+	{ "Lutador", "Lutador", { 200, 90, 70 } },
+	{ "Veneno", "Veneno", { 170, 90, 210 } },
+	{ "Terra", "Terra", { 200, 160, 90 } },
+	{ "Voador", "Voador", { 170, 190, 255 } },
+	{ "Psiquico", "Psíquico", { 255, 110, 170 } },
+	{ "Inseto", "Inseto", { 170, 200, 60 } },
+	{ "Pedra", "Pedra", { 160, 140, 110 } },
+	{ "Fantasma", "Fantasma", { 120, 100, 170 } },
+	{ "Dragao", "Dragão", { 110, 80, 230 } },
+	{ "Sombrio", "Sombrio", { 90, 80, 90 } },
+	{ "Metal", "Metal", { 180, 185, 200 } },
+	{ "Fada", "Fada", { 255, 170, 220 } },
+}
+for _, entry in ELEMENT_TRAILS do
+	local elementId, name, color = entry[1], entry[2], entry[3]
+	table.insert(
+		Cosmetics,
+		item({
+			id = `rastro_dex_{string.lower(elementId)}`,
+			displayName = `Rastro {name}`,
+			slot = "rastro",
+			source = "recompensa",
+			description = `Prêmio por completar o elemento {name} na Slimedex.`,
+			trail = {
+				color0 = color,
+				color1 = WHITE,
+				lifetime = 0.7,
+				width = 0.55,
+				sparkles = true,
+			},
+		})
+	)
+end
+
+table.insert(
+	Cosmetics,
+	item({
+		id = "coroa_slimedex",
+		displayName = "Coroa da Slimedex",
+		slot = "cabeca",
+		source = "recompensa",
+		description = "Só para quem completou a Slimedex inteira.",
+		parts = join(
+			{ part("VCylinder", { 0.7, 0.12, 0.7 }, { 0, 0.5, 0 }, GOLD, "Neon") },
+			ring(6, 0.3, 0.64, "Wedge", { 0.12, 0.22, 0.12 }, { 120, 220, 255 }, "Neon")
+		),
+	})
+)
+table.insert(
+	Cosmetics,
+	item({
+		id = "capa_constancia",
+		displayName = "Capa da Constância",
+		slot = "costas",
+		source = "recompensa",
+		description = "Prêmio do 7º dia seguido de login.",
+		parts = {
+			part("Block", { 0.9, 0.8, 0.06 }, { 0, -0.05, 0.62 }, { 60, 170, 255 }, nil, {
+				-12,
+				0,
+				0,
+			}),
+			part("Ball", { 0.16 }, { 0, 0.3, 0.6 }, GOLD, "Neon"),
+		},
+	})
+)
+table.insert(
+	Cosmetics,
+	item({
+		id = "faixa_vip",
+		displayName = "Faixa VIP",
+		slot = "cabeca",
+		source = "recompensa",
+		description = "Para quem tem o passe VIP.",
+		parts = {
+			part("VCylinder", { 1.0, 0.1, 1.0 }, { 0, 0.32, 0 }, GOLD, "Neon"),
+			part("Ball", { 0.2 }, { 0, 0.36, -0.5 }, { 255, 80, 120 }, "Neon"),
+		},
+	})
+)
+
 return Cosmetics
