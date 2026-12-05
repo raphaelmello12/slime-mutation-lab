@@ -8,6 +8,8 @@
 --   StudioDebug:Invoke("event", { id = "chuva_meteoros", seconds = 120 })  (id "" encerra)
 --   StudioDebug:Invoke("offline", { seconds = 3600 })  (simula 1 h fora: frascos pendentes)
 --   StudioDebug:Invoke("incubatorReady")  (ovo da incubadora fica pronto)
+--   StudioDebug:Invoke("json", { keys = { "missions", "login" } })  (lê campos do perfil)
+--   StudioDebug:Invoke("patch", { fields = { coins = 5000 } })  (troca campos de topo)
 
 local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
@@ -99,6 +101,20 @@ local function handle(command: string, args: any): any
 			data.incubator.readyAt = os.time()
 		end
 		Remotes.push(player, nil)
+	elseif command == "json" then
+		-- Rodada 6: devolve campos do perfil em JSON ({ keys = { "missions", ... } }).
+		local subset = {}
+		for _, key in args.keys or {} do
+			subset[key] = data[key]
+		end
+		return HttpService:JSONEncode(subset)
+	elseif command == "patch" then
+		-- Rodada 6: troca campos de topo do perfil ({ fields = { coins = 10, training = {...} } }).
+		for key, value in args.fields or {} do
+			data[key] = value
+		end
+		Remotes.push(player, nil)
+		return "ok"
 	end
 	local lines = { `moedas {data.coins}` }
 	for index, slime in data.inventory do

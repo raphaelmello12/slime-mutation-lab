@@ -42,7 +42,7 @@ local Hud = {}
 
 local GUN_NAME = "Pistola de Vácuo"
 local TOAST_SECONDS = 6
-local MENU_COLUMNS = 3
+-- Colunas do menu: 3 no PC; 4 no toque (grade mais baixa, não cobre a Bolsa).
 
 -- Título (chave do Locale) e módulo de cada painel. `menu` = chave do botão.
 local PANELS: { [string]: { title: string, menu: string, module: any } } = {
@@ -100,13 +100,16 @@ function Hud.mount(remotes: any)
 	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	gui.Parent = playerGui
 
-	-- Responsivo: escala pela altura da tela (celular deitado ~0,7; TV/console ~1,25).
+	-- Responsivo: escala pela altura da tela (celular deitado ~0,85; TV/console ~1,25).
+	local touchOnly = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
 	local scale = Instance.new("UIScale")
 	scale.Parent = gui
 	local function rescale()
 		local camera = Workspace.CurrentCamera
 		local viewport = if camera ~= nil then camera.ViewportSize else Vector2.new(1280, 760)
-		scale.Scale = math.clamp(viewport.Y / 760, 0.62, 1.3)
+		-- Toque: mínimo maior para os botões ficarem com ~40 px de altura.
+		local minimum = if touchOnly then 0.85 else 0.62
+		scale.Scale = math.clamp(viewport.Y / 760, minimum, 1.3)
 	end
 	rescale()
 	if Workspace.CurrentCamera ~= nil then
@@ -114,7 +117,7 @@ function Hud.mount(remotes: any)
 			:GetPropertyChangedSignal("ViewportSize")
 			:Connect(rescale)
 	end
-	local touch = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
+	local touch = touchOnly
 
 	-- Topo: status.
 	local top = Ui.frame(gui, "Status", Ui.COLORS.header)
@@ -162,10 +165,8 @@ function Hud.mount(remotes: any)
 	menu.AnchorPoint = Vector2.new(0, 1)
 	menu.Position = UDim2.new(0, 12, 1, -12)
 	local cellHeight = if touch then 42 else 36
-	menu.Size = UDim2.fromOffset(
-		MENU_COLUMNS * 86,
-		math.ceil(#MENU_ORDER / MENU_COLUMNS) * (cellHeight + 5)
-	)
+	local columns = if touch then 4 else 3
+	menu.Size = UDim2.fromOffset(columns * 88, math.ceil(#MENU_ORDER / columns) * (cellHeight + 5))
 	local grid = Instance.new("UIGridLayout")
 	grid.CellSize = UDim2.fromOffset(82, cellHeight)
 	grid.CellPadding = UDim2.fromOffset(6, 6)
@@ -183,8 +184,8 @@ function Hud.mount(remotes: any)
 
 	local panelTitle = Ui.label(panel, "", 20, Ui.COLORS.accent)
 	panelTitle.Font = Enum.Font.GothamBold
-	panelTitle.Position = UDim2.fromOffset(14, 10)
-	panelTitle.Size = UDim2.new(1, -80, 0, 28)
+	panelTitle.Position = UDim2.fromOffset(94, 10)
+	panelTitle.Size = UDim2.new(1, -106, 0, 28)
 
 	local body = Instance.new("ScrollingFrame")
 	body.Name = "Conteudo"
@@ -252,8 +253,8 @@ function Hud.mount(remotes: any)
 			setPanel(nil)
 		end
 	)
-	closeButton.AnchorPoint = Vector2.new(1, 0)
-	closeButton.Position = UDim2.new(1, -12, 0, 10)
+	-- No canto esquerdo: o canto direito fica sob a lista de jogadores do Roblox.
+	closeButton.Position = UDim2.fromOffset(12, 10)
 
 	local menuButtons: { [string]: TextButton } = {}
 	for index, key in MENU_ORDER do
@@ -268,6 +269,7 @@ function Hud.mount(remotes: any)
 		)
 		menuButton.LayoutOrder = index
 		menuButton.TextSize = if touch then 14 else 13
+		menuButton.Name = `Menu_{key}`
 		menuButtons[key] = menuButton
 	end
 	local function relabel()

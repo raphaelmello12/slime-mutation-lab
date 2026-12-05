@@ -256,7 +256,7 @@ local function onTrainerWin(player: Player, trainer: any): string
 	if first then
 		BadgeAwards.award(player, data, trainer.id)
 		Remotes.push(player, nil)
-		return `{trainer.displayName}: "{trainer.defeatLine}" Insígnia {trainer.badgeName}! Prêmio: {text}.`
+		return `{trainer.displayName}: "{trainer.defeatLine}" {trainer.badgeName} conquistada! Prêmio: {text}.`
 	end
 	Remotes.push(player, nil)
 	return `Revanche vencida contra {trainer.displayName}! Prêmio: {text}.`

@@ -110,7 +110,7 @@ local function badgeRows(data: any, config: any): { any }
 	for _, trainer in config.Trainers do
 		table.insert(rows, {
 			id = trainer.id,
-			name = `Insígnia {trainer.badgeName}`,
+			name = trainer.badgeName,
 			description = `Vença {trainer.displayName} ({trainer.title}).`,
 			earnedAt = if type(owned[trainer.id]) == "number" then owned[trainer.id] else 0,
 			trainer = true,

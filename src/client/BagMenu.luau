@@ -36,7 +36,7 @@ local function signature(state: any): string
 			)}`
 		)
 	end
-	return table.concat(parts, "|")
+	return `{tostring(state.teamSize)}#` .. table.concat(parts, "|")
 end
 
 local function sorted(inventory: { any }): { any }
@@ -227,7 +227,7 @@ function BagMenu.render(state: any)
 	if state.teamExplicit ~= true then
 		local tip = Ui.paragraph(
 			scroll,
-			"Sem escolha: os primeiros slimes acompanham e lutam. Use Acompanhar para escolher até 3.",
+			`Sem escolha: os primeiros slimes acompanham e lutam. Use Acompanhar para escolher até {teamSize}.`,
 			11,
 			Ui.COLORS.muted
 		)

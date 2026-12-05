@@ -28,7 +28,7 @@ local Monetization = {
 		{
 			id = "vip",
 			displayName = "VIP",
-			description = "Tag VIP, sala VIP no laboratório, +10% de moedas e a Faixa VIP.",
+			description = "Tag VIP, Sala VIP ao lado do laboratório, +10% de moedas e a Faixa VIP.",
 			gamePassId = 0,
 			robuxLabel = 299,
 			coinBonus = 0.1,

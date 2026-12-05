@@ -146,7 +146,7 @@ local STRINGS: { [string]: { pt: string, en: string } } = {
 		pt = "Um treinador por bioma, perto da entrada. Vença na ordem para ganhar as insígnias.",
 		en = "One trainer per biome, near the entrance. Beat them in order to earn the badges.",
 	},
-	["profile.badgeWon"] = { pt = "Insígnia {badge}", en = "{badge} Badge" },
+	["profile.badgeWon"] = { pt = "{badge} conquistada", en = "{badge} earned" },
 	["profile.locked"] = {
 		pt = "Vença o treinador anterior primeiro",
 		en = "Beat the previous trainer first",
