@@ -8,8 +8,9 @@
 --
 -- Bônus por estrela (linear): ATK e HP × (1 + statPerStar × estrelas).
 -- Custo em moedas: baseCost da raridade × estrela de destino.
---   Ex.: Comum 500 → 0→1 = 500, 4→5 = 2500. Um 5★ Comum soma 28.500 moedas.
--- Bases na proporção 1 : 1,5 : 3 : 4 : 6 : 12 (Comum..Mítico).
+--   Ex. do pedido: Comum 500 → 0→1 = 500, 4→5 = 2500. Rodada 4 afinou a base
+--   para 1000 (o dobro) pela simulação: Comum 0→1 = 1000, 4→5 = 5000; um 5★
+--   Comum soma 57.000 moedas. Bases na proporção 1 : 1,5 : 3 : 4 : 6 : 12.
 --
 -- Resultado: fica o slime escolhido primeiro (uid dele), com o MELHOR dos dois
 -- em aura (maior `rank` em Auras), mutação (maior `rank`), nível (maior) e o
@@ -42,40 +43,40 @@ export type RobuxBracket = {
 local Fusion = {
 	maxStars = 5,
 	byRarity = {
-		Comum = { statPerStar = 0.02, baseCost = 500 },
-		Incomum = { statPerStar = 0.04, baseCost = 750 },
-		Raro = { statPerStar = 0.06, baseCost = 1500 },
-		Epico = { statPerStar = 0.08, baseCost = 2000 },
-		Lendario = { statPerStar = 0.10, baseCost = 3000 },
-		Mitico = { statPerStar = 0.15, baseCost = 6000 },
+		Comum = { statPerStar = 0.02, baseCost = 1000 },
+		Incomum = { statPerStar = 0.04, baseCost = 1500 },
+		Raro = { statPerStar = 0.06, baseCost = 3000 },
+		Epico = { statPerStar = 0.08, baseCost = 4000 },
+		Lendario = { statPerStar = 0.10, baseCost = 6000 },
+		Mitico = { statPerStar = 0.15, baseCost = 12000 },
 	} :: { [string]: RarityFusion },
 	-- Em ordem crescente de maxCoins.
 	robuxBrackets = {
 		{
 			id = "fusao_p",
 			displayName = "Fusão P",
-			maxCoins = 1500,
+			maxCoins = 2500,
 			productKey = "fusao_robux_p",
 			robuxLabel = "25 R$",
 		},
 		{
 			id = "fusao_m",
 			displayName = "Fusão M",
-			maxCoins = 4000,
+			maxCoins = 6000,
 			productKey = "fusao_robux_m",
 			robuxLabel = "49 R$",
 		},
 		{
 			id = "fusao_g",
 			displayName = "Fusão G",
-			maxCoins = 10000,
+			maxCoins = 15000,
 			productKey = "fusao_robux_g",
 			robuxLabel = "99 R$",
 		},
 		{
 			id = "fusao_xg",
 			displayName = "Fusão XG",
-			maxCoins = 30000,
+			maxCoins = 60000,
 			productKey = "fusao_robux_xg",
 			robuxLabel = "199 R$",
 		},

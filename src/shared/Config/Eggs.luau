@@ -22,7 +22,9 @@ local Eggs: { EggDef } = {
 	{
 		id = "ovo_clareira",
 		displayName = "Ovo da Clareira",
-		cost = 50,
+		-- Rodada 4: 50 → 300 (cada Comum do ovo custa ~2.200 moedas por cópia;
+		-- ovo é fonte secundária de cópias, captura é a principal).
+		cost = 300,
 		zoneId = "clareira",
 		loot = {
 			{ slimeId = "slime_normal_01", weight = 1 },

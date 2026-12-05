@@ -103,6 +103,7 @@ local function applyOffline(profile: any)
 	if type(lastSeen) == "number" and lastSeen > 0 and now > lastSeen then
 		local elapsed = Income.cappedSeconds(now - lastSeen, Constants.OFFLINE_CAP_SECONDS)
 		local rate = Income.perSecond(data.inventory, Config.slimesById, Config.mutationsById)
+			* Constants.OFFLINE_INCOME_FACTOR
 		local whole, remainder = Income.grant(data.coinRemainder or 0, rate, elapsed)
 		data.coinRemainder = remainder
 		data.coins += whole

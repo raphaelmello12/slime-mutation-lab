@@ -2,7 +2,8 @@
 
 -- 72 slimes placeholder, 4 por elemento. Nomes são gerados de propósito:
 -- o designer troca displayName sem mudar o id.
--- baseIncome é moeda por segundo. baseStats entram no Poder e na batalha,
+-- baseIncome é moeda por segundo (rodada 4: ÷200 para a economia caber nos
+-- preços de ovo, fusão, carga e cosmético; ver NOTES-RODADA-4). baseStats entram no Poder e na batalha,
 -- antes do nível, da raridade e das mutações.
 -- slime_fada_04 não está em ovo nenhum: só cai do chefe (não é pago).
 
@@ -28,7 +29,7 @@ local Slimes: { SlimeDef } = {
 		displayName = "Normal 1",
 		elementId = "Normal",
 		rarityId = "Comum",
-		baseIncome = 1,
+		baseIncome = 0.005,
 		baseStats = { hp = 40, atk = 10, def = 10, spd = 10 },
 	},
 	{
@@ -36,7 +37,7 @@ local Slimes: { SlimeDef } = {
 		displayName = "Normal 2",
 		elementId = "Normal",
 		rarityId = "Incomum",
-		baseIncome = 4,
+		baseIncome = 0.02,
 		baseStats = { hp = 56, atk = 13, def = 12, spd = 12 },
 	},
 	{
@@ -44,7 +45,7 @@ local Slimes: { SlimeDef } = {
 		displayName = "Normal 3",
 		elementId = "Normal",
 		rarityId = "Comum",
-		baseIncome = 1,
+		baseIncome = 0.005,
 		baseStats = { hp = 40, atk = 10, def = 10, spd = 10 },
 	},
 	{
@@ -52,7 +53,7 @@ local Slimes: { SlimeDef } = {
 		displayName = "Normal 4",
 		elementId = "Normal",
 		rarityId = "Epico",
-		baseIncome = 40,
+		baseIncome = 0.2,
 		baseStats = { hp = 108, atk = 23, def = 19, spd = 17 },
 	},
 	{
@@ -60,7 +61,7 @@ local Slimes: { SlimeDef } = {
 		displayName = "Fogo 1",
 		elementId = "Fogo",
 		rarityId = "Comum",
-		baseIncome = 1,
+		baseIncome = 0.005,
 		baseStats = { hp = 40, atk = 13, def = 9, spd = 11 },
 	},
 	{
@@ -68,7 +69,7 @@ local Slimes: { SlimeDef } = {
 		displayName = "Fogo 2",
 		elementId = "Fogo",
 		rarityId = "Incomum",
-		baseIncome = 4,
+		baseIncome = 0.02,
 		baseStats = { hp = 56, atk = 16, def = 11, spd = 13 },
 	},
 	{
@@ -76,7 +77,7 @@ local Slimes: { SlimeDef } = {
 		displayName = "Fogo 3",
 		elementId = "Fogo",
 		rarityId = "Comum",
-		baseIncome = 1,
+		baseIncome = 0.005,
 		baseStats = { hp = 40, atk = 13, def = 9, spd = 11 },
 	},
 	{
@@ -84,7 +85,7 @@ local Slimes: { SlimeDef } = {
 		displayName = "Fogo 4",
 		elementId = "Fogo",
 		rarityId = "Epico",
-		baseIncome = 40,
+		baseIncome = 0.2,
 		baseStats = { hp = 108, atk = 26, def = 18, spd = 18 },
 	},
 	{
@@ -92,7 +93,7 @@ local Slimes: { SlimeDef } = {
 		displayName = "Água 1",
 		elementId = "Agua",
 		rarityId = "Comum",
-		baseIncome = 1,
+		baseIncome = 0.005,
 		baseStats = { hp = 44, atk = 10, def = 11, spd = 9 },
 	},
 	{
@@ -100,7 +101,7 @@ local Slimes: { SlimeDef } = {
 		displayName = "Água 2",
 		elementId = "Agua",
 		rarityId = "Incomum",
-		baseIncome = 4,
+		baseIncome = 0.02,
 		baseStats = { hp = 60, atk = 13, def = 13, spd = 11 },
 	},
 	{
@@ -108,7 +109,7 @@ local Slimes: { SlimeDef } = {
 		displayName = "Água 3",
 		elementId = "Agua",
 		rarityId = "Comum",
-		baseIncome = 1,
+		baseIncome = 0.005,
 		baseStats = { hp = 44, atk = 10, def = 11, spd = 9 },
 	},
 	{
@@ -116,7 +117,7 @@ local Slimes: { SlimeDef } = {
 		displayName = "Água 4",
 		elementId = "Agua",
 		rarityId = "Epico",
-		baseIncome = 40,
+		baseIncome = 0.2,
 		baseStats = { hp = 112, atk = 23, def = 20, spd = 16 },
 	},
 	{
@@ -124,7 +125,7 @@ local Slimes: { SlimeDef } = {
 		displayName = "Planta 1",
 		elementId = "Planta",
 		rarityId = "Comum",
-		baseIncome = 1,
+		baseIncome = 0.005,
 		baseStats = { hp = 43, atk = 10, def = 11, spd = 10 },
 	},
 	{
@@ -132,7 +133,7 @@ local Slimes: { SlimeDef } = {
 		displayName = "Planta 2",
 		elementId = "Planta",
 		rarityId = "Incomum",
-		baseIncome = 4,
+		baseIncome = 0.02,
 		baseStats = { hp = 59, atk = 13, def = 13, spd = 12 },
 	},
 	{
@@ -140,7 +141,7 @@ local Slimes: { SlimeDef } = {
 		displayName = "Planta 3",
 		elementId = "Planta",
 		rarityId = "Comum",
-		baseIncome = 1,
+		baseIncome = 0.005,
 		baseStats = { hp = 43, atk = 10, def = 11, spd = 10 },
 	},
 	{
@@ -148,7 +149,7 @@ local Slimes: { SlimeDef } = {
 		displayName = "Planta 4",
 		elementId = "Planta",
 		rarityId = "Epico",
-		baseIncome = 40,
+		baseIncome = 0.2,
 		baseStats = { hp = 111, atk = 23, def = 20, spd = 17 },
 	},
 	{
@@ -156,7 +157,7 @@ local Slimes: { SlimeDef } = {
 		displayName = "Elétrico 1",
 		elementId = "Eletrico",
 		rarityId = "Comum",
-		baseIncome = 1,
+		baseIncome = 0.005,
 		baseStats = { hp = 38, atk = 11, def = 9, spd = 14 },
 	},
 	{
@@ -164,7 +165,7 @@ local Slimes: { SlimeDef } = {
 		displayName = "Elétrico 2",
 		elementId = "Eletrico",
 		rarityId = "Incomum",
-		baseIncome = 4,
+		baseIncome = 0.02,
 		baseStats = { hp = 54, atk = 14, def = 11, spd = 16 },
 	},
 	{
@@ -172,7 +173,7 @@ local Slimes: { SlimeDef } = {
 		displayName = "Elétrico 3",
 		elementId = "Eletrico",
 		rarityId = "Comum",
-		baseIncome = 1,
+		baseIncome = 0.005,
 		baseStats = { hp = 38, atk = 11, def = 9, spd = 14 },
 	},
 	{
@@ -180,7 +181,7 @@ local Slimes: { SlimeDef } = {
 		displayName = "Elétrico 4",
 		elementId = "Eletrico",
 		rarityId = "Epico",
-		baseIncome = 40,
+		baseIncome = 0.2,
 		baseStats = { hp = 106, atk = 24, def = 18, spd = 21 },
 	},
 	{
@@ -188,7 +189,7 @@ local Slimes: { SlimeDef } = {
 		displayName = "Gelo 1",
 		elementId = "Gelo",
 		rarityId = "Comum",
-		baseIncome = 1,
+		baseIncome = 0.005,
 		baseStats = { hp = 42, atk = 10, def = 12, spd = 10 },
 	},
 	{
@@ -196,7 +197,7 @@ local Slimes: { SlimeDef } = {
 		displayName = "Gelo 2",
 		elementId = "Gelo",
 		rarityId = "Incomum",
-		baseIncome = 4,
+		baseIncome = 0.02,
 		baseStats = { hp = 58, atk = 13, def = 14, spd = 12 },
 	},
 	{
@@ -204,7 +205,7 @@ local Slimes: { SlimeDef } = {
 		displayName = "Gelo 3",
 		elementId = "Gelo",
 		rarityId = "Comum",
-		baseIncome = 1,
+		baseIncome = 0.005,
 		baseStats = { hp = 42, atk = 10, def = 12, spd = 10 },
 	},
 	{
@@ -212,7 +213,7 @@ local Slimes: { SlimeDef } = {
 		displayName = "Gelo 4",
 		elementId = "Gelo",
 		rarityId = "Epico",
-		baseIncome = 40,
+		baseIncome = 0.2,
 		baseStats = { hp = 110, atk = 23, def = 21, spd = 17 },
 	},
 	{
@@ -220,7 +221,7 @@ local Slimes: { SlimeDef } = {
 		displayName = "Lutador 1",
 		elementId = "Lutador",
 		rarityId = "Comum",
-		baseIncome = 1,
+		baseIncome = 0.005,
 		baseStats = { hp = 41, atk = 14, def = 10, spd = 11 },
 	},
 	{
@@ -228,7 +229,7 @@ local Slimes: { SlimeDef } = {
 		displayName = "Lutador 2",
 		elementId = "Lutador",
 		rarityId = "Incomum",
-		baseIncome = 4,
+		baseIncome = 0.02,
 		baseStats = { hp = 57, atk = 17, def = 12, spd = 13 },
 	},
 	{
@@ -236,7 +237,7 @@ local Slimes: { SlimeDef } = {
 		displayName = "Lutador 3",
 		elementId = "Lutador",
 		rarityId = "Raro",
-		baseIncome = 12,
+		baseIncome = 0.06,
 		baseStats = { hp = 79, atk = 21, def = 15, spd = 15 },
 	},
 	{
@@ -244,7 +245,7 @@ local Slimes: { SlimeDef } = {
 		displayName = "Lutador 4",
 		elementId = "Lutador",
 		rarityId = "Epico",
-		baseIncome = 40,
+		baseIncome = 0.2,
 		baseStats = { hp = 109, atk = 27, def = 19, spd = 18 },
 	},
 	{
@@ -252,7 +253,7 @@ local Slimes: { SlimeDef } = {
 		displayName = "Veneno 1",
 		elementId = "Veneno",
 		rarityId = "Comum",
-		baseIncome = 1,
+		baseIncome = 0.005,
 		baseStats = { hp = 40, atk = 12, def = 10, spd = 11 },
 	},
 	{
@@ -260,7 +261,7 @@ local Slimes: { SlimeDef } = {
 		displayName = "Veneno 2",
 		elementId = "Veneno",
 		rarityId = "Incomum",
-		baseIncome = 4,
+		baseIncome = 0.02,
 		baseStats = { hp = 56, atk = 15, def = 12, spd = 13 },
 	},
 	{
@@ -268,7 +269,7 @@ local Slimes: { SlimeDef } = {
 		displayName = "Veneno 3",
 		elementId = "Veneno",
 		rarityId = "Raro",
-		baseIncome = 12,
+		baseIncome = 0.06,
 		baseStats = { hp = 78, atk = 19, def = 15, spd = 15 },
 	},
 	{
@@ -276,7 +277,7 @@ local Slimes: { SlimeDef } = {
 		displayName = "Veneno 4",
 		elementId = "Veneno",
 		rarityId = "Epico",
-		baseIncome = 40,
+		baseIncome = 0.2,
 		baseStats = { hp = 108, atk = 25, def = 19, spd = 18 },
 	},
 	{
@@ -284,7 +285,7 @@ local Slimes: { SlimeDef } = {
 		displayName = "Terra 1",
 		elementId = "Terra",
 		rarityId = "Comum",
-		baseIncome = 1,
+		baseIncome = 0.005,
 		baseStats = { hp = 46, atk = 9, def = 13, spd = 8 },
 	},
 	{
@@ -292,7 +293,7 @@ local Slimes: { SlimeDef } = {
 		displayName = "Terra 2",
 		elementId = "Terra",
 		rarityId = "Incomum",
-		baseIncome = 4,
+		baseIncome = 0.02,
 		baseStats = { hp = 62, atk = 12, def = 15, spd = 10 },
 	},
 	{
@@ -300,7 +301,7 @@ local Slimes: { SlimeDef } = {
 		displayName = "Terra 3",
 		elementId = "Terra",
 		rarityId = "Raro",
-		baseIncome = 12,
+		baseIncome = 0.06,
 		baseStats = { hp = 84, atk = 16, def = 18, spd = 12 },
 	},
 	{
@@ -308,7 +309,7 @@ local Slimes: { SlimeDef } = {
 		displayName = "Terra 4",
 		elementId = "Terra",
 		rarityId = "Epico",
-		baseIncome = 40,
+		baseIncome = 0.2,
 		baseStats = { hp = 114, atk = 22, def = 22, spd = 15 },
 	},
 	{
@@ -316,7 +317,7 @@ local Slimes: { SlimeDef } = {
 		displayName = "Voador 1",
 		elementId = "Voador",
 		rarityId = "Comum",
-		baseIncome = 1,
+		baseIncome = 0.005,
 		baseStats = { hp = 38, atk = 10, def = 9, spd = 15 },
 	},
 	{
@@ -324,7 +325,7 @@ local Slimes: { SlimeDef } = {
 		displayName = "Voador 2",
 		elementId = "Voador",
 		rarityId = "Incomum",
-		baseIncome = 4,
+		baseIncome = 0.02,
 		baseStats = { hp = 54, atk = 13, def = 11, spd = 17 },
 	},
 	{
@@ -332,7 +333,7 @@ local Slimes: { SlimeDef } = {
 		displayName = "Voador 3",
 		elementId = "Voador",
 		rarityId = "Raro",
-		baseIncome = 12,
+		baseIncome = 0.06,
 		baseStats = { hp = 76, atk = 17, def = 14, spd = 19 },
 	},
 	{
@@ -340,7 +341,7 @@ local Slimes: { SlimeDef } = {
 		displayName = "Voador 4",
 		elementId = "Voador",
 		rarityId = "Lendario",
-		baseIncome = 140,
+		baseIncome = 0.7,
 		baseStats = { hp = 146, atk = 31, def = 24, spd = 26 },
 	},
 	{
@@ -348,7 +349,7 @@ local Slimes: { SlimeDef } = {
 		displayName = "Psíquico 1",
 		elementId = "Psiquico",
 		rarityId = "Comum",
-		baseIncome = 1,
+		baseIncome = 0.005,
 		baseStats = { hp = 40, atk = 12, def = 10, spd = 13 },
 	},
 	{
@@ -356,7 +357,7 @@ local Slimes: { SlimeDef } = {
 		displayName = "Psíquico 2",
 		elementId = "Psiquico",
 		rarityId = "Incomum",
-		baseIncome = 4,
+		baseIncome = 0.02,
 		baseStats = { hp = 56, atk = 15, def = 12, spd = 15 },
 	},
 	{
@@ -364,7 +365,7 @@ local Slimes: { SlimeDef } = {
 		displayName = "Psíquico 3",
 		elementId = "Psiquico",
 		rarityId = "Raro",
-		baseIncome = 12,
+		baseIncome = 0.06,
 		baseStats = { hp = 78, atk = 19, def = 15, spd = 17 },
 	},
 	{
@@ -372,7 +373,7 @@ local Slimes: { SlimeDef } = {
 		displayName = "Psíquico 4",
 		elementId = "Psiquico",
 		rarityId = "Lendario",
-		baseIncome = 140,
+		baseIncome = 0.7,
 		baseStats = { hp = 148, atk = 33, def = 25, spd = 24 },
 	},
 	{
@@ -380,7 +381,7 @@ local Slimes: { SlimeDef } = {
 		displayName = "Inseto 1",
 		elementId = "Inseto",
 		rarityId = "Comum",
-		baseIncome = 1,
+		baseIncome = 0.005,
 		baseStats = { hp = 39, atk = 11, def = 10, spd = 13 },
 	},
 	{
@@ -388,7 +389,7 @@ local Slimes: { SlimeDef } = {
 		displayName = "Inseto 2",
 		elementId = "Inseto",
 		rarityId = "Incomum",
-		baseIncome = 4,
+		baseIncome = 0.02,
 		baseStats = { hp = 55, atk = 14, def = 12, spd = 15 },
 	},
 	{
@@ -396,7 +397,7 @@ local Slimes: { SlimeDef } = {
 		displayName = "Inseto 3",
 		elementId = "Inseto",
 		rarityId = "Raro",
-		baseIncome = 12,
+		baseIncome = 0.06,
 		baseStats = { hp = 77, atk = 18, def = 15, spd = 17 },
 	},
 	{
@@ -404,7 +405,7 @@ local Slimes: { SlimeDef } = {
 		displayName = "Inseto 4",
 		elementId = "Inseto",
 		rarityId = "Lendario",
-		baseIncome = 140,
+		baseIncome = 0.7,
 		baseStats = { hp = 147, atk = 32, def = 25, spd = 24 },
 	},
 	{
@@ -412,7 +413,7 @@ local Slimes: { SlimeDef } = {
 		displayName = "Pedra 1",
 		elementId = "Pedra",
 		rarityId = "Comum",
-		baseIncome = 1,
+		baseIncome = 0.005,
 		baseStats = { hp = 45, atk = 10, def = 14, spd = 7 },
 	},
 	{
@@ -420,7 +421,7 @@ local Slimes: { SlimeDef } = {
 		displayName = "Pedra 2",
 		elementId = "Pedra",
 		rarityId = "Incomum",
-		baseIncome = 4,
+		baseIncome = 0.02,
 		baseStats = { hp = 61, atk = 13, def = 16, spd = 9 },
 	},
 	{
@@ -428,7 +429,7 @@ local Slimes: { SlimeDef } = {
 		displayName = "Pedra 3",
 		elementId = "Pedra",
 		rarityId = "Raro",
-		baseIncome = 12,
+		baseIncome = 0.06,
 		baseStats = { hp = 83, atk = 17, def = 19, spd = 11 },
 	},
 	{
@@ -436,7 +437,7 @@ local Slimes: { SlimeDef } = {
 		displayName = "Pedra 4",
 		elementId = "Pedra",
 		rarityId = "Lendario",
-		baseIncome = 140,
+		baseIncome = 0.7,
 		baseStats = { hp = 153, atk = 31, def = 29, spd = 18 },
 	},
 	{
@@ -444,7 +445,7 @@ local Slimes: { SlimeDef } = {
 		displayName = "Fantasma 1",
 		elementId = "Fantasma",
 		rarityId = "Comum",
-		baseIncome = 1,
+		baseIncome = 0.005,
 		baseStats = { hp = 40, atk = 12, def = 9, spd = 13 },
 	},
 	{
@@ -452,7 +453,7 @@ local Slimes: { SlimeDef } = {
 		displayName = "Fantasma 2",
 		elementId = "Fantasma",
 		rarityId = "Incomum",
-		baseIncome = 4,
+		baseIncome = 0.02,
 		baseStats = { hp = 56, atk = 15, def = 11, spd = 15 },
 	},
 	{
@@ -460,7 +461,7 @@ local Slimes: { SlimeDef } = {
 		displayName = "Fantasma 3",
 		elementId = "Fantasma",
 		rarityId = "Raro",
-		baseIncome = 12,
+		baseIncome = 0.06,
 		baseStats = { hp = 78, atk = 19, def = 14, spd = 17 },
 	},
 	{
@@ -468,7 +469,7 @@ local Slimes: { SlimeDef } = {
 		displayName = "Fantasma 4",
 		elementId = "Fantasma",
 		rarityId = "Lendario",
-		baseIncome = 140,
+		baseIncome = 0.7,
 		baseStats = { hp = 148, atk = 33, def = 24, spd = 24 },
 	},
 	{
@@ -476,7 +477,7 @@ local Slimes: { SlimeDef } = {
 		displayName = "Dragão 1",
 		elementId = "Dragao",
 		rarityId = "Comum",
-		baseIncome = 1,
+		baseIncome = 0.005,
 		baseStats = { hp = 44, atk = 13, def = 11, spd = 10 },
 	},
 	{
@@ -484,7 +485,7 @@ local Slimes: { SlimeDef } = {
 		displayName = "Dragão 2",
 		elementId = "Dragao",
 		rarityId = "Incomum",
-		baseIncome = 4,
+		baseIncome = 0.02,
 		baseStats = { hp = 60, atk = 16, def = 13, spd = 12 },
 	},
 	{
@@ -492,7 +493,7 @@ local Slimes: { SlimeDef } = {
 		displayName = "Dragão 3",
 		elementId = "Dragao",
 		rarityId = "Raro",
-		baseIncome = 12,
+		baseIncome = 0.06,
 		baseStats = { hp = 82, atk = 20, def = 16, spd = 14 },
 	},
 	{
@@ -500,7 +501,7 @@ local Slimes: { SlimeDef } = {
 		displayName = "Dragão 4",
 		elementId = "Dragao",
 		rarityId = "Lendario",
-		baseIncome = 140,
+		baseIncome = 0.7,
 		baseStats = { hp = 152, atk = 34, def = 26, spd = 21 },
 	},
 	{
@@ -508,7 +509,7 @@ local Slimes: { SlimeDef } = {
 		displayName = "Sombrio 1",
 		elementId = "Sombrio",
 		rarityId = "Comum",
-		baseIncome = 1,
+		baseIncome = 0.005,
 		baseStats = { hp = 40, atk = 13, def = 10, spd = 12 },
 	},
 	{
@@ -516,7 +517,7 @@ local Slimes: { SlimeDef } = {
 		displayName = "Sombrio 2",
 		elementId = "Sombrio",
 		rarityId = "Incomum",
-		baseIncome = 4,
+		baseIncome = 0.02,
 		baseStats = { hp = 56, atk = 16, def = 12, spd = 14 },
 	},
 	{
@@ -524,7 +525,7 @@ local Slimes: { SlimeDef } = {
 		displayName = "Sombrio 3",
 		elementId = "Sombrio",
 		rarityId = "Raro",
-		baseIncome = 12,
+		baseIncome = 0.06,
 		baseStats = { hp = 78, atk = 20, def = 15, spd = 16 },
 	},
 	{
@@ -532,7 +533,7 @@ local Slimes: { SlimeDef } = {
 		displayName = "Sombrio 4",
 		elementId = "Sombrio",
 		rarityId = "Mitico",
-		baseIncome = 800,
+		baseIncome = 4,
 		baseStats = { hp = 200, atk = 45, def = 32, spd = 28 },
 	},
 	{
@@ -540,7 +541,7 @@ local Slimes: { SlimeDef } = {
 		displayName = "Metal 1",
 		elementId = "Metal",
 		rarityId = "Comum",
-		baseIncome = 1,
+		baseIncome = 0.005,
 		baseStats = { hp = 43, atk = 10, def = 15, spd = 8 },
 	},
 	{
@@ -548,7 +549,7 @@ local Slimes: { SlimeDef } = {
 		displayName = "Metal 2",
 		elementId = "Metal",
 		rarityId = "Incomum",
-		baseIncome = 4,
+		baseIncome = 0.02,
 		baseStats = { hp = 59, atk = 13, def = 17, spd = 10 },
 	},
 	{
@@ -556,7 +557,7 @@ local Slimes: { SlimeDef } = {
 		displayName = "Metal 3",
 		elementId = "Metal",
 		rarityId = "Raro",
-		baseIncome = 12,
+		baseIncome = 0.06,
 		baseStats = { hp = 81, atk = 17, def = 20, spd = 12 },
 	},
 	{
@@ -564,7 +565,7 @@ local Slimes: { SlimeDef } = {
 		displayName = "Metal 4",
 		elementId = "Metal",
 		rarityId = "Mitico",
-		baseIncome = 800,
+		baseIncome = 4,
 		baseStats = { hp = 203, atk = 42, def = 37, spd = 24 },
 	},
 	{
@@ -572,7 +573,7 @@ local Slimes: { SlimeDef } = {
 		displayName = "Fada 1",
 		elementId = "Fada",
 		rarityId = "Comum",
-		baseIncome = 1,
+		baseIncome = 0.005,
 		baseStats = { hp = 41, atk = 11, def = 10, spd = 13 },
 	},
 	{
@@ -580,7 +581,7 @@ local Slimes: { SlimeDef } = {
 		displayName = "Fada 2",
 		elementId = "Fada",
 		rarityId = "Incomum",
-		baseIncome = 4,
+		baseIncome = 0.02,
 		baseStats = { hp = 57, atk = 14, def = 12, spd = 15 },
 	},
 	{
@@ -588,7 +589,7 @@ local Slimes: { SlimeDef } = {
 		displayName = "Fada 3",
 		elementId = "Fada",
 		rarityId = "Raro",
-		baseIncome = 12,
+		baseIncome = 0.06,
 		baseStats = { hp = 79, atk = 18, def = 15, spd = 17 },
 	},
 	{
@@ -596,7 +597,7 @@ local Slimes: { SlimeDef } = {
 		displayName = "Fada 4",
 		elementId = "Fada",
 		rarityId = "Mitico",
-		baseIncome = 800,
+		baseIncome = 4,
 		baseStats = { hp = 201, atk = 43, def = 32, spd = 29 },
 	},
 }

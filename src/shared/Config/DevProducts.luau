@@ -108,7 +108,7 @@ local DevProducts: { DevProductDef } = {
 	-- uma fusão: os dois slimes iguais continuam obrigatórios (estrela não se compra).
 	{
 		id = "fusao_robux_p",
-		displayName = "Fusão P (até 1.500 moedas)",
+		displayName = "Fusão P (até 2.500 moedas)",
 		productId = 3001,
 		grants = {},
 		luckBonus = 0,
@@ -117,7 +117,7 @@ local DevProducts: { DevProductDef } = {
 	},
 	{
 		id = "fusao_robux_m",
-		displayName = "Fusão M (até 4.000 moedas)",
+		displayName = "Fusão M (até 6.000 moedas)",
 		productId = 3002,
 		grants = {},
 		luckBonus = 0,
@@ -126,7 +126,7 @@ local DevProducts: { DevProductDef } = {
 	},
 	{
 		id = "fusao_robux_g",
-		displayName = "Fusão G (até 10.000 moedas)",
+		displayName = "Fusão G (até 15.000 moedas)",
 		productId = 3003,
 		grants = {},
 		luckBonus = 0,
@@ -135,7 +135,7 @@ local DevProducts: { DevProductDef } = {
 	},
 	{
 		id = "fusao_robux_xg",
-		displayName = "Fusão XG (até 30.000 moedas)",
+		displayName = "Fusão XG (até 60.000 moedas)",
 		productId = 3004,
 		grants = {},
 		luckBonus = 0,

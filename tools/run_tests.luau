@@ -320,7 +320,8 @@ test("renda, resto e teto offline", function()
 		mutations = { "Dourado" },
 		level = 3,
 	}, config.slimesById, config.mutationsById)
-	eq(perSecond, 1 * 2 * 3, "base * mutação * nível")
+	local base = config.slimesById.slime_normal_01.baseIncome
+	close(perSecond, base * 2 * 3, 1e-12, "base * mutação * nível")
 end)
 
 test("limite de pedidos", function()
@@ -406,6 +407,9 @@ round3(test, eq, close, config)
 
 local round4 = require("./round4_tests")
 round4(test, eq, close, config)
+
+local looks = require("./looks_tests")
+looks(test, eq, close, config)
 
 test("simulação de 200000 chocas", function()
 	local report = Odds.simulate(200000, 2)

@@ -7,6 +7,9 @@ local Constants = {
 	MAX_SLOTS = 25,
 	-- Renda passiva continua por no máximo 8 horas fora do servidor.
 	OFFLINE_CAP_SECONDS = 8 * 60 * 60,
+	-- Rodada 4: offline rende só esta fração da renda (para a renda passiva não
+	-- encher o bolso de quem não joga e as cópias continuarem escassas).
+	OFFLINE_INCOME_FACTOR = 0.1,
 	INCOME_TICK_SECONDS = 1,
 	-- Sorte base. Gamepass de 2x entra neste multiplicador, no servidor.
 	BASE_LUCK = 1,

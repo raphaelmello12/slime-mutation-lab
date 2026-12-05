@@ -219,9 +219,10 @@ return function(test, eq, close, config)
 	end)
 
 	test("custo de fusão = base da raridade × estrela de destino", function()
-		eq(Fusion.cost(config, "Comum", 1), 500, "0→1")
-		eq(Fusion.cost(config, "Comum", 5), 2500, "4→5")
-		eq(Fusion.totalCost(config, "Comum", 5), 28500, "5★ comum soma")
+		-- Base afinada pela simulação: Comum 1000 (o pedido citava 500 como exemplo).
+		eq(Fusion.cost(config, "Comum", 1), 1000, "0→1")
+		eq(Fusion.cost(config, "Comum", 5), 5000, "4→5")
+		eq(Fusion.totalCost(config, "Comum", 5), 57000, "5★ comum soma")
 		eq(Fusion.copiesFor(5), 32, "32 cópias")
 		local ratios = { Comum = 1, Incomum = 1.5, Raro = 3, Epico = 4, Lendario = 6, Mitico = 12 }
 		for rarityId, ratio in ratios do
@@ -232,9 +233,10 @@ return function(test, eq, close, config)
 				rarityId
 			)
 		end
-		eq(Fusion.bracketFor(config, 500).id, "fusao_p", "faixa P")
-		eq(Fusion.bracketFor(config, 2500).id, "fusao_m", "faixa M")
-		eq(Fusion.bracketFor(config, 30000).id, "fusao_xg", "faixa XG cobre mítico 5★")
+		eq(Fusion.bracketFor(config, 1000).id, "fusao_p", "faixa P")
+		eq(Fusion.bracketFor(config, 4000).id, "fusao_m", "faixa M")
+		eq(Fusion.bracketFor(config, 60000).id, "fusao_xg", "faixa XG cobre mítico 5★")
+		eq(Fusion.bracketFor(config, 60001), nil, "acima da maior faixa")
 	end)
 
 	test("fusão: mesma espécie e estrelas, resultado +1★ com o melhor dos dois", function()
@@ -270,9 +272,9 @@ return function(test, eq, close, config)
 		eq(Fusion.payDeny(data, config, "a", "credit"), "no_credit", "sem crédito")
 		eq(Fusion.payDeny(data, config, "a", "robux"), "bad_method", "método inválido")
 
-		data.coins = 600
+		data.coins = 1100
 		local result = Fusion.apply(data, config, "a", "b", "coins")
-		eq(data.coins, 100, "pagou 500")
+		eq(data.coins, 100, "pagou 1000")
 		eq(result.uid, "a", "fica o A")
 		eq(result.stars, 1, "+1 estrela")
 		eq(result.auraId, "Prisma", "melhor aura")
@@ -302,7 +304,7 @@ return function(test, eq, close, config)
 		table.insert(data.inventory, slime("a", "slime_fogo_04", 0))
 		table.insert(data.inventory, slime("b", "slime_fogo_04", 0))
 		local coins, bracket = Fusion.quote(data, config, "a")
-		eq(coins, 2000, "épico 0→1")
+		eq(coins, 4000, "épico 0→1")
 		eq(bracket.id, "fusao_m", "faixa M")
 		local product = config.devProductsById[bracket.productKey]
 		eq(
@@ -324,9 +326,9 @@ return function(test, eq, close, config)
 		-- Crédito maior paga fusão menor; menor não paga maior.
 		Fusion.addCredit(data, "fusao_p", 1)
 		table.insert(data.inventory, slime("c", "slime_fogo_04", 1))
-		eq(Fusion.payDeny(data, config, "a", "credit"), "no_credit", "P não paga 4.000")
+		eq(Fusion.payDeny(data, config, "a", "credit"), "no_credit", "P não paga 8.000")
 		Fusion.addCredit(data, "fusao_xg", 1)
-		eq(Fusion.creditFor(data, config, 4000), "fusao_xg", "XG paga M")
+		eq(Fusion.creditFor(data, config, 6000), "fusao_xg", "XG paga M")
 	end)
 
 	test("perfil antigo sem estrelas vira 0★; valor inválido é corrigido", function()

@@ -347,7 +347,8 @@ local Encounters: { EncounterDef } = {
 				slimeId = "slime_fada_04",
 				amount = 1,
 				pityGroup = "exclusivo_caverna",
-				pityAt = 40,
+				-- Rodada 4: 40 → 150 (cópias de Mítico escassas por causa da fusão).
+				pityAt = 150,
 			},
 		},
 	},

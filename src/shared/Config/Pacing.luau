@@ -7,17 +7,27 @@
 local Pacing = {
 	playHoursPerDay = 1,
 	-- Segundos médios andando até o próximo selvagem e apertando E.
-	secondsToEngage = 12,
+	secondsToEngage = 15,
 	-- Segundos para trocar de selvagem quando nenhum alvo está visível
 	-- (andar pelo bioma até nascer/achar outro).
 	secondsPerSearch = 20,
 	-- Tempo extra por luta (abrir painel, mirar a pistola, animações).
-	secondsOverheadPerFight = 6,
+	secondsOverheadPerFight = 8,
+	-- Segundos por ovo chocado (clique + animação).
+	secondsPerHatch = 3,
+	-- Nível da Pistola de Vácuo do jogador normal (upgrades com moedas).
+	gunLevel = 3,
 	-- Time de referência do jogador normal (para a duração das lutas).
 	referenceTeam = {
-		{ slimeId = "slime_fogo_02", level = 4, stars = 1 },
-		{ slimeId = "slime_agua_02", level = 4, stars = 1 },
-		{ slimeId = "slime_planta_03", level = 3, stars = 2 },
+		{ slimeId = "slime_fogo_02", level = 5, stars = 1 },
+		{ slimeId = "slime_agua_02", level = 5, stars = 1 },
+		{ slimeId = "slime_planta_03", level = 5, stars = 2 },
+	},
+	-- Time de quem já caça super raros (Lendário/Mítico): mais nível e estrelas.
+	lateTeam = {
+		{ slimeId = "slime_fogo_04", level = 10, stars = 2 },
+		{ slimeId = "slime_agua_04", level = 10, stars = 2 },
+		{ slimeId = "slime_fada_03", level = 10, stars = 3 },
 	},
 	-- Inventário de referência (renda passiva do jogador normal na 1ª semana).
 	referenceInventory = {
@@ -30,18 +40,19 @@ local Pacing = {
 	targets = {
 		{ rarityId = "Comum", slimeId = "slime_fogo_01", biomeId = "vulcao" },
 		{ rarityId = "Incomum", slimeId = "slime_fogo_02", biomeId = "vulcao" },
-		{ rarityId = "Raro", slimeId = "slime_dragao_03", biomeId = "vulcao" },
+		{ rarityId = "Raro", slimeId = "slime_terra_03", biomeId = "caverna" },
 		{ rarityId = "Epico", slimeId = "slime_fogo_04", biomeId = "vulcao" },
-		{ rarityId = "Lendario", slimeId = "slime_dragao_04", biomeId = "vulcao" },
-		{ rarityId = "Mitico", slimeId = "slime_sombrio_04", biomeId = "vulcao" },
+		{ rarityId = "Lendario", slimeId = "slime_dragao_04", biomeId = "vulcao", team = "late" },
+		-- Mítico: o exclusivo do Guardião da Caverna (drop com pity).
+		{ rarityId = "Mitico", slimeId = "slime_fada_04", biomeId = "caverna", team = "late" },
 	},
 	-- Jogador pagante: usa a carga premium em todo arremesso.
 	payerChargeId = "carga_super",
 	normalChargeId = "carga_basica",
 	-- Rodadas de Monte Carlo por cenário.
-	runs = 200,
+	runs = 100,
 	-- Para de simular depois disto (horas de jogo).
-	maxHours = 3000,
+	maxHours = 1500,
 }
 
 return Pacing
