@@ -1,8 +1,13 @@
 --!strict
 
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Hud = require(script:WaitForChild("Hud")) :: any
+local Locale = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Locale")) :: any
+
+-- Rodada 6: idioma pelo Roblox (pt-BR → pt; outros → en). Dá para trocar em Opções.
+Locale.language = Locale.fromLocaleId(Players.LocalPlayer.LocaleId)
 
 local remotesFolder = ReplicatedStorage:WaitForChild("Remotes", 30)
 if remotesFolder == nil or not remotesFolder:IsA("Folder") then
@@ -20,6 +25,7 @@ end
 -- "State" é o último remote criado pelo servidor; depois dele os outros já existem.
 local stateRemote = remote("State")
 local simulate = remotesFolder:FindFirstChild("SimulatePurchase")
+local simulatePass = remotesFolder:FindFirstChild("SimulatePass")
 
 Hud.mount({
 	hatch = remote("HatchEgg"),
@@ -44,6 +50,12 @@ Hud.mount({
 	incubator = remote("Incubator"),
 	tradeAction = remote("TradeAction"),
 	tradeState = remote("TradeState"),
+	-- Rodada 6.
+	rewards = remote("Rewards"),
+	train = remote("Train"),
 	-- Só existe no Studio (o servidor não cria em jogo publicado).
 	simulate = if simulate ~= nil and simulate:IsA("RemoteEvent") then simulate else nil,
+	simulatePass = if simulatePass ~= nil and simulatePass:IsA("RemoteEvent")
+		then simulatePass
+		else nil,
 })

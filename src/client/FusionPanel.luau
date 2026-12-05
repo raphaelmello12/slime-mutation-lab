@@ -7,6 +7,10 @@
 -- Tudo aqui é pedido: o servidor (FusionService) valida e cobra.
 
 local Ui = require(script.Parent:WaitForChild("Ui")) :: any
+local PotentialView = require(script.Parent:WaitForChild("PotentialView")) :: any
+local Locale = require(
+	game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Locale")
+) :: any
 local SlimeVisual = require(script.Parent:WaitForChild("SlimeVisual")) :: any
 
 local FusionPanel = {}
@@ -190,7 +194,7 @@ local function details(body: Instance, state: any, actions: any)
 			if partner.onShelf == true then
 				table.insert(extras, "na prateleira")
 			end
-			local text = slimeLine(partner)
+			local text = `[{partner.grade or "?"}] ` .. slimeLine(partner)
 			if #extras > 0 then
 				text ..= ` · {table.concat(extras, " · ")}`
 			end
@@ -220,8 +224,10 @@ local function details(body: Instance, state: any, actions: any)
 			preview.bonusPerStar or 0
 		)} ATK e HP por estrela)`,
 		statLine("HP", before.hp or 0, after.hp or 0),
-		statLine("ATK", before.atk or 0, after.atk or 0),
+		statLine("ATQ", before.atk or 0, after.atk or 0),
+		statLine("PEL", before.spAtk or 0, after.spAtk or 0),
 		statLine("Poder", before.power or 0, after.power or 0),
+		Locale.t("iv.fusionKeeps"),
 	}
 	-- Golpe que destrava com a nova estrela.
 	for _, skill in slime.skills or {} do
@@ -237,6 +243,13 @@ local function details(body: Instance, state: any, actions: any)
 			Ui.paragraph(card, text, 13, if index == 1 then Ui.COLORS.ink else Ui.COLORS.muted)
 		line.LayoutOrder = 20 + index
 	end
+	-- Rodada 6: IVs resultantes (o maior de cada atributo; "→" marca o que sobe).
+	PotentialView.block(
+		card,
+		slime.potential,
+		35,
+		if type(partner.potential) == "table" then partner.potential.ivs else nil
+	)
 	local cost = tonumber(info.cost) or 0
 	local row = Ui.row(card, 40, 40)
 	local half = UDim2.new(0.5, -4, 1, 0)

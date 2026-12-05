@@ -115,7 +115,10 @@ end
 
 -- Nota geral (F, D, C, B, A, S, S+) pela média.
 function Potential.grade(config: any, ivs: any): string
-	local average = Potential.average(ivs)
+	return Potential.gradeOfAverage(config, Potential.average(ivs))
+end
+
+function Potential.gradeOfAverage(config: any, average: number): string
 	local result = "F"
 	for _, grade in settings(config).grades or {} do
 		if average >= grade.min - 1e-9 then

@@ -30,6 +30,23 @@ local TrainingService = {}
 
 local limiter = RateLimiter.new(Constants.LAB_RATE_LIMIT, Constants.LAB_RATE_WINDOW_SECONDS)
 local PENDING_SECONDS = 10 * 60
+-- Anti-exploit: só treina perto da estação (o painel abre de qualquer lugar para ver os IVs).
+local STATION_RANGE = 18
+
+local function stationPosition(): Vector3
+	local spot = WorldLayout.lab.trainingStation or { -7, 0, -13 }
+	return Vector3.new(spot[1], WorldLayout.groundTop or 0.1, spot[3])
+end
+
+local function nearStation(player: Player): boolean
+	local character = player.Character
+	local root = if character ~= nil then character:FindFirstChild("HumanoidRootPart") else nil
+	if root == nil or not root:IsA("BasePart") then
+		return false
+	end
+	local offset = root.Position - stationPosition()
+	return Vector3.new(offset.X, 0, offset.Z).Magnitude <= STATION_RANGE
+end
 
 local DENIAL: { [string]: string } = {
 	bad_stat = "Escolha um atributo.",
@@ -110,6 +127,10 @@ local function onAction(player: Player, action: any, uid: any, stat: any)
 		Remotes.push(player, DENIAL.bad_stat)
 		return
 	end
+	if not nearStation(player) then
+		Remotes.push(player, "Vá até a Estação de Treino no laboratório para treinar.")
+		return
+	end
 	if action == "coins" then
 		trainWith(player, data, slime, stat, "coins")
 	elseif action == "turbo" then
@@ -153,8 +174,7 @@ local function buildStation()
 	if lab == nil then
 		return
 	end
-	local spot = WorldLayout.lab.trainingStation or { -16, 0, -12 }
-	local at = Vector3.new(spot[1], WorldLayout.groundTop or 0.1, spot[3])
+	local at = stationPosition()
 	local base = Build.block(
 		lab,
 		"EstacaoTreino",

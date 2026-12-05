@@ -48,6 +48,140 @@ local STRINGS: { [string]: { pt: string, en: string } } = {
 		pt = "Próximo evento: {name} em {time}",
 		en = "Next event: {name} in {time}",
 	},
+
+	-- Rodada 6 ---------------------------------------------------------------
+	["menu.lab"] = { pt = "Laboratório", en = "Lab" },
+	["menu.fusion"] = { pt = "Fusão ★", en = "Fusion ★" },
+	["menu.eggs"] = { pt = "Ovos", en = "Eggs" },
+	["menu.shop"] = { pt = "Loja", en = "Shop" },
+	["menu.atelier"] = { pt = "Ateliê", en = "Atelier" },
+	["menu.zones"] = { pt = "Zonas", en = "Zones" },
+	["menu.training"] = { pt = "Treino", en = "Training" },
+	["menu.missions"] = { pt = "Missões", en = "Quests" },
+	["menu.profile"] = { pt = "Perfil", en = "Profile" },
+	["menu.ranking"] = { pt = "Rankings", en = "Rankings" },
+	["menu.settings"] = { pt = "Opções", en = "Settings" },
+	["panel.lab"] = { pt = "Laboratório", en = "Laboratory" },
+	["panel.fusion"] = { pt = "Fusão de Estrelas", en = "Star Fusion" },
+	["panel.eggs"] = { pt = "Ovos", en = "Eggs" },
+	["panel.shop"] = { pt = "Loja", en = "Shop" },
+	["panel.atelier"] = { pt = "Ateliê", en = "Atelier" },
+	["panel.zones"] = { pt = "Zonas e chances", en = "Zones and odds" },
+	["panel.training"] = { pt = "Estação de Treino", en = "Training Station" },
+	["panel.missions"] = { pt = "Missões e recompensas", en = "Quests and rewards" },
+	["panel.profile"] = { pt = "Perfil", en = "Profile" },
+	["panel.ranking"] = { pt = "Rankings globais", en = "Global rankings" },
+	["panel.settings"] = { pt = "Configurações", en = "Settings" },
+	["common.close"] = { pt = "Fechar", en = "Close" },
+	["loading.title"] = { pt = "Slime Mutation Lab", en = "Slime Mutation Lab" },
+	["loading.body"] = { pt = "Preparando o laboratório...", en = "Preparing the lab..." },
+	["loading.slow"] = {
+		pt = "Ainda carregando seus dados. Se demorar, saia e entre de novo.",
+		en = "Still loading your data. If it takes too long, rejoin.",
+	},
+	["iv.grade"] = { pt = "Nota", en = "Grade" },
+	["iv.title"] = { pt = "Potencial (média {avg}%)", en = "Potential (average {avg}%)" },
+	["iv.button"] = { pt = "IV", en = "IV" },
+	["iv.fusionKeeps"] = {
+		pt = "A fusão mantém o MAIOR IV de cada atributo entre os dois slimes.",
+		en = "Fusion keeps the HIGHEST IV of each stat between both slimes.",
+	},
+	["iv.inherit"] = {
+		pt = "O filhote herda os IVs dos pais (um dos dois em cada atributo, com pequena variação) e pode passar de 90%.",
+		en = "The baby inherits the parents' IVs (one of them per stat, with a small variation) and can go above 90%.",
+	},
+	["training.rules"] = {
+		pt = "Treine 1 atributo por vez. Moedas: +{gain}% por sessão, custo sobe com o IV, recarga e limite diário (00:00 UTC). Treino Turbo: +{turbo}% na hora. Ambos só até {cap}%; acima disso, só captura ou Incubadora de Mutação. IV 100% = +{bonus}% no atributo.",
+		en = "Train 1 stat at a time. Coins: +{gain}% per session, cost grows with the IV, cooldown and daily limit (00:00 UTC). Turbo Training: +{turbo}% instantly. Both only up to {cap}%; above that, only capture or the Mutation Incubator. IV 100% = +{bonus}% on the stat.",
+	},
+	["training.status"] = {
+		pt = "Sessões com moedas hoje: {left}/{total} · Treinos Turbo guardados: {credits}",
+		en = "Coin sessions left today: {left}/{total} · Saved Turbo Trainings: {credits}",
+	},
+	["training.cooldown"] = { pt = "recarga {time}", en = "cooldown {time}" },
+	["training.empty"] = { pt = "Você ainda não tem slimes.", en = "You don't have slimes yet." },
+	["training.pick"] = { pt = "Escolha o slime", en = "Pick a slime" },
+	["training.capped"] = {
+		pt = "Já está em {cap}% ou mais. Acima disso, só captura ou herança na Incubadora de Mutação.",
+		en = "Already at {cap}% or more. Above that, only capture or Mutation Incubator inheritance.",
+	},
+	["training.coins"] = { pt = "Treinar +{gain}% ({cost})", en = "Train +{gain}% ({cost})" },
+	["training.turbo"] = { pt = "Turbo +{gain}% (R$ {robux})", en = "Turbo +{gain}% (R$ {robux})" },
+	["training.turboCredit"] = {
+		pt = "Turbo +{gain}% (guardado: {n})",
+		en = "Turbo +{gain}% (saved: {n})",
+	},
+	["missions.daily"] = { pt = "Diárias · renova em {time}", en = "Daily · resets in {time}" },
+	["missions.weekly"] = { pt = "Semanais · renova em {time}", en = "Weekly · resets in {time}" },
+	["missions.reward"] = { pt = "Prêmio: {reward}", en = "Reward: {reward}" },
+	["missions.claim"] = { pt = "Resgatar", en = "Claim" },
+	["missions.claimed"] = { pt = "Resgatado", en = "Claimed" },
+	["missions.reroll"] = { pt = "Trocar ({cost})", en = "Reroll ({cost})" },
+	["missions.rerollFree"] = { pt = "Trocar (grátis)", en = "Reroll (free)" },
+	["login.title"] = {
+		pt = "Login diário · dia {day} de 7",
+		en = "Daily login · day {day} of 7",
+	},
+	["login.day"] = { pt = "Dia {n}", en = "Day {n}" },
+	["login.note"] = {
+		pt = "Entre todo dia (00:00 UTC) para avançar. Perdeu um dia, volta para o Dia 1.",
+		en = "Log in every day (00:00 UTC) to advance. Miss a day and it goes back to Day 1.",
+	},
+	["codes.title"] = { pt = "Código promocional", en = "Promo code" },
+	["codes.placeholder"] = { pt = "Digite o código", en = "Type the code" },
+	["codes.redeem"] = { pt = "Resgatar", en = "Redeem" },
+	["group.title"] = { pt = "Grupo do jogo", en = "Game group" },
+	["group.body"] = {
+		pt = "Entre no grupo e ganhe {reward}, mais +{luck}% de sorte enquanto for membro.",
+		en = "Join the group and get {reward}, plus +{luck}% luck while you're a member.",
+	},
+	["group.claim"] = { pt = "Já entrei: resgatar", en = "I joined: claim" },
+	["profile.titles"] = { pt = "Título ativo: {title}", en = "Active title: {title}" },
+	["profile.noTitles"] = {
+		pt = "Complete elementos da Slimedex para ganhar títulos.",
+		en = "Complete Slimedex elements to earn titles.",
+	},
+	["profile.trainers"] = { pt = "Treinadores de Elemento", en = "Element Trainers" },
+	["profile.trainersHint"] = {
+		pt = "Um treinador por bioma, perto da entrada. Vença na ordem para ganhar as insígnias.",
+		en = "One trainer per biome, near the entrance. Beat them in order to earn the badges.",
+	},
+	["profile.badgeWon"] = { pt = "Insígnia {badge}", en = "{badge} Badge" },
+	["profile.locked"] = {
+		pt = "Vença o treinador anterior primeiro",
+		en = "Beat the previous trainer first",
+	},
+	["profile.open"] = { pt = "Pronto para desafiar", en = "Ready to challenge" },
+	["profile.team"] = { pt = "Time: {team}", en = "Team: {team}" },
+	["profile.prize"] = { pt = "Prêmio: {reward}", en = "Reward: {reward}" },
+	["profile.rematch"] = { pt = "Revanche em {time}", en = "Rematch in {time}" },
+	["profile.badges"] = { pt = "Conquistas ({n}/{total})", en = "Achievements ({n}/{total})" },
+	["ranking.hint"] = {
+		pt = "Atualiza a cada poucos minutos. Placares também ficam na frente do laboratório.",
+		en = "Updates every few minutes. Boards also stand in front of the lab.",
+	},
+	["ranking.empty"] = { pt = "Ainda sem dados.", en = "No data yet." },
+	["settings.on"] = { pt = "ligado", en = "on" },
+	["settings.off"] = { pt = "desligado", en = "off" },
+	["settings.sound"] = { pt = "Efeitos sonoros", en = "Sound effects" },
+	["settings.music"] = { pt = "Música", en = "Music" },
+	["settings.low"] = { pt = "Gráficos leves", en = "Low graphics" },
+	["settings.lowHint"] = {
+		pt = "Desliga sombras, partículas e pós-efeitos. Bom para celulares mais simples.",
+		en = "Turns off shadows, particles and post effects. Good for simpler phones.",
+	},
+	["settings.language"] = { pt = "Idioma", en = "Language" },
+	["dex.rewards"] = { pt = "Recompensas da Slimedex", en = "Slimedex rewards" },
+	["dex.claim"] = { pt = "Resgatar", en = "Claim" },
+	["dex.bestGrade"] = { pt = "melhor nota {grade}", en = "best grade {grade}" },
+	["shop.passes"] = { pt = "Gamepasses (permanentes)", en = "Gamepasses (permanent)" },
+	["shop.owned"] = { pt = "Já é seu", en = "Owned" },
+	["shop.buy"] = { pt = "Comprar R$ {robux}", en = "Buy R$ {robux}" },
+	["shop.simulate"] = { pt = "Simular (Studio)", en = "Simulate (Studio)" },
+	["shop.serverLuck"] = {
+		pt = "Sorte do Servidor ativa: x2 por {time} (presente de {name})",
+		en = "Server Luck active: x2 for {time} (gift from {name})",
+	},
 }
 
 function Locale.t(key: string, args: { [string]: any }?): string
@@ -60,6 +194,33 @@ function Locale.t(key: string, args: { [string]: any }?): string
 		end)
 	end
 	return text
+end
+
+-- Idioma pelo LocaleId do Roblox ("pt-br" → pt; qualquer outro → en).
+function Locale.fromLocaleId(localeId: string?): string
+	if type(localeId) == "string" and string.sub(string.lower(localeId), 1, 2) == "pt" then
+		return "pt"
+	end
+	return "en"
+end
+
+-- Linhas para uma LocalizationTable (Source em pt-BR, tradução en).
+-- Formato de LocalizationTable:SetEntries.
+function Locale.entries(): { any }
+	local rows = {}
+	for key, entry in STRINGS do
+		table.insert(rows, {
+			Key = key,
+			Source = entry.pt,
+			Context = "",
+			Example = "",
+			Values = { ["pt-br"] = entry.pt, en = entry.en },
+		})
+	end
+	table.sort(rows, function(a, b)
+		return a.Key < b.Key
+	end)
+	return rows
 end
 
 -- Todas as chaves (o teste confere que toda chave tem pt e en).

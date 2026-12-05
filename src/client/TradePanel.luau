@@ -7,6 +7,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Ui = require(script.Parent:WaitForChild("Ui")) :: any
+local PotentialView = require(script.Parent:WaitForChild("PotentialView")) :: any
 
 local Locale = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Locale")) :: any
 
@@ -47,6 +48,16 @@ local function slimeLine(parent: Instance, slime: any, order: number)
 		Ui.colorFrom(slime.rarityColor)
 	)
 	line.LayoutOrder = order
+	-- Rodada 6: IVs reais vindos do servidor (nota + os 6 atributos).
+	if type(slime.ivs) == "table" then
+		local ivLine = Ui.paragraph(
+			parent,
+			"   " .. PotentialView.short(slime.ivs, slime.grade),
+			11,
+			Ui.colorFrom(slime.gradeColor, Ui.COLORS.muted)
+		)
+		ivLine.LayoutOrder = order
+	end
 end
 
 local function offerCard(
@@ -150,7 +161,7 @@ local function renderActive(body: Instance, state: any, trade: any, actions: any
 			else ""
 		local blocked = locked or slime.incubating == true
 		local text =
-			`{if offered[slime.uid] then "[x] " else ""}{slime.label} {slime.starsText or ""} · {slime.rarityName}{reason}`
+			`{if offered[slime.uid] then "[x] " else ""}[{slime.grade or "?"}] {slime.label} {slime.starsText or ""} · {slime.rarityName}{reason}`
 		local kind = if offered[slime.uid]
 			then "primary"
 			elseif blocked then "disabled"

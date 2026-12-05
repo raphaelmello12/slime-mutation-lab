@@ -7,6 +7,7 @@
 
 local Ui = require(script.Parent:WaitForChild("Ui")) :: any
 local SlimeVisual = require(script.Parent:WaitForChild("SlimeVisual")) :: any
+local PotentialView = require(script.Parent:WaitForChild("PotentialView")) :: any
 
 local BagMenu = {}
 
@@ -30,7 +31,9 @@ local function signature(state: any): string
 				","
 			)}:{tostring(slime.auraId)}:{tostring(slime.stars)}:{tostring(visual.mutationId)}:{tostring(
 				slime.label
-			)}:{tostring(slime.incubating)}`
+			)}:{tostring(slime.incubating)}:{tostring(slime.grade)}:{tostring(
+				slime.potential and slime.potential.average
+			)}`
 		)
 	end
 	return table.concat(parts, "|")
@@ -66,6 +69,10 @@ local function row(parent: Instance, slime: any, order: number, teamSize: number
 
 	SlimeVisual.portrait(card, slime.visual, config, UDim2.fromOffset(62, 62)).Position =
 		UDim2.fromOffset(6, 6)
+	-- Rodada 6: nota do Potencial (IV) no canto do retrato; toque abre o detalhe.
+	local grade = PotentialView.badge(card, slime.grade, slime.gradeColor, UDim2.fromOffset(28, 18))
+	grade.Position = UDim2.fromOffset(42, 50)
+	grade.ZIndex = 3
 
 	local name = Ui.label(
 		card,
@@ -116,11 +123,17 @@ local function row(parent: Instance, slime: any, order: number, teamSize: number
 	styleButton.Position = UDim2.fromOffset(166, 42)
 	styleButton.TextSize = 12
 	-- Rodada 5: apelido (filtrado no servidor).
-	local renameButton = Ui.button(card, "Nome", "normal", UDim2.new(1, -236, 0, 26), function()
+	local renameButton = Ui.button(card, "Nome", "normal", UDim2.fromOffset(44, 26), function()
 		actionsRef.rename(uid, tostring(slime.nickname or ""), tostring(slime.displayName))
 	end)
 	renameButton.Position = UDim2.fromOffset(230, 42)
 	renameButton.TextSize = 12
+	-- Rodada 6: Potencial (IV) e treino.
+	local ivButton = Ui.button(card, "IV", "normal", UDim2.fromOffset(30, 26), function()
+		actionsRef.openTraining(uid)
+	end)
+	ivButton.Position = UDim2.fromOffset(278, 42)
+	ivButton.TextSize = 12
 end
 
 local function applyExpanded()
@@ -130,7 +143,7 @@ local function applyExpanded()
 	end
 	(list :: ScrollingFrame).Visible = expanded;
 	(header :: TextLabel).Visible = expanded
-	main.Size = if expanded then UDim2.new(0, 250, 1, -340) else UDim2.fromOffset(96, 44)
+	main.Size = if expanded then UDim2.new(0, 330, 1, -340) else UDim2.fromOffset(96, 44)
 	main.BackgroundTransparency = if expanded then 0.1 else 1
 	(toggle :: TextButton).Text = if expanded then "<" else "Bolsa >"
 	(toggle :: TextButton).Size = if expanded
@@ -175,6 +188,11 @@ function BagMenu.mount(gui: ScreenGui, sharedConfig: any, actions: any)
 	padding.PaddingRight = UDim.new(0, 8)
 	padding.Parent = scroll
 	list = scroll
+	applyExpanded()
+end
+
+function BagMenu.setExpanded(value: boolean)
+	expanded = value
 	applyExpanded()
 end
 

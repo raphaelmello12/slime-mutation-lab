@@ -10,6 +10,7 @@ local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
 local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
 local Ui = require(script.Parent:WaitForChild("Ui")) :: any
@@ -29,42 +30,53 @@ local MutationPanel = require(script.Parent:WaitForChild("MutationPanel")) :: an
 local TradePanel = require(script.Parent:WaitForChild("TradePanel")) :: any
 local SlimedexPanel = require(script.Parent:WaitForChild("SlimedexPanel")) :: any
 local EventFx = require(script.Parent:WaitForChild("EventFx")) :: any
+local TrainingPanel = require(script.Parent:WaitForChild("TrainingPanel")) :: any
+local MissionsPanel = require(script.Parent:WaitForChild("MissionsPanel")) :: any
+local ProfilePanel = require(script.Parent:WaitForChild("ProfilePanel")) :: any
+local RankingPanel = require(script.Parent:WaitForChild("RankingPanel")) :: any
+local SettingsPanel = require(script.Parent:WaitForChild("SettingsPanel")) :: any
+local Nameplates = require(script.Parent:WaitForChild("Nameplates")) :: any
 local Locale = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Locale")) :: any
 
 local Hud = {}
 
 local GUN_NAME = "Pistola de Vácuo"
 local TOAST_SECONDS = 6
+local MENU_COLUMNS = 3
 
-local PANELS: { [string]: { title: string, module: any } } = {
-	laboratorio = { title = "Laboratório", module = LabPanel },
-	fusao = { title = "Fusão de Estrelas", module = FusionPanel },
-	ovos = { title = "Ovos", module = EggPanel },
-	loja = { title = "Loja", module = ShopPanel },
-	cosmeticos = { title = "Ateliê", module = CosmeticPanel },
-	zonas = { title = "Zonas e chances", module = ZonesPanel },
-	mutacao = { title = Locale.t("panel.mutation"), module = MutationPanel },
-	trocas = { title = Locale.t("panel.trade"), module = TradePanel },
-	slimedex = { title = Locale.t("panel.dex"), module = SlimedexPanel },
+-- Título (chave do Locale) e módulo de cada painel. `menu` = chave do botão.
+local PANELS: { [string]: { title: string, menu: string, module: any } } = {
+	laboratorio = { title = "panel.lab", menu = "menu.lab", module = LabPanel },
+	fusao = { title = "panel.fusion", menu = "menu.fusion", module = FusionPanel },
+	ovos = { title = "panel.eggs", menu = "menu.eggs", module = EggPanel },
+	loja = { title = "panel.shop", menu = "menu.shop", module = ShopPanel },
+	cosmeticos = { title = "panel.atelier", menu = "menu.atelier", module = CosmeticPanel },
+	zonas = { title = "panel.zones", menu = "menu.zones", module = ZonesPanel },
+	mutacao = { title = "panel.mutation", menu = "menu.mutation", module = MutationPanel },
+	trocas = { title = "panel.trade", menu = "menu.trade", module = TradePanel },
+	slimedex = { title = "panel.dex", menu = "menu.dex", module = SlimedexPanel },
+	-- Rodada 6.
+	treino = { title = "panel.training", menu = "menu.training", module = TrainingPanel },
+	missoes = { title = "panel.missions", menu = "menu.missions", module = MissionsPanel },
+	perfil = { title = "panel.profile", menu = "menu.profile", module = ProfilePanel },
+	ranking = { title = "panel.ranking", menu = "menu.ranking", module = RankingPanel },
+	opcoes = { title = "panel.settings", menu = "menu.settings", module = SettingsPanel },
 }
 local MENU_ORDER = {
+	"missoes",
 	"laboratorio",
+	"ovos",
+	"loja",
 	"mutacao",
 	"fusao",
-	"ovos",
+	"treino",
 	"trocas",
-	"loja",
-	"cosmeticos",
 	"slimedex",
+	"perfil",
+	"cosmeticos",
+	"ranking",
 	"zonas",
-}
-local MENU_LABELS: { [string]: string } = {
-	mutacao = Locale.t("menu.mutation"),
-	trocas = Locale.t("menu.trade"),
-	slimedex = Locale.t("menu.dex"),
-	zonas = "Zonas",
-	cosmeticos = "Ateliê",
-	fusao = "Fusão ★",
+	"opcoes",
 }
 
 function Hud.mount(remotes: any)
@@ -87,6 +99,22 @@ function Hud.mount(remotes: any)
 	gui.IgnoreGuiInset = false
 	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	gui.Parent = playerGui
+
+	-- Responsivo: escala pela altura da tela (celular deitado ~0,7; TV/console ~1,25).
+	local scale = Instance.new("UIScale")
+	scale.Parent = gui
+	local function rescale()
+		local camera = Workspace.CurrentCamera
+		local viewport = if camera ~= nil then camera.ViewportSize else Vector2.new(1280, 760)
+		scale.Scale = math.clamp(viewport.Y / 760, 0.62, 1.3)
+	end
+	rescale()
+	if Workspace.CurrentCamera ~= nil then
+		(Workspace.CurrentCamera :: Camera)
+			:GetPropertyChangedSignal("ViewportSize")
+			:Connect(rescale)
+	end
+	local touch = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
 
 	-- Topo: status.
 	local top = Ui.frame(gui, "Status", Ui.COLORS.header)
@@ -133,9 +161,13 @@ function Hud.mount(remotes: any)
 	local menu = Ui.frame(gui, "Menu")
 	menu.AnchorPoint = Vector2.new(0, 1)
 	menu.Position = UDim2.new(0, 12, 1, -12)
-	menu.Size = UDim2.fromOffset(232, math.ceil(#MENU_ORDER / 2) * 40)
+	local cellHeight = if touch then 42 else 36
+	menu.Size = UDim2.fromOffset(
+		MENU_COLUMNS * 86,
+		math.ceil(#MENU_ORDER / MENU_COLUMNS) * (cellHeight + 5)
+	)
 	local grid = Instance.new("UIGridLayout")
-	grid.CellSize = UDim2.fromOffset(112, 34)
+	grid.CellSize = UDim2.fromOffset(82, cellHeight)
 	grid.CellPadding = UDim2.fromOffset(6, 6)
 	grid.SortOrder = Enum.SortOrder.LayoutOrder
 	grid.Parent = menu
@@ -197,7 +229,7 @@ function Hud.mount(remotes: any)
 		end
 		local entry = PANELS[key]
 		panel.Visible = true
-		panelTitle.Text = entry.title
+		panelTitle.Text = Locale.t(entry.title)
 		local scroll = body.CanvasPosition
 		Ui.clear(body)
 		entry.module.render(body, state, actions)
@@ -211,24 +243,61 @@ function Hud.mount(remotes: any)
 		renderPanel()
 	end
 
-	local closeButton = Ui.button(panel, "Fechar", "normal", UDim2.fromOffset(64, 28), function()
-		setPanel(nil)
-	end)
+	local closeButton = Ui.button(
+		panel,
+		Locale.t("common.close"),
+		"normal",
+		UDim2.fromOffset(72, 32),
+		function()
+			setPanel(nil)
+		end
+	)
 	closeButton.AnchorPoint = Vector2.new(1, 0)
 	closeButton.Position = UDim2.new(1, -12, 0, 10)
 
+	local menuButtons: { [string]: TextButton } = {}
 	for index, key in MENU_ORDER do
 		local menuButton = Ui.button(
 			menu,
-			MENU_LABELS[key] or PANELS[key].title,
-			if key == "cosmeticos" then "premium" else "normal",
+			Locale.t(PANELS[key].menu),
+			if key == "cosmeticos" or key == "loja" then "premium" else "normal",
 			UDim2.new(1, 0, 0, 38),
 			function()
 				setPanel(key)
 			end
 		)
 		menuButton.LayoutOrder = index
-		menuButton.TextSize = 14
+		menuButton.TextSize = if touch then 14 else 13
+		menuButtons[key] = menuButton
+	end
+	local function relabel()
+		for key, menuButton in menuButtons do
+			menuButton.Text = Locale.t(PANELS[key].menu)
+		end
+		closeButton.Text = Locale.t("common.close")
+	end
+	-- Aviso nos botões com algo para resgatar.
+	local function markClaimable()
+		if state == nil then
+			return
+		end
+		local ready = false
+		for _, key in { "daily", "weekly" } do
+			local group = (state.missions or {})[key]
+			for _, mission in (if type(group) == "table" then group.list else nil) or {} do
+				if mission.done and not mission.claimed then
+					ready = true
+				end
+			end
+		end
+		menuButtons.missoes.Text = Locale.t("menu.missions") .. (if ready then " ❗" else "")
+		local dexReady = false
+		for _, row in state.dexRewards or {} do
+			if row.complete and not row.claimed then
+				dexReady = true
+			end
+		end
+		menuButtons.slimedex.Text = Locale.t("menu.dex") .. (if dexReady then " ❗" else "")
 	end
 
 	local function renderStats()
@@ -240,6 +309,10 @@ function Hud.mount(remotes: any)
 		local luckText = `Sorte x{Ui.formatRate(luck)}`
 		if boost > 0 then
 			luckText ..= ` ({Ui.formatDuration(boost)})`
+		end
+		local serverLuck = tonumber(state.serverLuckSeconds) or 0
+		if serverLuck > 0 then
+			luckText ..= " 🍀"
 		end
 		stats.Text = table.concat({
 			`Moedas {Ui.formatCoins(tonumber(state.coins) or 0)}`,
@@ -280,6 +353,7 @@ function Hud.mount(remotes: any)
 		end
 		renderStats()
 		renderPanel()
+		markClaimable()
 		affordKey = eggAffordKey()
 		if state ~= nil then
 			Showcase.render(state, Config)
@@ -475,6 +549,59 @@ function Hud.mount(remotes: any)
 	actions.trade = function(action: string, a: any?, b: any?)
 		remotes.tradeAction:FireServer(action, a, b)
 	end
+	-- Rodada 6.
+	actions.rewards = function(action: string, a: any?, b: any?)
+		remotes.rewards:FireServer(action, a, b)
+	end
+	actions.train = function(action: string, uid: string, stat: string)
+		remotes.train:FireServer(action, uid, stat)
+	end
+	actions.openTraining = function(uid: string)
+		TrainingPanel.select(uid)
+		openPanel = "treino"
+		renderPanel()
+	end
+	-- Turbo: usa crédito guardado; sem crédito, o servidor guarda o pedido e aqui
+	-- abre a compra (no Studio sem id, simula).
+	actions.trainTurbo = function(uid: string, stat: string, credits: number)
+		remotes.train:FireServer("turbo", uid, stat)
+		if credits > 0 or state == nil then
+			return
+		end
+		local productId = tonumber((state.training or {}).turboProductId) or 0
+		if productId > 0 then
+			actions.buyProduct(productId)
+		elseif remotes.simulate ~= nil then
+			remotes.simulate:FireServer("treino_turbo")
+		else
+			showToast("Treino Turbo ainda não está à venda.")
+		end
+	end
+	actions.buyPass = function(passId: string, gamePassId: number)
+		if gamePassId > 0 then
+			local ok, err = pcall(function()
+				MarketplaceService:PromptGamePassPurchase(player, gamePassId)
+			end)
+			if not ok then
+				showToast(`Não foi possível abrir a compra: {tostring(err)}`)
+			end
+		elseif remotes.simulatePass ~= nil then
+			remotes.simulatePass:FireServer(passId)
+		else
+			showToast("Gamepass ainda não está à venda.")
+		end
+	end
+	actions.simulatePass = function(passId: string)
+		if remotes.simulatePass ~= nil then
+			remotes.simulatePass:FireServer(passId)
+		end
+	end
+	actions.setLanguage = function(language: string)
+		Locale.language = language
+		relabel()
+		renderAll()
+	end
+	actions.play = SettingsPanel.play
 
 	-- Moedas dos frascos enquanto estava fora: aviso com "Coletar" (uma vez).
 	local function offerOfflineCollect()
@@ -524,6 +651,9 @@ function Hud.mount(remotes: any)
 	actions.confirm = confirm
 	FusionPanel.setConfig(Config)
 	MutationPanel.setConfig(Config)
+	RankingPanel.setConfig(Config)
+	SettingsPanel.setConfig(Config)
+	Nameplates.start()
 	EventFx.mount(gui, Config)
 	BattleUi.mount(gui, actions)
 	BagMenu.mount(gui, Config, actions)
@@ -599,7 +729,16 @@ function Hud.mount(remotes: any)
 		if type(payload.state) ~= "table" then
 			return
 		end
+		local first = state == nil
 		state = payload.state
+		if first then
+			-- Tela de carregamento (ReplicatedFirst) espera por isto.
+			player:SetAttribute("DadosProntos", true)
+			SettingsPanel.apply(state.settings)
+			if touch then
+				BagMenu.setExpanded(false)
+			end
+		end
 		renderAll()
 		offerOfflineCollect()
 		if type(payload.message) == "string" then

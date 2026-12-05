@@ -7,6 +7,27 @@ local Config = require(Shared:WaitForChild("Config")) :: any
 local Constants = require(Shared:WaitForChild("Constants")) :: any
 local ValidateConfig = require(Shared:WaitForChild("ValidateConfig")) :: any
 
+local Locale = require(Shared:WaitForChild("Locale")) :: any
+
+-- Rodada 6: LocalizationTable pt-BR → en com todas as chaves do Locale (a mesma
+-- lista sai em CSV por `lune run tools/export_localization` para o Creator Hub).
+do
+	local LocalizationService = game:GetService("LocalizationService")
+	local existing = LocalizationService:FindFirstChild("SlimeLabTextos")
+	local localizationTable = if existing ~= nil and existing:IsA("LocalizationTable")
+		then existing
+		else Instance.new("LocalizationTable")
+	localizationTable.Name = "SlimeLabTextos"
+	localizationTable.SourceLocaleId = "pt-br"
+	local ok, err = pcall(function()
+		localizationTable:SetEntries(Locale.entries())
+	end)
+	if not ok then
+		warn(`[Slime Mutation Lab] LocalizationTable: {tostring(err)}`)
+	end
+	localizationTable.Parent = LocalizationService
+end
+
 local problems = ValidateConfig.collect(Config)
 if #problems > 0 then
 	error("[Slime Mutation Lab] Config inválida:\n- " .. table.concat(problems, "\n- "))

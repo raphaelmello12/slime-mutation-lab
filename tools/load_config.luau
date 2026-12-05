@@ -38,4 +38,5 @@ return Index.build({
 	Monetization = require("../src/shared/Config/Monetization"),
 	Badges = require("../src/shared/Config/Badges"),
 	Leaderboards = require("../src/shared/Config/Leaderboards"),
+	Audio = require("../src/shared/Config/Audio"),
 })

@@ -3,6 +3,9 @@
 -- Painel Loja: cargas (moeda), pacotes (Robux, ids placeholder), pistola e prateleira.
 
 local Ui = require(script.Parent:WaitForChild("Ui")) :: any
+local Locale = require(
+	game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Locale")
+) :: any
 
 local ShopPanel = {}
 
@@ -63,12 +66,27 @@ local function productCard(body: Instance, product: any, order: number, state: a
 	title.LayoutOrder = 1
 	Ui.paragraph(card, tostring(product.description), 13, Ui.COLORS.muted).LayoutOrder = 2
 
-	local row = Ui.row(card, 3, 32)
+	local row = Ui.row(card, 3, 36)
 	local half = UDim2.new(0.5, -3, 1, 0)
 	local productId = tonumber(product.productId) or 0
-	Ui.button(row, "Comprar (Robux)", "premium", half, function()
-		actions.buyProduct(productId)
-	end)
+	local robux = tonumber(product.robuxLabel) or 0
+	if product.onceOwned == true then
+		Ui.button(row, Locale.t("shop.owned"), "disabled", half, function() end)
+		return
+	end
+	Ui.button(
+		row,
+		if robux > 0 then Locale.t("shop.buy", { robux = robux }) else "Comprar (Robux)",
+		if productId > 0 then "premium" else "disabled",
+		half,
+		function()
+			if productId > 0 then
+				actions.buyProduct(productId)
+			else
+				actions.toast("Produto ainda não criado no Creator Hub (id 0).")
+			end
+		end
+	)
 	if state.isStudio == true then
 		local productKey = tostring(product.id)
 		Ui.button(row, "Simular (Studio)", "normal", half, function()
@@ -131,8 +149,52 @@ function ShopPanel.render(body: Instance, state: any, actions: any)
 		)
 	end
 
+	-- Rodada 6: gamepasses permanentes.
+	section(body, Locale.t("shop.passes"), nextOrder())
+	for _, pass in state.passes or {} do
+		local card = Ui.card(body, pass.id, nextOrder())
+		local title = Ui.label(card, tostring(pass.displayName), 15, Ui.COLORS.warn)
+		title.Font = Enum.Font.GothamBold
+		title.LayoutOrder = 1
+		Ui.paragraph(card, tostring(pass.description), 13, Ui.COLORS.muted).LayoutOrder = 2
+		local row = Ui.row(card, 3, 36)
+		local half = UDim2.new(0.5, -3, 1, 0)
+		if pass.owned == true then
+			Ui.button(row, Locale.t("shop.owned"), "disabled", half, function() end)
+		else
+			local gamePassId = tonumber(pass.gamePassId) or 0
+			Ui.button(
+				row,
+				Locale.t("shop.buy", { robux = pass.robuxLabel or 0 }),
+				"premium",
+				half,
+				function()
+					actions.buyPass(pass.id, gamePassId)
+				end
+			)
+			if state.isStudio == true then
+				Ui.button(row, Locale.t("shop.simulate"), "normal", half, function()
+					actions.simulatePass(pass.id)
+				end)
+			end
+		end
+	end
+
 	section(body, "Pacotes (Robux)", nextOrder())
 	local note = Ui.card(body, "Aviso", nextOrder())
+	local serverLuck = tonumber(state.serverLuckSeconds) or 0
+	if serverLuck > 0 then
+		Ui.paragraph(
+			note,
+			Locale.t(
+				"shop.serverLuck",
+				{ time = Ui.formatDuration(serverLuck), name = state.serverLuckBy or "?" }
+			),
+			14,
+			Ui.COLORS.accent
+		).LayoutOrder =
+			0
+	end
 	local boost = tonumber(state.luckBoostSeconds) or 0
 	if boost > 0 then
 		local luck = Ui.formatRate(tonumber(state.luck) or 1)
@@ -151,7 +213,7 @@ function ShopPanel.render(body: Instance, state: any, actions: any)
 	if state.isStudio == true then
 		Ui.paragraph(
 			note,
-			'Studio: os productId são placeholders (1001+), então "Comprar" não abre '
+			'Studio: productId/gamePassId 0 são placeholders (criar no Creator Hub), então "Comprar" não abre '
 				.. 'uma compra real. Use "Simular" para testar o mesmo crédito do servidor.',
 			12,
 			Ui.COLORS.warn

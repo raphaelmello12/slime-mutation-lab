@@ -65,6 +65,7 @@ function Index.build(parts: {
 	Monetization: any?,
 	Badges: any?,
 	Leaderboards: any?,
+	Audio: any?,
 }): any
 	-- Os quatro últimos são opcionais para os testes montarem configs parciais.
 	local hunting = parts.Hunting or { biomes = {} }
@@ -113,6 +114,7 @@ function Index.build(parts: {
 		Monetization = parts.Monetization or { gamePasses = {}, codes = {} },
 		Badges = parts.Badges or {},
 		Leaderboards = parts.Leaderboards or { boards = {} },
+		Audio = parts.Audio or { music = { soundId = 0, volume = 0 }, effects = { volume = 0 } },
 		trainersById = Index.byId(parts.Trainers or {}, "Treinador"),
 		gamePassesById = Index.byId(
 			(parts.Monetization or { gamePasses = {} }).gamePasses or {},

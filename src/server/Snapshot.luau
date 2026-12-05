@@ -466,6 +466,14 @@ function Snapshot.dex(data: any, config: any): any
 	local seen = if type(data.dex) == "table" then data.dex else {}
 	local rows = {}
 	local count = 0
+	-- Rodada 6: melhor Potencial (média dos IVs) que você tem de cada espécie.
+	local best: { [string]: number } = {}
+	for _, owned in data.inventory or {} do
+		local average = Potential.average(Potential.of(owned))
+		if best[owned.slimeId] == nil or average > best[owned.slimeId] then
+			best[owned.slimeId] = average
+		end
+	end
 	for _, slime in config.AllSlimes do
 		local element = config.elementsById[slime.elementId]
 		local second = if slime.secondaryElementId ~= nil
@@ -489,6 +497,9 @@ function Snapshot.dex(data: any, config: any): any
 			mutant = slime.mutant == true,
 			description = slime.description or "",
 			seen = wasSeen,
+			bestGrade = if best[slime.id] ~= nil
+				then Potential.gradeOfAverage(config, best[slime.id])
+				else "",
 		})
 	end
 	return { rows = rows, seen = count, total = #rows }

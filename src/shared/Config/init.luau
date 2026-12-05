@@ -40,4 +40,5 @@ return Index.build({
 	Monetization = require(script.Monetization),
 	Badges = require(script.Badges),
 	Leaderboards = require(script.Leaderboards),
+	Audio = require(script.Audio),
 })
