@@ -1,8 +1,8 @@
 --!strict
 
--- Laboratório de Mutação (rodada 5): incubadora de 2 pais. Regras puras em
--- shared/Breeding; aqui só remote, mensagens e o aviso de "ovo pronto".
--- Remote "Incubator"(ação, ...): "start" (uidA, uidB), "collect", "useSkip".
+-- Laboratório de Mutação. Rodada 8: 2–3 slimes consumidos (shared/Breeding);
+-- aqui só remote, mensagens e o aviso de "pronto".
+-- Remote "Incubator"(ação, ...): "start" ({uids}, confirmado), "collect", "useSkip".
 -- Pular com Robux: produto `pular_incubadora` (ReceiptService/Receipts.grant).
 
 local HttpService = game:GetService("HttpService")
@@ -25,22 +25,32 @@ local WorldLayout = require(Shared:WaitForChild("WorldLayout")) :: any
 
 local BreedingService = {}
 
+-- Anúncio no servidor (0.3), ligado no init (AnnounceService).
+local announceHandler: ((Player, any, string) -> ())? = nil
+function BreedingService.setAnnounceHandler(handler: (Player, any, string) -> ())
+	announceHandler = handler
+end
+
 local limiter = RateLimiter.new(Constants.LAB_RATE_LIMIT, Constants.LAB_RATE_WINDOW_SECONDS)
 local random = Random.new()
 -- Último readyAt avisado por jogador (para avisar "pronto" uma vez só).
 local notified: { [Player]: number } = {}
 
 local DENIAL: { [string]: string } = {
-	busy = "A incubadora já tem um ovo. Colete antes de começar outro.",
-	missing = "Escolha dois slimes seus.",
-	same = "Escolha dois slimes diferentes.",
-	cooldown = "Um dos pais ainda está descansando (recarga da incubadora).",
-	not_enough_coins = "Moedas insuficientes para a incubação.",
-	exclusive = "Slime exclusivo de chefe não entra na incubadora.",
-	empty = "A incubadora está vazia.",
-	not_ready = "O ovo ainda não está pronto.",
+	busy = "O laboratório já está mutando. Colete antes de começar outra mistura.",
+	count = "Escolha de 2 a 3 slimes para a mistura.",
+	missing = "Escolha slimes seus.",
+	same = "Escolha slimes diferentes.",
+	favorite = "Favoritos não entram na mutação. Desfavorite antes.",
+	locked = "Slime com cadeado não entra na mutação.",
+	cooldown = "Um dos slimes acabou de sair do laboratório (recarga da mutação).",
+	not_enough_coins = "Moedas insuficientes para a mistura.",
+	exclusive = "Slime exclusivo de chefe não entra na mutação.",
+	last_slimes = "Você precisa ficar com pelo menos 1 slime no laboratório.",
+	confirm = "Confirme: esses slimes valiosos serão CONSUMIDOS.",
+	empty = "O laboratório está vazio.",
+	not_ready = "A mutação ainda não terminou.",
 	full = "O laboratório está cheio. Libere um slime antes de coletar.",
-	missing_parent = "Um dos pais sumiu; a incubadora foi esvaziada.",
 }
 
 local function formatTime(seconds: number): string
@@ -62,29 +72,44 @@ local function activeData(player: Player): any?
 	return profile.Data
 end
 
-local function start(player: Player, data: any, uidA: any, uidB: any)
-	if type(uidA) ~= "string" or type(uidB) ~= "string" or #uidA > 80 or #uidB > 80 then
+-- Rodada 8: 2–3 slimes CONSUMIDOS; o resultado é sorteado aqui (antes do timer).
+local function start(player: Player, data: any, uids: any, confirmed: any)
+	if type(uids) ~= "table" or #uids > Config.Breeding.maxInputs then
+		Remotes.push(player, DENIAL.count)
 		return
+	end
+	local clean = {}
+	for _, uid in uids do
+		if type(uid) ~= "string" or #uid > 80 then
+			return
+		end
+		table.insert(clean, uid)
 	end
 	local now = os.time()
-	local denial = Breeding.deny(data, Config, uidA, uidB, now)
+	local denial = Breeding.deny(data, Config, clean, now)
 	if denial ~= nil then
-		Remotes.push(player, DENIAL[denial] or "Não foi possível incubar.")
+		Remotes.push(player, DENIAL[denial] or "Não foi possível misturar.")
 		return
 	end
-	local plan = Breeding.start(data, Config, uidA, uidB, now)
-	Economy.spent(player, data, plan.cost, "incubadora", "Gameplay")
-	local note = if plan.mutantId ~= nil then " Esse par pode gerar um MUTANTE!" else ""
+	local inputs = Breeding.describeUids(data, Config, clean)
+	if Breeding.needsWarning(Config, inputs) and confirmed ~= true then
+		Remotes.push(player, DENIAL.confirm)
+		return
+	end
+	local plan = Breeding.start(data, Config, clean, now, function()
+		return random:NextNumber()
+	end, HttpService:GenerateGUID(false), EventService.breedingMods())
+	Economy.spent(player, data, plan.cost, "mutacao", "Gameplay")
 	Remotes.push(
 		player,
-		`Ovo de mutação incubando (-{plan.cost} moedas). Pronto em {formatTime(plan.seconds)}.{note}`
+		`Mistura no laboratório (-{plan.cost} moedas, {#clean} slimes consumidos). Pronta em {formatTime(
+			plan.seconds
+		)}.`
 	)
 end
 
 local function collect(player: Player, data: any)
-	local denial, child = Breeding.collect(data, Config, os.time(), function()
-		return random:NextNumber()
-	end, HttpService:GenerateGUID(false), EventService.breedingMods())
+	local denial, child = Breeding.collect(data, Config, os.time())
 	if denial ~= nil then
 		Remotes.push(player, DENIAL[denial] or "Não foi possível coletar.")
 		return
@@ -95,16 +120,24 @@ local function collect(player: Player, data: any)
 		slimeId = child.slimeId,
 		mutant = definition.mutant == true,
 		ivs = child.ivs,
+		auraId = child.auraId,
 	})
+	local rarity = Config.raritiesById[definition.rarityId]
 	local aura = Config.aurasById[child.auraId]
-	local auraNote = if aura ~= nil then ` Ele nasceu com a aura {aura.displayName}!` else ""
+	local auraNote = if aura ~= nil then ` Com a aura {aura.displayName}!` else ""
 	if definition.mutant == true then
 		Remotes.push(
 			player,
-			`MUTAÇÃO! Nasceu um {definition.displayName}, espécie híbrida!{auraNote}`
+			`MUTAÇÃO! Nasceu um {definition.displayName} ({rarity.displayName}), espécie híbrida!{auraNote}`
 		)
 	else
-		Remotes.push(player, `O ovo chocou: {definition.displayName}.{auraNote}`)
+		Remotes.push(
+			player,
+			`A mutação terminou: {definition.displayName} ({rarity.displayName}).{auraNote}`
+		)
+	end
+	if announceHandler ~= nil then
+		announceHandler(player, child, "mutou")
 	end
 end
 
@@ -218,7 +251,7 @@ function BreedingService.start()
 					notified[entry.player] = incubator.readyAt
 					Remotes.push(
 						entry.player,
-						"O ovo da Incubadora de Mutação está pronto! Vá coletar."
+						"A mistura do Laboratório de Mutação terminou! Vá coletar."
 					)
 				end
 			end
