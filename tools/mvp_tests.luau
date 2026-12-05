@@ -89,7 +89,16 @@ return function(test, eq, close, config)
 			{ id = "a", productId = 5, grants = {}, luckBonus = 0, durationSeconds = 0 },
 			{ id = "b", productId = 5, grants = {}, luckBonus = 1, durationSeconds = 0 },
 		}
-		eq(#ValidateConfig.collect(broken), 2, "dois problemas")
+		local relevant = 0
+		for _, message in ValidateConfig.collect(broken) do
+			if
+				string.find(message, "repete o productId", 1, true)
+				or string.find(message, "sem durationSeconds", 1, true)
+			then
+				relevant += 1
+			end
+		end
+		eq(relevant, 2, "dois problemas")
 	end)
 
 	test("time escolhido, cheio e fallback", function()
@@ -230,7 +239,7 @@ return function(test, eq, close, config)
 		local bounds = WorldLayout.zones.clareira
 		local center = bounds.center
 		eq(WorldLayout.contains(bounds, center, 0), true, "centro")
-		eq(WorldLayout.contains(bounds, { center[1] + 50, 3, center[3] }, 8), true, "na folga")
+		eq(WorldLayout.contains(bounds, { center[1] + 46, 3, center[3] }, 8), true, "na folga")
 		eq(WorldLayout.contains(bounds, { center[1] + 60, 3, center[3] }, 8), false, "fora em x")
 		eq(WorldLayout.contains(bounds, { 0, 3, 0 }, 8), false, "laboratório não é a clareira")
 		eq(WorldLayout.contains(bounds, { center[1], 500, center[3] }, 8), false, "alto demais")

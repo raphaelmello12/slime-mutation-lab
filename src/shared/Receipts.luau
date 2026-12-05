@@ -4,17 +4,18 @@
 -- o mesmo recibo entregue duas vezes só credita uma.
 -- O servidor chama `apply` com o perfil ativo e só confirma a compra depois de salvar.
 
-local function loadBoosts(): any
+local function loadSibling(name: string): any
 	local ok, className = pcall(function()
 		return script.ClassName
 	end)
 	if ok and className == "ModuleScript" then
-		return require(script.Parent.Boosts)
+		return require(script.Parent[name])
 	end
-	return (require :: any)("./Boosts")
+	return (require :: any)("./" .. name)
 end
 
-local Boosts = loadBoosts()
+local Boosts = loadSibling("Boosts")
+local CosmeticRules = loadSibling("CosmeticRules")
 
 export type Options = {
 	historyLimit: number,
@@ -58,6 +59,9 @@ function Receipts.grant(data: any, product: any, now: number, boostCapSeconds: n
 		data.luckBoostUntil = Boosts.extend(data.luckBoostUntil, now, duration, boostCapSeconds)
 		data.luckBoostBonus = bonus
 	end
+	if type(product.cosmeticIds) == "table" then
+		CosmeticRules.grant(data, product.cosmeticIds)
+	end
 end
 
 -- Devolve "granted", "duplicate", "unknown_product" ou "bad_receipt".
@@ -91,7 +95,11 @@ function Receipts.apply(
 end
 
 -- Texto curto do que o produto entrega, para a loja.
-function Receipts.describe(product: any, chargesById: { [string]: any }): string
+function Receipts.describe(
+	product: any,
+	chargesById: { [string]: any },
+	cosmeticsById: { [string]: any }?
+): string
 	local parts: { string } = {}
 	for _, grant in product.grants do
 		local charge = chargesById[grant.chargeId]
@@ -102,6 +110,12 @@ function Receipts.describe(product: any, chargesById: { [string]: any }): string
 	local duration = product.durationSeconds
 	if type(bonus) == "number" and bonus > 0 and type(duration) == "number" then
 		table.insert(parts, `Sorte x{1 + bonus} por {math.floor(duration / 60)} min`)
+	end
+	if type(product.cosmeticIds) == "table" then
+		for _, id in product.cosmeticIds do
+			local item = if cosmeticsById ~= nil then cosmeticsById[id] else nil
+			table.insert(parts, `Cosmético {if item ~= nil then item.displayName else id}`)
+		end
 	end
 	return table.concat(parts, " + ")
 end

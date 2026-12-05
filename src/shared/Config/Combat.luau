@@ -18,10 +18,19 @@ local Combat = {
 	varianceMax = 1.1,
 	maxTurns = 250,
 	teamSize = 3,
-	-- Bônus de captura quando o alvo está machucado: 1 + (1 - hpRestante) * escala.
-	captureHpBonusScale = 0.5,
-	-- Teto da chance mostrada e rolada, antes da pity.
-	captureChanceCap = 1,
+	-- Captura (só dentro de uma luta):
+	-- chance = base da raridade × fator de HP × carga × sorte × pistola, com teto.
+	-- fator de HP = hpFactorFull + (hpFactorLow - hpFactorFull) × (1 - hp)^hpCurveExponent
+	-- Atordoado (HP 0, vencido) usa stunnedFactor, o maior de todos.
+	capture = {
+		hpFactorFull = 0.35,
+		hpFactorLow = 1.6,
+		hpCurveExponent = 1,
+		stunnedFactor = 2.2,
+		chanceCap = 0.95,
+		-- false = carga premium só muda a aura, nunca a chance.
+		premiumAffectsChance = false,
+	},
 }
 
 return Combat

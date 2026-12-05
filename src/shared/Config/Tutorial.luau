@@ -1,0 +1,30 @@
+--!strict
+
+-- Tutorial do primeiro acesso (perfil novo). O jogador fica preso no laboratório
+-- até chocar o primeiro ovo. Ele escolhe o elemento; o resultado é 100% o slime
+-- Comum listado aqui, sem mutação, sem aura e sem sorte.
+-- Perfis antigos (com slime ou com lastSeen) pulam o tutorial.
+
+export type TutorialChoice = {
+	elementId: string,
+	slimeId: string,
+}
+
+local Tutorial = {
+	choices = {
+		{ elementId = "Fogo", slimeId = "slime_fogo_01" },
+		{ elementId = "Agua", slimeId = "slime_agua_01" },
+		{ elementId = "Planta", slimeId = "slime_planta_01" },
+		{ elementId = "Eletrico", slimeId = "slime_eletrico_01" },
+		{ elementId = "Gelo", slimeId = "slime_gelo_01" },
+		{ elementId = "Pedra", slimeId = "slime_pedra_01" },
+	} :: { TutorialChoice },
+	-- Zona para onde a dica aponta depois da choca.
+	firstZoneId = "clareira",
+	-- Segundos que a seta guia fica visível.
+	guideSeconds = 90,
+	-- Folga (studs) fora do laboratório antes de puxar o jogador de volta.
+	leashMargin = 2,
+}
+
+return Tutorial

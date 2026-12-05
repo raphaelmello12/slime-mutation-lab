@@ -1,6 +1,6 @@
 --!strict
 
--- Posições do mapa da fatia jogável (laboratório + Clareira).
+-- Posições do mapa: laboratório (hub), praça, biomas de caça, trilhas e chefes.
 -- O servidor monta as peças a partir daqui; o cliente acha a prateleira pelo nome.
 -- Puro: vetores viram tabelas {x, y, z} para rodar no Lune.
 
@@ -20,18 +20,47 @@ local WorldLayout = {
 		incubator = { -14, 0, -2 },
 		shop = { 14, 0, -2 },
 		terminal = { -17, 0, -18 },
+		cosmeticShop = { 14, 0, 12 },
+		-- Porta na parede da frente (+Z). O tutorial tranca aqui.
+		doorWidth = 10,
+		doorHeight = 9,
+	},
+	plaza = {
+		center = { 0, 0, 52 },
+		radius = 14,
 	},
 	zones = {
-		clareira = {
-			center = { 0, 0, 120 },
-			half = { 45, 40, 40 },
-		},
+		clareira = { center = { 0, 0, 125 }, half = { 40, 40, 32 } },
+		vulcao = { center = { -150, 0, 120 }, half = { 42, 40, 40 } },
+		pantano = { center = { 150, 0, 120 }, half = { 42, 40, 40 } },
+		caverna = { center = { -150, 0, 265 }, half = { 42, 40, 40 } },
+		geleira = { center = { 150, 0, 265 }, half = { 42, 40, 40 } },
+		planalto = { center = { 0, 0, 275 }, half = { 40, 40, 40 } },
 	} :: { [string]: Bounds },
-	-- Portal decorativo da próxima zona (ainda bloqueada).
-	nextZoneGate = { 0, 0, 158 },
-	wildCount = 6,
-	wildRespawnSeconds = 6,
-	wildSpeed = 5,
+	-- Onde o chefe de cada bioma fica parado (centro no chão).
+	bossSpots = {
+		vulcao = { -165, 0, 138 },
+		pantano = { 165, 0, 138 },
+		caverna = { -162, 0, 285 },
+	} :: { [string]: { number } },
+	-- Trilhas: listas de pontos {x, z} ligando a praça a cada bioma.
+	trails = {
+		{ zoneId = "clareira", points = { { 0, 52 }, { 0, 93 } } },
+		{ zoneId = "vulcao", points = { { 0, 52 }, { -60, 70 }, { -108, 112 } } },
+		{ zoneId = "pantano", points = { { 0, 52 }, { 60, 70 }, { 108, 112 } } },
+		{
+			zoneId = "caverna",
+			points = { { -60, 70 }, { -75, 90 }, { -75, 195 }, { -150, 195 }, { -150, 225 } },
+		},
+		{
+			zoneId = "geleira",
+			points = { { 60, 70 }, { 75, 90 }, { 75, 195 }, { 150, 195 }, { 150, 225 } },
+		},
+		{ zoneId = "planalto", points = { { 0, 157 }, { 0, 235 } } },
+	},
+	-- Portal (arco com placa) na entrada de cada bioma: último ponto da trilha.
+	trailWidth = 7,
+	wildSize = 2.6,
 	-- Folga ao checar se o jogador está na zona (studs).
 	zoneMargin = 8,
 }
@@ -55,6 +84,36 @@ function WorldLayout.randomPoint(bounds: Bounds, inset: number, rng: () -> numbe
 		bounds.center[2],
 		bounds.center[3] + (rng() * 2 - 1) * halfZ,
 	}
+end
+
+-- Laboratório como Bounds (para o tutorial prender o jogador lá dentro).
+function WorldLayout.labBounds(): Bounds
+	local lab = WorldLayout.lab
+	return {
+		center = lab.center,
+		half = { lab.size[1] / 2, 30, lab.size[3] / 2 },
+	}
+end
+
+-- Ponto de entrada (portal) de um bioma: o último ponto da sua trilha.
+function WorldLayout.entryOf(zoneId: string): { number }?
+	for _, trail in WorldLayout.trails do
+		if trail.zoneId == zoneId then
+			local last = trail.points[#trail.points]
+			return { last[1], 0, last[2] }
+		end
+	end
+	return nil
+end
+
+-- Bioma onde a posição está (ou nil).
+function WorldLayout.zoneAt(position: { number }, margin: number): string?
+	for zoneId, bounds in WorldLayout.zones do
+		if WorldLayout.contains(bounds, position, margin) then
+			return zoneId
+		end
+	end
+	return nil
 end
 
 return WorldLayout

@@ -17,4 +17,8 @@ return Index.build({
 	Combat = require("../src/shared/Config/Combat"),
 	Gun = require("../src/shared/Config/Gun"),
 	Showcase = require("../src/shared/Config/Showcase"),
+	Hunting = require("../src/shared/Config/Hunting"),
+	Tutorial = require("../src/shared/Config/Tutorial"),
+	Cosmetics = require("../src/shared/Config/Cosmetics"),
+	RarityAuras = require("../src/shared/Config/RarityAuras"),
 })

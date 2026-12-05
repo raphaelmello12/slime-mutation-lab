@@ -36,7 +36,19 @@ function Index.build(parts: {
 	Combat: any,
 	Gun: any,
 	Showcase: any,
+	Hunting: any?,
+	Tutorial: any?,
+	Cosmetics: { any }?,
+	RarityAuras: { any }?,
 }): any
+	-- Os quatro últimos são opcionais para os testes montarem configs parciais.
+	local hunting = parts.Hunting or { biomes = {} }
+	local cosmetics = parts.Cosmetics or {}
+	local rarityAuras = parts.RarityAuras or {}
+	local rarityAurasByRarity: { [string]: any } = {}
+	for _, aura in rarityAuras do
+		rarityAurasByRarity[aura.rarityId] = aura
+	end
 	return {
 		Rarities = parts.Rarities,
 		Mutations = parts.Mutations,
@@ -52,6 +64,13 @@ function Index.build(parts: {
 		Combat = parts.Combat,
 		Gun = parts.Gun,
 		Showcase = parts.Showcase,
+		Hunting = hunting,
+		Tutorial = parts.Tutorial or { choices = {} },
+		Cosmetics = cosmetics,
+		RarityAuras = rarityAuras,
+		biomesById = Index.byId(hunting.biomes, "Bioma"),
+		cosmeticsById = Index.byId(cosmetics, "Cosmético"),
+		rarityAurasByRarity = rarityAurasByRarity,
 		raritiesById = Index.byId(parts.Rarities, "Raridade"),
 		mutationsById = Index.byId(parts.Mutations, "Mutação"),
 		elementsById = Index.byId(parts.Elements, "Elemento"),

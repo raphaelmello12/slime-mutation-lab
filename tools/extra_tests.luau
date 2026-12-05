@@ -175,25 +175,21 @@ return function(test, eq, close, config)
 	end)
 
 	test("captura com carga, pistola e pity", function()
-		local full = Capture.chance(0.45, 1, 1, 1, 1, config.Combat, config.Gun)
-		local low = Capture.chance(0.45, 1, 0, 1, 1, config.Combat, config.Gun)
-		local upgraded = Capture.chance(0.45, 1, 1, 1, 4, config.Combat, config.Gun)
-		local master = Capture.chance(
-			0.45,
-			config.chargesById.carga_mestra.multiplier,
-			1,
-			1,
-			1,
-			config.Combat,
-			config.Gun
-		)
-		close(full, 0.45, 1e-9, "hp cheio")
-		close(low, 0.45 * 1.5, 1e-9, "hp zerado")
+		local rules = config.Combat.capture
+		local basic = Capture.chargeFactor(config.chargesById.carga_basica, rules)
+		local full = Capture.chance(0.45, basic, 1, false, 1, 1, rules, config.Gun)
+		local low = Capture.chance(0.45, basic, 0, false, 1, 1, rules, config.Gun)
+		local stunned = Capture.chance(0.45, basic, 0, true, 1, 1, rules, config.Gun)
+		local upgraded = Capture.chance(0.45, basic, 1, false, 1, 4, rules, config.Gun)
+		close(full, 0.45 * rules.hpFactorFull, 1e-9, "hp cheio")
+		close(low, 0.45 * rules.hpFactorLow, 1e-9, "hp quase zero")
+		close(stunned, math.min(rules.chanceCap, 0.45 * rules.stunnedFactor), 1e-9, "atordoado")
 		close(Capture.gunFactor(1, config.Gun), 1, 1e-9, "nível 1")
 		close(Capture.gunFactor(4, config.Gun), 1.09, 1e-9, "nível 4")
-		close(upgraded, 0.45 * 1.09, 1e-9, "pistola")
-		if master <= full then
-			error("carga mestra deveria capturar mais")
+		close(upgraded, 0.45 * rules.hpFactorFull * 1.09, 1e-9, "pistola")
+		local boa = Capture.chargeFactor(config.chargesById.carga_boa, rules)
+		if boa <= basic then
+			error("carga boa (moedas) deveria capturar mais")
 		end
 		eq(Capture.displayed(0.2, 7, 8), 1, "pity visível")
 		local success, nextPity = Capture.attempt(0, function()

@@ -15,6 +15,8 @@ local function loadSibling(name: string): any
 end
 
 local Team = loadSibling("Team")
+local Onboarding = loadSibling("Onboarding")
+local CosmeticRules = loadSibling("CosmeticRules")
 
 local ProfileData = {}
 
@@ -129,6 +131,16 @@ function ProfileData.sanitize(data: any, config: any, teamSize: number): { strin
 	end
 	data.luckBoostUntil = nonNegative(data.luckBoostUntil)
 	data.luckBoostBonus = nonNegative(data.luckBoostBonus)
+
+	-- Rodada 3: tutorial, cosméticos equipados e materiais de chefe.
+	Onboarding.initFlag(data)
+	CosmeticRules.prune(data, config)
+	if type(data.materials) ~= "table" then
+		data.materials = {}
+	end
+	for materialId, amount in data.materials do
+		data.materials[materialId] = math.floor(nonNegative(amount))
+	end
 
 	return notes
 end

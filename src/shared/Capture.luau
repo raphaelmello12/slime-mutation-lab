@@ -1,41 +1,77 @@
 --!strict
 
--- Chance = base da raridade × carga × bônus de HP × sorte × pistola, com teto.
--- A pistola soma bonusPerLevel por nível acima de 1.
+-- Captura só acontece dentro de uma luta (ou com o selvagem atordoado logo depois).
+--
+-- chance = base × fatorHP × carga × sorte × pistola, limitada a `chanceCap`.
+--   base     = captureBase da raridade (× superRare.captureMultiplier se super raro)
+--   fatorHP  = full + (low - full) × (1 - hp)^expoente; atordoado usa stunnedFactor
+--   carga    = multiplier da carga; carga premium vale 1 se premiumAffectsChance = false
+--   pistola  = 1 + (nível - 1) × bonusPerLevel
 -- Pity por raridade, quando arma, mostra e garante 100%.
 
 local Capture = {}
 
+local function number(value: any, fallback: number): number
+	if type(value) == "number" and value == value then
+		return value
+	end
+	return fallback
+end
+
 function Capture.gunFactor(gunLevel: number, gun: any): number
 	local level = if gunLevel >= 1 then gunLevel else 1
-	local per = gun.bonusPerLevel
-	if type(per) ~= "number" then
-		per = 0
+	return 1 + (level - 1) * number(gun.bonusPerLevel, 0)
+end
+
+-- Quanto o HP atual multiplica a chance. Menos HP = mais chance; atordoado = máximo.
+function Capture.hpFactor(hpFraction: number, stunned: boolean, rules: any): number
+	if stunned then
+		return number(rules.stunnedFactor, 1)
 	end
-	return 1 + (level - 1) * per
+	local hp = math.clamp(hpFraction, 0, 1)
+	local full = number(rules.hpFactorFull, 1)
+	local low = number(rules.hpFactorLow, 1)
+	local exponent = number(rules.hpCurveExponent, 1)
+	return full + (low - full) * (1 - hp) ^ exponent
+end
+
+-- Multiplicador que a carga aplica na chance (premium só muda aura, por padrão).
+function Capture.chargeFactor(charge: any, rules: any): number
+	if charge.premium == true and rules.premiumAffectsChance ~= true then
+		return 1
+	end
+	return number(charge.multiplier, 1)
+end
+
+-- Base da raridade, reduzida se o selvagem é um super raro.
+function Capture.baseFor(rarity: any, superRare: boolean, hunting: any): number
+	local base = number(rarity.captureBase, 0)
+	if superRare then
+		local multiplier = 1
+		if type(hunting) == "table" and type(hunting.superRare) == "table" then
+			multiplier = number(hunting.superRare.captureMultiplier, 1)
+		end
+		base *= multiplier
+	end
+	return base
 end
 
 function Capture.chance(
-	rarityBase: number,
-	chargeMultiplier: number,
+	base: number,
+	chargeFactor: number,
 	hpFraction: number,
+	stunned: boolean,
 	luck: number,
 	gunLevel: number,
-	combat: any,
+	rules: any,
 	gun: any
 ): number
-	local hp = math.clamp(hpFraction, 0, 1)
-	local scale = combat.captureHpBonusScale
-	if type(scale) ~= "number" then
-		scale = 0
-	end
-	local hpBonus = 1 + (1 - hp) * scale
-	local cap = combat.captureChanceCap
-	if type(cap) ~= "number" then
-		cap = 1
-	end
-	local raw = rarityBase * chargeMultiplier * hpBonus * luck * Capture.gunFactor(gunLevel, gun)
-	return math.clamp(raw, 0, cap)
+	local raw = base
+		* Capture.hpFactor(hpFraction, stunned, rules)
+		* chargeFactor
+		* luck
+		* Capture.gunFactor(gunLevel, gun)
+	return math.clamp(raw, 0, number(rules.chanceCap, 1))
 end
 
 function Capture.displayed(chance: number, pityCount: number, pityAt: number?): number
@@ -58,6 +94,54 @@ function Capture.attempt(
 		return true, 0
 	end
 	return false, pityCount + 1
+end
+
+export type Target = {
+	rarityId: string,
+	superRare: boolean,
+	hpFraction: number,
+	stunned: boolean,
+}
+
+-- Uma linha por carga, com a chance que o jogador vê agora (já com pity).
+-- `owned` é o mapa chargeId → quantidade do perfil.
+function Capture.rows(
+	config: any,
+	target: Target,
+	luck: number,
+	gunLevel: number,
+	pityCount: number,
+	owned: any
+): { any }
+	local rarity = config.raritiesById[target.rarityId]
+	local rows = {}
+	if rarity == nil then
+		return rows
+	end
+	local rules = config.Combat.capture
+	local base = Capture.baseFor(rarity, target.superRare, config.Hunting)
+	for _, charge in config.Charges do
+		local chance = Capture.chance(
+			base,
+			Capture.chargeFactor(charge, rules),
+			target.hpFraction,
+			target.stunned,
+			luck,
+			gunLevel,
+			rules,
+			config.Gun
+		)
+		local aura = config.aurasById[charge.auraId]
+		local count = if type(owned) == "table" then owned[charge.id] else nil
+		table.insert(rows, {
+			chargeId = charge.id,
+			displayName = charge.displayName,
+			chance = Capture.displayed(chance, pityCount, rarity.capturePity),
+			auraName = if aura ~= nil then aura.displayName else "",
+			owned = if type(count) == "number" then count else 0,
+		})
+	end
+	return rows
 end
 
 return Capture

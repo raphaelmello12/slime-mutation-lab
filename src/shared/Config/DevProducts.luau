@@ -18,6 +18,8 @@ export type DevProductDef = {
 	luckBonus: number,
 	-- Duração da sorte em segundos. Comprar de novo soma tempo (teto em Constants).
 	durationSeconds: number,
+	-- Cosméticos entregues (só visual). Já ter o item não duplica.
+	cosmeticIds: { string }?,
 }
 
 local DevProducts: { DevProductDef } = {
@@ -44,6 +46,61 @@ local DevProducts: { DevProductDef } = {
 		grants = {},
 		luckBonus = 1,
 		durationSeconds = 15 * 60,
+	},
+	-- Cosméticos (Robux). Ids 2001+ são placeholders. Item puramente visual.
+	{
+		id = "cosm_coroa_dourada",
+		displayName = "Coroa Dourada",
+		productId = 2001,
+		grants = {},
+		luckBonus = 0,
+		durationSeconds = 0,
+		cosmeticIds = { "coroa_dourada" },
+	},
+	{
+		id = "cosm_chapeu_mago",
+		displayName = "Chapéu de Mago",
+		productId = 2002,
+		grants = {},
+		luckBonus = 0,
+		durationSeconds = 0,
+		cosmeticIds = { "chapeu_mago" },
+	},
+	{
+		id = "cosm_oculos_estrela",
+		displayName = "Óculos Estrela",
+		productId = 2003,
+		grants = {},
+		luckBonus = 0,
+		durationSeconds = 0,
+		cosmeticIds = { "oculos_estrela" },
+	},
+	{
+		id = "cosm_asas_anjo",
+		displayName = "Asas de Anjo",
+		productId = 2004,
+		grants = {},
+		luckBonus = 0,
+		durationSeconds = 0,
+		cosmeticIds = { "asas_anjo" },
+	},
+	{
+		id = "cosm_rastro_arcoiris",
+		displayName = "Rastro Arco-íris",
+		productId = 2005,
+		grants = {},
+		luckBonus = 0,
+		durationSeconds = 0,
+		cosmeticIds = { "rastro_arcoiris" },
+	},
+	{
+		id = "pacote_realeza",
+		displayName = "Pacote Realeza (cosméticos)",
+		productId = 2010,
+		grants = {},
+		luckBonus = 0,
+		durationSeconds = 0,
+		cosmeticIds = { "coroa_dourada", "asas_anjo", "rastro_arcoiris" },
 	},
 }
 

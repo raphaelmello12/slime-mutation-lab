@@ -19,4 +19,8 @@ return Index.build({
 	Combat = require(script.Combat),
 	Gun = require(script.Gun),
 	Showcase = require(script.Showcase),
+	Hunting = require(script.Hunting),
+	Tutorial = require(script.Tutorial),
+	Cosmetics = require(script.Cosmetics),
+	RarityAuras = require(script.RarityAuras),
 })

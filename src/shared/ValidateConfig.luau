@@ -4,6 +4,9 @@
 
 local ValidateConfig = {}
 
+local SLOTS = { cabeca = true, rosto = true, costas = true, rastro = true }
+local SOURCES = { loja = true, robux = true, chefe = true, drop = true }
+
 local function problem(problems: { string }, message: string)
 	table.insert(problems, message)
 end
@@ -272,7 +275,172 @@ function ValidateConfig.collect(config: any): { string }
 		problem(problems, "slime_fada_04 é drop de chefe e não deve entrar em ovo")
 	end
 
+	ValidateConfig.round3(config, problems)
+
 	return problems
+end
+
+-- Biomas, chefes, tutorial, cosméticos e auras de raridade (rodada 3).
+function ValidateConfig.round3(config: any, problems: { string })
+	local encounters = config.encountersById or {}
+	local cosmetics = config.cosmeticsById or {}
+
+	local capture = if type(config.Combat) == "table" then config.Combat.capture else nil
+	if type(capture) ~= "table" then
+		problem(problems, "Combat.capture ausente")
+	else
+		for _, field in { "hpFactorFull", "hpFactorLow", "stunnedFactor", "chanceCap" } do
+			if not isPositiveNumber(capture[field]) then
+				problem(problems, `Combat.capture.{field} precisa ser > 0`)
+			end
+		end
+		if
+			isPositiveNumber(capture.hpFactorFull)
+			and isPositiveNumber(capture.hpFactorLow)
+			and isPositiveNumber(capture.stunnedFactor)
+			and not (
+				capture.hpFactorFull <= capture.hpFactorLow
+				and capture.hpFactorLow <= capture.stunnedFactor
+			)
+		then
+			problem(problems, "Captura: HP cheio <= HP baixo <= atordoado")
+		end
+	end
+
+	for _, encounter in config.Encounters or {} do
+		local id = tostring(encounter.id)
+		if encounter.kind == "wild" then
+			if type(encounter.slimePool) ~= "table" or #encounter.slimePool == 0 then
+				problem(problems, `Encontro "{id}" sem slimePool`)
+			else
+				for _, entry in encounter.slimePool do
+					if config.slimesById[entry.slimeId] == nil then
+						problem(problems, `Encontro "{id}" com slime desconhecido`)
+					end
+					if not isPositiveNumber(entry.weight) then
+						problem(problems, `Encontro "{id}" com peso inválido`)
+					end
+				end
+			end
+		elseif encounter.kind == "boss" then
+			local boss = encounter.boss
+			if type(boss) ~= "table" then
+				problem(problems, `Chefe "{id}" sem bloco boss`)
+			else
+				if not isPositiveNumber(boss.scale) then
+					problem(problems, `Chefe "{id}" sem scale`)
+				end
+				if not isPositiveNumber(boss.respawnSeconds) then
+					problem(problems, `Chefe "{id}" sem respawnSeconds`)
+				end
+				for _, accessory in boss.accessories or {} do
+					if cosmetics[accessory] == nil then
+						problem(problems, `Chefe "{id}" usa acessório desconhecido "{accessory}"`)
+					end
+				end
+			end
+		end
+		for _, drop in encounter.drops or {} do
+			if drop.kind == "charge" and config.chargesById[drop.chargeId or ""] == nil then
+				problem(problems, `Drop "{drop.id}" com carga desconhecida`)
+			end
+			if drop.kind == "cosmetic" and cosmetics[drop.cosmeticId or ""] == nil then
+				problem(problems, `Drop "{drop.id}" com cosmético desconhecido`)
+			end
+			if drop.kind == "slime" and config.slimesById[drop.slimeId or ""] == nil then
+				problem(problems, `Drop "{drop.id}" com slime desconhecido`)
+			end
+			if drop.kind == "material" and type(drop.materialId) ~= "string" then
+				problem(problems, `Drop "{drop.id}" sem materialId`)
+			end
+		end
+	end
+
+	local hunting = config.Hunting
+	if type(hunting) == "table" and type(hunting.biomes) == "table" then
+		for _, biome in hunting.biomes do
+			local wild = encounters[biome.encounterId]
+			if wild == nil or wild.kind ~= "wild" or wild.zoneId ~= biome.id then
+				problem(problems, `Bioma "{biome.id}" precisa de um encontro wild da mesma zona`)
+			end
+			if biome.bossEncounterId ~= "" then
+				local boss = encounters[biome.bossEncounterId]
+				if boss == nil or boss.kind ~= "boss" or boss.zoneId ~= biome.id then
+					problem(problems, `Bioma "{biome.id}" aponta chefe inválido`)
+				end
+			end
+			for _, elementId in biome.elementIds do
+				if config.elementsById[elementId] == nil then
+					problem(problems, `Bioma "{biome.id}" com elemento desconhecido`)
+				end
+			end
+		end
+		local superRare = hunting.superRare
+		if
+			type(superRare) ~= "table"
+			or type(superRare.spawnChance) ~= "number"
+			or superRare.spawnChance < 0
+			or superRare.spawnChance > 0.05
+		then
+			problem(problems, "Hunting.superRare.spawnChance precisa estar entre 0 e 5%")
+		end
+	end
+
+	local tutorial = config.Tutorial
+	if type(tutorial) == "table" and type(tutorial.choices) == "table" then
+		for _, choice in tutorial.choices do
+			local slime = config.slimesById[choice.slimeId]
+			if slime == nil or slime.rarityId ~= "Comum" or slime.elementId ~= choice.elementId then
+				problem(
+					problems,
+					`Tutorial: "{choice.slimeId}" precisa ser Comum de {choice.elementId}`
+				)
+			end
+		end
+	end
+
+	for _, aura in config.RarityAuras or {} do
+		if config.raritiesById[aura.rarityId] == nil then
+			problem(problems, `Aura de raridade "{aura.id}" com raridade desconhecida`)
+		end
+	end
+
+	local productCosmetics: { [string]: string } = {}
+	for _, product in config.DevProducts or {} do
+		for _, cosmeticId in product.cosmeticIds or {} do
+			local item = cosmetics[cosmeticId]
+			if item == nil then
+				problem(problems, `Produto "{product.id}" entrega cosmético desconhecido`)
+			elseif item.source == "chefe" or item.source == "drop" then
+				problem(problems, `Produto "{product.id}" vende "{cosmeticId}", que é só de jogo`)
+			end
+			productCosmetics[cosmeticId] = product.id
+		end
+	end
+	for _, item in config.Cosmetics or {} do
+		local id = tostring(item.id)
+		if not SLOTS[item.slot] then
+			problem(problems, `Cosmético "{id}" com slot inválido`)
+		end
+		if not SOURCES[item.source] then
+			problem(problems, `Cosmético "{id}" com source inválido`)
+		end
+		if item.source == "loja" and not isPositiveNumber(item.coins) then
+			problem(problems, `Cosmético "{id}" da loja precisa de coins > 0`)
+		end
+		if item.source == "robux" then
+			local product = config.devProductsById[item.productKey]
+			if product == nil or productCosmetics[id] == nil then
+				problem(
+					problems,
+					`Cosmético "{id}" precisa de um Developer Product que o entregue`
+				)
+			end
+		end
+		if item.slot == "rastro" and type(item.trail) ~= "table" then
+			problem(problems, `Cosmético "{id}" de rastro sem trail`)
+		end
+	end
 end
 
 return ValidateConfig
