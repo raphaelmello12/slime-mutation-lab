@@ -29,6 +29,10 @@ local Dex = require(Shared:WaitForChild("Dex")) :: any
 local PlayerLevel = require(Shared:WaitForChild("PlayerLevel")) :: any
 local TravelRules = require(Shared:WaitForChild("TravelRules")) :: any
 local TrainerRules = require(Shared:WaitForChild("TrainerRules")) :: any
+local EggRules = require(Shared:WaitForChild("EggRules")) :: any
+local SellRules = require(Shared:WaitForChild("SellRules")) :: any
+local Reroll = require(Shared:WaitForChild("Reroll")) :: any
+local Compliance = require(Shared:WaitForChild("Compliance")) :: any
 
 local Snapshot = {}
 
@@ -515,62 +519,121 @@ function Snapshot.dex(data: any, config: any): any
 	return { rows = rows, seen = count, total = #rows }
 end
 
--- Incubadora de mutação: estado atual + regras para a UI.
+-- Laboratório de Mutação (rodada 8): estado atual + regras para a UI. As chances
+-- de uma mistura são calculadas no cliente com shared/Breeding (mesma fórmula
+-- do sorteio) a partir de `breedInput` de cada slime.
 function Snapshot.incubator(data: any, config: any, now: number, mods: any): any
 	local incubator = data.incubator
+	local rules = config.Breeding
 	local result: any = {
 		busy = type(incubator) == "table",
 		skips = if type(data.incubatorSkips) == "number" then data.incubatorSkips else 0,
-		skipProductKey = config.Breeding.skipProductKey,
+		skipProductKey = rules.skipProductKey,
 		skipProductId = 0,
-		mutantChance = config.Breeding.mutantChance,
-		auraChance = config.Breeding.auraChance,
+		mutantChance = rules.mutantChance,
+		auraChance = rules.auraChance,
+		minInputs = rules.minInputs,
+		maxInputs = rules.maxInputs,
+		mods = mods,
 	}
-	local product = config.devProductsById[config.Breeding.skipProductKey or ""]
+	local product = config.devProductsById[rules.skipProductKey or ""]
 	if product ~= nil then
 		result.skipProductId = product.productId
 	end
-	local rules = {}
+	local rows = {}
 	for _, rarity in config.Rarities do
-		local entry = config.Breeding.byRarity[rarity.id]
+		local entry = rules.byRarity[rarity.id]
 		if entry ~= nil then
-			table.insert(rules, {
+			table.insert(rows, {
+				rarityId = rarity.id,
 				rarityName = rarity.displayName,
 				rarityColor = rarity.color,
 				seconds = entry.seconds,
-				cooldown = entry.cooldown,
+				cooldown = entry.resultCooldown,
 				cost = entry.cost,
 			})
 		end
 	end
-	result.rules = rules
+	result.rules = rows
 	if type(incubator) == "table" then
-		local a = Fusion.find(data, incubator.a)
-		local b = Fusion.find(data, incubator.b)
-		result.a = incubator.a
-		result.b = incubator.b
 		result.readyAt = incubator.readyAt
 		result.secondsLeft = math.max(0, incubator.readyAt - now)
 		result.total = math.max(1, incubator.readyAt - (incubator.startedAt or incubator.readyAt))
 		result.ready = incubator.readyAt <= now
-		if a ~= nil and b ~= nil then
-			local defA = config.slimesById[a.slimeId]
-			local defB = config.slimesById[b.slimeId]
-			result.parentNames = { defA.displayName, defB.displayName }
-			local odds = Breeding.odds(config, defA, defB, mods)
-			local rows = {}
-			for _, row in odds.species do
-				local definition = config.slimesById[row.slimeId]
-				table.insert(rows, {
-					displayName = definition.displayName,
-					probability = row.probability,
-					mutant = definition.mutant == true,
-				})
-			end
-			result.odds = rows
+		local names = {}
+		for _, input in if type(incubator.inputs) == "table" then incubator.inputs else {} do
+			local def = config.slimesById[input.slimeId]
+			table.insert(names, if def ~= nil then def.displayName else tostring(input.slimeId))
 		end
+		result.parentNames = names
 	end
 	return result
+end
+
+-- Rodada 8: ovos por tier, pity, Ovo de Chefe do dia e chances (tela "Chances").
+function Snapshot.eggTiers(data: any, config: any, luck: number, now: number): any
+	local rows = EggRules.rows(data, config)
+	local odds = {}
+	for _, row in rows do
+		odds[row.key] = EggRules.odds(config, row.key, luck)
+	end
+	local premiumKey = EggRules.key("premium")
+	if odds[premiumKey] == nil then
+		odds[premiumKey] = EggRules.odds(config, premiumKey, luck)
+	end
+	local chefeKey = EggRules.key("chefe")
+	if odds[chefeKey] == nil then
+		odds[chefeKey] = EggRules.odds(config, chefeKey, luck)
+	end
+	local bosses = {}
+	for _, encounter in config.Encounters do
+		if encounter.kind == "boss" then
+			table.insert(bosses, {
+				id = encounter.id,
+				displayName = encounter.displayName,
+				ready = EggRules.bossEggReady(data, encounter.id, now),
+			})
+		end
+	end
+	return {
+		rows = rows,
+		odds = odds,
+		pity = EggRules.pityRows(data, config),
+		used = EggRules.bagUsed(data, config),
+		max = EggRules.bagMax(data, config),
+		expandCost = EggRules.expandCost(data, config) or 0,
+		counts = config.EggTiers.openCounts,
+		bosses = bosses,
+		nextResetIn = 86400 - (now % 86400),
+		premiumKey = premiumKey,
+	}
+end
+
+-- Rodada 8: política do jogador (PolicyService) e o que a loja pode oferecer.
+function Snapshot.policy(config: any, policy: any): any
+	local value = if type(policy) == "table" then policy else Compliance.fromPolicyInfo(config, nil)
+	local offers = {}
+	for _, product in config.DevProducts do
+		offers[product.id] = Compliance.canOffer(config, value, product.id)
+	end
+	local choices = {}
+	for _, slimeId in Compliance.directSlimeChoices(config, EggRules.pool(config, "chefe", nil)) do
+		local def = config.slimesById[slimeId]
+		if def ~= nil then
+			table.insert(choices, {
+				slimeId = slimeId,
+				displayName = def.displayName,
+				elementId = def.elementId,
+				rarityId = def.rarityId,
+			})
+		end
+	end
+	return {
+		paidRandomRestricted = value.paidRandomRestricted == true,
+		paidTradingAllowed = value.paidTradingAllowed ~= false,
+		offers = offers,
+		directChoices = choices,
+	}
 end
 
 -- Últimas trocas (só para mostrar ao próprio jogador).
@@ -621,6 +684,10 @@ function Snapshot.build(data: any, config: any, luck: number, _pending: any, ext
 	local fighters = Team.resolve(eligible, data.team, teamSize)
 	local explicitTeam = if type(data.team) == "table" then data.team else {}
 	local placed = if type(data.shelf) == "table" then data.shelf else {}
+	local fighterUids = {}
+	for _, slime in fighters do
+		table.insert(fighterUids, slime.uid)
+	end
 
 	local inventory = {}
 	local byUid: { [string]: any } = {}
@@ -645,6 +712,7 @@ function Snapshot.build(data: any, config: any, luck: number, _pending: any, ext
 			)
 			potential = potentialInfo(config, slime, definition, mutations, stars)
 		end
+		local rerollable = definition ~= nil and config.Reroll.rarities[definition.rarityId] == true
 		local row = {
 			uid = slime.uid,
 			slimeId = slime.slimeId,
@@ -702,6 +770,29 @@ function Snapshot.build(data: any, config: any, luck: number, _pending: any, ext
 			secondaryElementId = if definition ~= nil
 				then definition.secondaryElementId or ""
 				else "",
+			-- Rodada 8: bolsa (favorito/cadeado), venda, reroll e entrada da mutação.
+			favorite = slime.favorite == true,
+			locked = slime.locked == true,
+			ivAverage = Potential.average(Potential.of(slime)),
+			sellPrice = if definition ~= nil then SellRules.price(config, slime) else 0,
+			sellWarn = definition ~= nil and SellRules.needsWarning(config, slime),
+			sellDeny = SellRules.slimeDeny(data, slime, now, fighterUids) or "",
+			rerollDeny = if rerollable
+				then Reroll.randomDeny(data, config, slime.uid, now) or ""
+				else "rarity",
+			rerollCost = if rerollable then Reroll.cost(config, slime, now) else 0,
+			rerollOdds = if rerollable then Reroll.odds(config, slime) else nil,
+			breedInput = if definition ~= nil
+				then {
+					slimeId = slime.slimeId,
+					rarityId = definition.rarityId,
+					elementId = definition.elementId,
+					secondaryElementId = definition.secondaryElementId,
+					stars = stars,
+					ivAverage = Potential.average(Potential.of(slime)),
+					hasAura = type(slime.auraId) == "string" and slime.auraId ~= "",
+				}
+				else nil,
 		}
 		table.insert(inventory, row)
 		byUid[slime.uid] = row
@@ -936,6 +1027,21 @@ function Snapshot.build(data: any, config: any, luck: number, _pending: any, ext
 		shelfNextLevel = PlayerLevel.shelfSlotLevel(config, shelfSlots + 1),
 		travel = TravelRules.rows(data, config),
 		serverTime = now,
+		-- Rodada 8.
+		eggTiers = Snapshot.eggTiers(data, config, luck, now),
+		policy = Snapshot.policy(config, extra.policy),
+		selling = {
+			maxBulk = config.Selling.maxBulk,
+			lastSpeciesWarn = true,
+		},
+		reroll = {
+			productKey = config.Reroll.productKey,
+			credits = if type(data.rerollCredits) == "number" then data.rerollCredits else 0,
+		},
+		directSlimeCredits = if type(data.directSlimeCredits) == "number"
+			then data.directSlimeCredits
+			else 0,
+		alwaysSkipHatch = type(data.settings) == "table" and data.settings.skipHatch == true,
 	}
 end
 

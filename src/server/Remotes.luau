@@ -8,6 +8,7 @@ local DataService = require(script.Parent.Services.DataService)
 local Snapshot = require(script.Parent.Snapshot)
 local Luck = require(script.Parent.Services.Luck)
 local EventService = require(script.Parent.Services.EventService)
+local PolicyGate = require(script.Parent.Services.PolicyGate)
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config")) :: any
@@ -154,6 +155,7 @@ function Remotes.push(player: Player, message: string?)
 			serverLuckSeconds = Luck.serverSeconds(),
 			serverLuckBy = ReplicatedStorage:GetAttribute("SorteServidorDe") or "",
 			groupRewardText = groupRewardText,
+			policy = PolicyGate.get(player),
 		}),
 	})
 end
@@ -228,6 +230,14 @@ function Remotes.start()
 	ensureEvent(folder, "NivelSubiu")
 	ensureEvent(folder, "Travel")
 	ensureEvent(folder, "EventAction")
+	-- Rodada 8: ovos por tier, bolsa, venda, reroll, compras com política e anúncios.
+	ensureEvent(folder, "EggAction")
+	ensureEvent(folder, "EggOpened")
+	ensureEvent(folder, "BagAction")
+	ensureEvent(folder, "SellAction")
+	ensureEvent(folder, "RerollAction")
+	ensureEvent(folder, "RequestPurchase")
+	ensureEvent(folder, "Anuncio")
 	-- Só existem no Studio: creditam produto/gamepass sem Robux para testar a loja.
 	for _, name in { "SimulatePurchase", "SimulatePass" } do
 		local simulate = folder:FindFirstChild(name)
