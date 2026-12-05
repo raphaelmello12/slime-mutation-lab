@@ -57,6 +57,8 @@ export type EncounterDef = {
 		spd: number,
 	}?,
 	boss: BossDef?,
+	-- Rodada 7: XP fixo do chefe (sobrepõe bossPerZone × zona). Opcional.
+	xp: number?,
 	drops: { DropDef },
 }
 

@@ -18,6 +18,7 @@ local Team = require(Shared:WaitForChild("Team")) :: any
 local Inventory = require(Shared:WaitForChild("Inventory")) :: any
 local CosmeticRules = require(Shared:WaitForChild("CosmeticRules")) :: any
 local Passes = require(Shared:WaitForChild("Passes")) :: any
+local PlayerLevel = require(Shared:WaitForChild("PlayerLevel")) :: any
 
 local GUN_NAME = "Pistola de Vácuo"
 local MAX_UID_LENGTH = 80
@@ -296,6 +297,12 @@ local function upgradeShelf(player: Player)
 	end
 	if data.shelfSlots >= Passes.shelfMax(data, Config) then
 		Remotes.push(player, "A prateleira já está no máximo.")
+		return
+	end
+	-- Rodada 7: cada slot novo também pede um nível do jogador.
+	local needed = PlayerLevel.shelfSlotLevel(Config, data.shelfSlots + 1)
+	if PlayerLevel.of(data, Config) < needed then
+		Remotes.push(player, `O próximo frasco da prateleira libera no nível {needed}.`)
 		return
 	end
 	local cost = Shelf.upgradeCost(data.shelfSlots, Config.Showcase)

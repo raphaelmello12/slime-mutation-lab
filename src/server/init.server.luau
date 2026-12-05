@@ -55,6 +55,7 @@ local TrainingService = require(script.Services.TrainingService)
 local TrainerService = require(script.Services.TrainerService)
 local PassService = require(script.Services.PassService)
 local LeaderboardService = require(script.Services.LeaderboardService)
+local LevelService = require(script.Services.LevelService)
 local Remotes = require(script.Remotes)
 
 Remotes.start()
@@ -79,6 +80,8 @@ TrainingService.start()
 TrainerService.start()
 PassService.start()
 LeaderboardService.start()
+-- Rodada 7.
+LevelService.start()
 StudioDebug.start()
 
 DataService.onPlayerReady(function(player)

@@ -19,6 +19,7 @@ local EventService = require(script.Parent.EventService)
 local Remotes = require(script.Parent.Parent.Remotes)
 local Progress = require(script.Parent.Progress)
 local Economy = require(script.Parent.Economy)
+local LevelService = require(script.Parent.LevelService)
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config")) :: any
@@ -31,6 +32,7 @@ local Team = require(Shared:WaitForChild("Team")) :: any
 local CosmeticRules = require(Shared:WaitForChild("CosmeticRules")) :: any
 local Potential = require(Shared:WaitForChild("Potential")) :: any
 local Passes = require(Shared:WaitForChild("Passes")) :: any
+local PlayerLevel = require(Shared:WaitForChild("PlayerLevel")) :: any
 
 -- Gerador para o sorteio de IV (servidor).
 local ivRandom = Random.new()
@@ -71,6 +73,7 @@ type Session = {
 	stunnedUntil: number,
 	lastShot: number,
 	throwsLeft: number,
+	xpGiven: boolean?,
 	at: Vector3,
 	ended: boolean,
 	trainer: any?,
@@ -363,9 +366,22 @@ local function onWin(player: Player, session: Session)
 			WorldService.defeatBoss(session.boss)
 		end
 		endSession(player, session)
-		Remotes.push(player, `Você derrotou {session.encounter.displayName}! {dropNote}`)
+		local gained = LevelService.onBoss(player, session.encounter.zoneId, session.encounter.xp)
+		Remotes.push(
+			player,
+			`Você derrotou {session.encounter.displayName}!{LevelService.note(gained)} {dropNote}`
+		)
 		return
 	end
+	-- Rodada 7: XP do jogador pela derrota do selvagem.
+	session.xpGiven = true
+	local xpGained = LevelService.onWildDefeated(
+		player,
+		session.rarityId,
+		session.encounter.zoneId,
+		session.superRare
+	)
+	dropNote = LevelService.note(xpGained) .. " " .. dropNote
 	session.status = "stunned"
 	session.stunnedUntil = os.clock() + Config.Hunting.stunSeconds
 	if session.wild ~= nil then
@@ -466,10 +482,44 @@ local function newSession(kind: string, encounter: any, sim: any, at: Vector3): 
 	}
 end
 
+-- Rodada 7: só lutam os slimes liberados pelo NÍVEL DO JOGADOR (raridade +
+-- estrelas). Os outros podem ficar no time como acompanhantes, mas pulam a luta.
+local function eligibleInventory(data: any): { any }
+	local list = {}
+	for _, slime in data.inventory do
+		if PlayerLevel.canBattle(data, Config, slime) then
+			table.insert(list, slime)
+		end
+	end
+	return list
+end
+
 local function partyOf(data: any): { any }
 	local size = Passes.teamSize(data, Config)
-	local fighters = Team.resolve(data.inventory, data.team, size)
+	local fighters = Team.resolve(eligibleInventory(data), data.team, size)
 	return Battle.teamFromInventory(fighters, Config, size)
+end
+
+-- Recusa se nenhum slime pode lutar ou se a zona ainda não foi liberada pelo nível.
+local function levelDenial(player: Player, data: any, biomeId: string?): boolean
+	if #eligibleInventory(data) == 0 then
+		Remotes.push(
+			player,
+			"Nenhum slime seu pode lutar no seu nível. Capture um Comum para lutar (veja o cadeado na Bolsa)."
+		)
+		return true
+	end
+	if biomeId ~= nil then
+		local zone = LevelService.zoneOf(biomeId)
+		if not PlayerLevel.canEnterZone(data, Config, zone) then
+			Remotes.push(
+				player,
+				`Essa zona libera no nível {PlayerLevel.zoneLevel(Config, zone)}.`
+			)
+			return true
+		end
+	end
+	return false
 end
 
 function BattleService.fightWild(player: Player, wild: any)
@@ -478,6 +528,9 @@ function BattleService.fightWild(player: Player, wild: any)
 		return
 	end
 	local encounter = Config.encountersById[wild.encounterId]
+	if levelDenial(player, data, encounter.zoneId) then
+		return
+	end
 	local seed = Random.new():NextInteger(1, 2147483646)
 	local enemy = Battle.wildFighter(wild.slimeId, wild.difficulty, Config)
 	local sim = Battle.newSim(partyOf(data), { enemy }, seed, Config)
@@ -506,6 +559,9 @@ function BattleService.fightBoss(player: Player, boss: any)
 		return
 	end
 	local encounter = Config.encountersById[boss.encounterId]
+	if levelDenial(player, data, encounter.zoneId) then
+		return
+	end
 	local seed = Random.new():NextInteger(1, 2147483646)
 	local sim = Battle.newSim(partyOf(data), { Battle.bossFighter(encounter) }, seed, Config)
 	local at = if boss.body ~= nil then boss.body.Position else boss.marker.Position
@@ -528,6 +584,9 @@ end
 function BattleService.fightTrainer(player: Player, trainer: any, at: Vector3): boolean
 	local data = canFight(player)
 	if data == nil then
+		return false
+	end
+	if levelDenial(player, data, nil) then
 		return false
 	end
 	local enemies = {}
@@ -600,6 +659,11 @@ local function attemptCapture(player: Player, chargeId: any)
 	local charge = Config.chargesById[chargeId]
 	if charge == nil then
 		Remotes.push(player, "Carga desconhecida.")
+		return
+	end
+	local chargeLevel = PlayerLevel.chargeLevel(Config, chargeId)
+	if PlayerLevel.of(data, Config) < chargeLevel then
+		Remotes.push(player, `{charge.displayName} libera no nível {chargeLevel}.`)
 		return
 	end
 	if chargeCount(data, chargeId) <= 0 then
@@ -684,12 +748,32 @@ local function attemptCapture(player: Player, chargeId: any)
 		superRare = session.superRare,
 		ivs = captured.ivs,
 	})
+	-- Rodada 7: XP da captura (+50% da derrota). Captura antes de vencer também
+	-- conta a derrota.
+	local xpGained = 0
+	if session.xpGiven ~= true then
+		session.xpGiven = true
+		xpGained += LevelService.onWildDefeated(
+			player,
+			session.rarityId,
+			session.encounter.zoneId,
+			session.superRare
+		)
+	end
+	xpGained += LevelService.onCapture(
+		player,
+		session.rarityId,
+		session.encounter.zoneId,
+		session.superRare
+	)
 	local aura = Config.aurasById[auraId]
 	local auraNote = if aura ~= nil then ` Ele brilha com a aura {aura.displayName}!` else ""
 	local superNote = if session.superRare then " SUPER RARO capturado!" else ""
 	Remotes.push(
 		player,
-		`{definition.displayName} foi aspirado para um frasco.{auraNote}{superNote}`
+		`{definition.displayName} foi aspirado para um frasco.{auraNote}{superNote}{LevelService.note(
+			xpGained
+		)}`
 	)
 end
 
@@ -708,6 +792,11 @@ local function buyCharge(player: Player, chargeId: any)
 	local charge = Config.chargesById[chargeId]
 	if charge == nil or charge.softCost <= 0 then
 		Remotes.push(player, "Essa carga não se compra com moedas.")
+		return
+	end
+	local chargeLevel = PlayerLevel.chargeLevel(Config, chargeId)
+	if PlayerLevel.of(data, Config) < chargeLevel then
+		Remotes.push(player, `{charge.displayName} libera no nível {chargeLevel}.`)
 		return
 	end
 	if data.coins < charge.softCost then

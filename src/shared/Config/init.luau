@@ -41,4 +41,5 @@ return Index.build({
 	Badges = require(script.Badges),
 	Leaderboards = require(script.Leaderboards),
 	Audio = require(script.Audio),
+	PlayerLevel = require(script.PlayerLevel),
 })

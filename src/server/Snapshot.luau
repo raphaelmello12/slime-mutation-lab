@@ -26,6 +26,7 @@ local Passes = require(Shared:WaitForChild("Passes")) :: any
 local Potential = require(Shared:WaitForChild("Potential")) :: any
 local Quests = require(Shared:WaitForChild("Quests")) :: any
 local Dex = require(Shared:WaitForChild("Dex")) :: any
+local PlayerLevel = require(Shared:WaitForChild("PlayerLevel")) :: any
 local TrainerRules = require(Shared:WaitForChild("TrainerRules")) :: any
 
 local Snapshot = {}
@@ -324,6 +325,7 @@ function Snapshot.biomes(config: any, luck: number): { any }
 				id = biome.id,
 				displayName = biome.displayName,
 				order = biome.order,
+				requiredLevel = config.PlayerLevel.zoneLevels[biome.order] or 1,
 				elementNames = elementNames,
 				spawns = rows,
 				bossEncounterId = biome.bossEncounterId,
@@ -597,7 +599,15 @@ function Snapshot.build(data: any, config: any, luck: number, _pending: any, ext
 	local now = os.time()
 	local extraEarly = if type(extras) == "table" then extras else {}
 	local teamSize = Passes.teamSize(data, config)
-	local fighters = Team.resolve(data.inventory, data.team, teamSize)
+	-- Rodada 7: só lutam os slimes liberados pelo nível do jogador.
+	local playerLevel = PlayerLevel.of(data, config)
+	local eligible = {}
+	for _, slime in data.inventory do
+		if PlayerLevel.canBattle(data, config, slime) then
+			table.insert(eligible, slime)
+		end
+	end
+	local fighters = Team.resolve(eligible, data.team, teamSize)
 	local explicitTeam = if type(data.team) == "table" then data.team else {}
 	local placed = if type(data.shelf) == "table" then data.shelf else {}
 
@@ -675,6 +685,12 @@ function Snapshot.build(data: any, config: any, luck: number, _pending: any, ext
 			potential = potential,
 			grade = if potential ~= nil then potential.grade else "",
 			gradeColor = if potential ~= nil then potential.gradeColor else { 255, 255, 255 },
+			-- Rodada 7: nível do JOGADOR para pôr no time de batalha, e elementos (ícones).
+			teamLevel = PlayerLevel.slimeTeamLevel(config, slime),
+			canBattle = PlayerLevel.slimeTeamLevel(config, slime) <= playerLevel,
+			secondaryElementId = if definition ~= nil
+				then definition.secondaryElementId or ""
+				else "",
 		}
 		table.insert(inventory, row)
 		byUid[slime.uid] = row
@@ -762,6 +778,7 @@ function Snapshot.build(data: any, config: any, luck: number, _pending: any, ext
 			softCost = charge.softCost,
 			devProductId = charge.devProductId,
 			premium = charge.premium == true and config.Combat.capture.premiumAffectsChance ~= true,
+			requiredLevel = PlayerLevel.chargeLevel(config, charge.id),
 		})
 	end
 
@@ -900,6 +917,10 @@ function Snapshot.build(data: any, config: any, luck: number, _pending: any, ext
 			bonusAtMax = config.Potential.bonusAtMax,
 			grades = config.Potential.grades,
 		},
+		-- Rodada 7: nível do jogador (barra do HUD, travas de zona, prateleira).
+		level = PlayerLevel.progress(config, data.xp),
+		zoneLevels = config.PlayerLevel.zoneLevels,
+		shelfNextLevel = PlayerLevel.shelfSlotLevel(config, shelfSlots + 1),
 		serverTime = now,
 	}
 end

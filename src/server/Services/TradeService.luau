@@ -31,6 +31,7 @@ local Progress = require(script.Parent.Progress)
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config")) :: any
 local Trade = require(Shared:WaitForChild("Trade")) :: any
+local PlayerLevel = require(Shared:WaitForChild("PlayerLevel")) :: any
 local Nickname = require(Shared:WaitForChild("Nickname")) :: any
 local CosmeticRules = require(Shared:WaitForChild("CosmeticRules")) :: any
 local Potential = require(Shared:WaitForChild("Potential")) :: any
@@ -121,6 +122,10 @@ local function slimeRow(data: any, slime: any, now: number): any
 		-- Apelido sempre junto do nome da espécie (para ninguém ser enganado).
 		label = Nickname.display(slime, name),
 		stars = slime.stars or 0,
+		-- Rodada 7: nível do jogador para pôr esse slime no time de batalha.
+		teamLevel = PlayerLevel.slimeTeamLevel(Config, slime),
+		elementId = if definition ~= nil then definition.elementId else "",
+		secondaryElementId = if definition ~= nil then definition.secondaryElementId or "" else "",
 		rarityName = if rarity ~= nil then rarity.displayName else "",
 		rarityColor = if rarity ~= nil then rarity.color else { 255, 255, 255 },
 		auraName = if aura ~= nil then aura.displayName else "",

@@ -67,6 +67,8 @@ local TEMPLATE = {
 	incubatorSkips = 0,
 	flaskPending = 0,
 	tradeLog = {},
+	-- Rodada 7: XP total do jogador (o nível sai daqui; ver shared/PlayerLevel).
+	xp = 0,
 }
 
 local DataService = {}

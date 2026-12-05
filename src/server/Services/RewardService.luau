@@ -18,6 +18,7 @@ local Analytics = require(script.Parent.Analytics)
 local BadgeAwards = require(script.Parent.BadgeAwards)
 local DataService = require(script.Parent.DataService)
 local Economy = require(script.Parent.Economy)
+local LevelService = require(script.Parent.LevelService)
 local Progress = require(script.Parent.Progress)
 local RateLimiter = require(script.Parent.RateLimiter)
 local Remotes = require(script.Parent.Parent.Remotes)
@@ -239,7 +240,9 @@ local function claimMission(player: Player, data: any, group: any, id: any)
 		Economy.earned(player, data, coins, `missao_{group}`, "Gameplay")
 	end
 	Analytics.tutorialStep(player, "Primeira missão resgatada")
-	Remotes.push(player, `Recompensa da missão: {text}.`)
+	-- Rodada 7: XP do jogador (diária 150, semanal 600).
+	local gained = LevelService.onMission(player, group)
+	Remotes.push(player, `Recompensa da missão: {text}.{LevelService.note(gained)}`)
 end
 
 local function reroll(player: Player, data: any, group: any, id: any)

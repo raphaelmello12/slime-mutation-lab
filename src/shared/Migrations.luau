@@ -21,6 +21,7 @@ local function loadSibling(name: string): any
 end
 
 local Potential = loadSibling("Potential")
+local PlayerLevel = loadSibling("PlayerLevel")
 
 local Migrations = {}
 
@@ -68,6 +69,44 @@ local STEPS: { Step } = {
 				if type(data[key]) ~= "table" then
 					data[key] = {}
 				end
+			end
+		end,
+	},
+	{
+		-- Rodada 7: sai o nível de slime (as estrelas fazem esse papel) e entra o
+		-- nível do JOGADOR. Quem já venceu treinadores começa no nível de entrada
+		-- da zona seguinte, para não perder acesso ao que já tinha.
+		version = 4,
+		note = "nível do jogador",
+		apply = function(data: any, config: any)
+			for _, list in { data.inventory, data.quarantine } do
+				if type(list) == "table" then
+					for _, slime in list do
+						if type(slime) == "table" then
+							slime.level = nil
+						end
+					end
+				end
+			end
+			if type(data.xp) ~= "number" or data.xp ~= data.xp or data.xp < 0 then
+				data.xp = 0
+			end
+			if config.PlayerLevel == nil then
+				return
+			end
+			local beaten = 0
+			for _, trainer in config.Trainers or {} do
+				local entry = if type(data.trainers) == "table"
+					then data.trainers[trainer.id]
+					else nil
+				if type(entry) == "table" and (entry.wins or 0) > 0 then
+					beaten += 1
+				end
+			end
+			if beaten > 0 then
+				local levels = config.PlayerLevel.zoneLevels
+				local level = levels[math.min(beaten + 1, #levels)]
+				data.xp = math.max(data.xp, PlayerLevel.totalFor(config, level))
 			end
 		end,
 	},

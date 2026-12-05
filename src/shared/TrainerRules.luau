@@ -1,7 +1,8 @@
 --!strict
 
 -- Rodada 6: regras dos Treinadores de Elemento. Puro (roda no Lune).
--- data.trainers[id] = { wins = n, firstWinAt = t, lastFightAt = t }
+-- data.trainers[id] = { wins = n, firstWinAt = t, lastFightAt = t, rewardDay = dia UTC }
+-- Rodada 7: a revanche só dá prêmio (moedas e XP) 1x por dia UTC por treinador.
 -- data.badges[id]   = t (a insígnia do treinador fica junto das outras)
 
 local function loadSibling(name: string): any
@@ -60,22 +61,37 @@ function TrainerRules.started(data: any, trainerId: string, now: number)
 	record(data, trainerId).lastFightAt = now
 end
 
--- Vitória. Devolve (primeira vitória?, texto da recompensa, moedas).
+-- Dia UTC (00:00 UTC vira o dia).
+function TrainerRules.day(now: number): number
+	return math.floor(now / 86400)
+end
+
+-- A revanche de hoje já foi premiada?
+function TrainerRules.rematchRewardedToday(data: any, trainerId: string, now: number): boolean
+	local entry = if type(data.trainers) == "table" then data.trainers[trainerId] else nil
+	return type(entry) == "table" and entry.rewardDay == TrainerRules.day(now)
+end
+
+-- Vitória. Devolve (primeira vitória?, texto da recompensa, moedas, premiou?).
+-- 1ª vitória: 1x por conta. Revanche: prêmio 1x por dia UTC por treinador.
 function TrainerRules.win(
 	data: any,
 	config: any,
 	trainer: any,
 	now: number
-): (boolean, string, number)
+): (boolean, string, number, boolean)
 	local entry = record(data, trainer.id)
 	local first = (entry.wins or 0) == 0
 	entry.wins = (entry.wins or 0) + 1
 	if first then
 		entry.firstWinAt = now
+	elseif entry.rewardDay == TrainerRules.day(now) then
+		return false, "", 0, false
 	end
+	entry.rewardDay = TrainerRules.day(now)
 	local reward = if first then trainer.firstReward else trainer.rematchReward
 	local text, coins = Rewards.grant(data, config, reward, 0)
-	return first, text, coins
+	return first, text, coins, true
 end
 
 -- Linhas para a UI (painel Perfil / Treinadores).

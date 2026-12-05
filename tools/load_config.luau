@@ -39,4 +39,5 @@ return Index.build({
 	Badges = require("../src/shared/Config/Badges"),
 	Leaderboards = require("../src/shared/Config/Leaderboards"),
 	Audio = require("../src/shared/Config/Audio"),
+	PlayerLevel = require("../src/shared/Config/PlayerLevel"),
 })

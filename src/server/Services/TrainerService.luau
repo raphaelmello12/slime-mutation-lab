@@ -12,6 +12,7 @@ local BattleService = require(script.Parent.BattleService)
 local Build = require(script.Parent.Build)
 local DataService = require(script.Parent.DataService)
 local Economy = require(script.Parent.Economy)
+local LevelService = require(script.Parent.LevelService)
 local Progress = require(script.Parent.Progress)
 local RateLimiter = require(script.Parent.RateLimiter)
 local WorldService = require(script.Parent.WorldService)
@@ -248,7 +249,11 @@ local function onTrainerWin(player: Player, trainer: any): string
 		return ""
 	end
 	local data = profile.Data
-	local first, text, coins = TrainerRules.win(data, Config, trainer, os.time())
+	local first, text, coins, rewarded = TrainerRules.win(data, Config, trainer, os.time())
+	-- Rodada 7: XP do jogador (1ª vitória 1x por conta; revanche 1x por dia).
+	local xpNote = if rewarded
+		then LevelService.note(LevelService.onTrainer(player, trainer.biomeId, first))
+		else ""
 	if coins > 0 then
 		Economy.earned(player, data, coins, `treinador_{trainer.id}`, "Gameplay")
 	end
@@ -256,10 +261,13 @@ local function onTrainerWin(player: Player, trainer: any): string
 	if first then
 		BadgeAwards.award(player, data, trainer.id)
 		Remotes.push(player, nil)
-		return `{trainer.displayName}: "{trainer.defeatLine}" {trainer.badgeName} conquistada! Prêmio: {text}.`
+		return `{trainer.displayName}: "{trainer.defeatLine}" {trainer.badgeName} conquistada! Prêmio: {text}.{xpNote}`
 	end
 	Remotes.push(player, nil)
-	return `Revanche vencida contra {trainer.displayName}! Prêmio: {text}.`
+	if not rewarded then
+		return `Revanche vencida contra {trainer.displayName}! O prêmio da revanche já foi pego hoje (volta às 00:00 UTC).`
+	end
+	return `Revanche vencida contra {trainer.displayName}! Prêmio: {text}.{xpNote}`
 end
 
 local DENIAL: { [string]: string } = {
@@ -276,6 +284,12 @@ local function challenge(player: Player, trainer: any, at: Vector3)
 	end
 	local data = profile.Data
 	local denial, wait = TrainerRules.deny(data, Config, trainer.id, os.time())
+	local zone = LevelService.zoneOf(trainer.biomeId)
+	local needed = Config.PlayerLevel.zoneLevels[zone] or 1
+	if LevelService.levelOf(player) < needed then
+		Remotes.push(player, `{trainer.displayName}: "Volte quando for nível {needed}."`)
+		return
+	end
 	if denial == "locked" then
 		local before = Config.trainersById[trainer.requires]
 		Remotes.push(
