@@ -27,6 +27,9 @@ local WorldLayout = {
 		mutationLab = { 16, 0, -13 },
 		-- Estação de Treino de IV (rodada 6), no fundo à esquerda do centro.
 		trainingStation = { -7, 0, -13 },
+		-- Rodada 8: NPC Comprador (venda de slimes) e Estação de Reroll de Elemento.
+		buyer = { 7, 0, -14 },
+		rerollStation = { -19, 0, 5 },
 		-- Sala VIP (rodada 6): fora do laboratório, entre a porta e a Praça de Trocas.
 		vipRoom = { -20, 0, 32 },
 		-- Porta na parede da frente (+Z). O tutorial tranca aqui.
