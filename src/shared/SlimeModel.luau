@@ -9,6 +9,8 @@
 -- Todas as peças são ancoradas; mova com Model:PivotTo. Sem `looks`/`elementId`
 -- sai o slime liso antigo (corpo + dois olhos).
 
+local CosmeticAnchors = require(script.Parent:WaitForChild("CosmeticAnchors")) :: any
+
 local SlimeModel = {}
 
 -- Corpo unitário (veja Config/Cosmetics): 1,2 × 1 × 1,2, centro na origem.
@@ -147,6 +149,41 @@ local function emitter(parent: Instance, preset: any, scale: number)
 	effect.Size = NumberSequence.new((preset.size or 0.12) * scale)
 	effect.Transparency = NumberSequence.new(0.2, 1)
 	effect.LightEmission = preset.lightEmission or 0.5
+	effect.Parent = parent
+end
+
+-- Rodada 8: cosmético de efeito (partículas em volta do slime, várias cores).
+local function cosmeticEffect(parent: BasePart, spec: any, scale: number)
+	local effect = Instance.new("ParticleEmitter")
+	effect.Name = "EfeitoCosmetico"
+	effect.Texture = spec.texture or "rbxasset://textures/particles/sparkles_main.dds"
+	local colors = if type(spec.colors) == "table" and #spec.colors > 0
+		then spec.colors
+		else { { 255, 255, 255 } }
+	if #colors == 1 then
+		effect.Color = ColorSequence.new(rgb(colors[1], Color3.new(1, 1, 1)))
+	else
+		local keypoints = {}
+		for position, channels in colors do
+			table.insert(
+				keypoints,
+				ColorSequenceKeypoint.new(
+					(position - 1) / (#colors - 1),
+					rgb(channels, Color3.new(1, 1, 1))
+				)
+			)
+		end
+		effect.Color = ColorSequence.new(keypoints)
+	end
+	effect.Rate = math.clamp(tonumber(spec.rate) or 5, 1, 12)
+	local life = spec.lifetime or { 0.6, 1.2 }
+	effect.Lifetime = NumberRange.new(life[1], life[2])
+	local speed = spec.speed or { 0.3, 0.8 }
+	effect.Speed = NumberRange.new(speed[1] * scale, speed[2] * scale)
+	effect.SpreadAngle = Vector2.new(180, 180)
+	effect.Size = NumberSequence.new((tonumber(spec.size) or 0.14) * scale)
+	effect.Transparency = NumberSequence.new(0.15, 1)
+	effect.LightEmission = tonumber(spec.lightEmission) or 0.6
 	effect.Parent = parent
 end
 
@@ -477,9 +514,32 @@ function SlimeModel.build(options: Options): Model
 	if type(options.cosmetics) == "table" and type(byId) == "table" then
 		for _, cosmeticId in options.cosmetics do
 			local item = byId[cosmeticId]
-			if type(item) == "table" then
+			if type(item) == "table" and item.kind ~= "traje" then
+				-- Rodada 8: âncora por silhueta (sobe a cabeça e escala o item).
+				local anchor = CosmeticAnchors.forKit(item.slot, kit)
 				for index, spec in item.parts or {} do
-					addPart(spec, ctx, `Cosmetico_{index}`, true)
+					local offset, size = CosmeticAnchors.place(anchor, spec)
+					local placed = table.clone(spec)
+					local raw = spec.offset or { 0, 0, 0 }
+					-- addPart já estica X/Z pela largura/profundidade do corpo.
+					placed.offset = { raw[1], offset[2], raw[3] }
+					placed.size = if spec.shape == "Band" then spec.size else size
+					addPart(placed, ctx, `Cosmetico_{index}`, true)
+				end
+				-- Corpo: pinta o slime (uma mutação continua mandando na cor).
+				if type(item.body) == "table" then
+					if item.body.color ~= nil and mutationBody.color == nil then
+						body.Color = rgb(item.body.color, body.Color)
+					end
+					if item.body.material ~= nil and mutationBody.material == nil then
+						body.Material = material(item.body.material)
+					end
+					if type(item.body.reflectance) == "number" then
+						body.Reflectance = item.body.reflectance
+					end
+				end
+				if type(item.effect) == "table" then
+					cosmeticEffect(body, item.effect, scale * anchor.scale)
 				end
 				if type(item.trail) == "table" and options.skipTrail ~= true then
 					addTrail(body, item.trail, scale)
