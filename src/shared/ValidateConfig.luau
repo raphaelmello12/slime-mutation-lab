@@ -145,7 +145,7 @@ function ValidateConfig.collect(config: any): { string }
 		if type(stats) ~= "table" then
 			problem(problems, `Slime "{slime.id}" precisa de baseStats`)
 		else
-			for _, statName in { "hp", "atk", "def", "spd" } do
+			for _, statName in { "hp", "atk", "def", "spAtk", "spDef", "spd" } do
 				if not isPositiveNumber(stats[statName]) then
 					problem(problems, `Slime "{slime.id}" tem {statName} inválido`)
 				end
@@ -278,6 +278,7 @@ function ValidateConfig.collect(config: any): { string }
 	ValidateConfig.round3(config, problems)
 	ValidateConfig.round4(config, problems)
 	ValidateConfig.round5(config, problems)
+	ValidateConfig.round6(config, problems)
 
 	return problems
 end
@@ -447,7 +448,7 @@ end
 
 -- Golpes, tabela de tipos (matriz) e fusão (rodada 4).
 local EFFECT_TYPES = { buff = true, debuff = true, shield = true, heal = true, status = true }
-local STATS = { atk = true, def = true, spd = true }
+local STATS = { atk = true, def = true, spAtk = true, spDef = true, spd = true }
 local CHART_VALUES = { [0] = true, [0.5] = true, [1] = true, [2] = true }
 
 function ValidateConfig.round4(config: any, problems: { string })
@@ -693,6 +694,32 @@ function ValidateConfig.round5(config: any, problems: { string })
 			then
 				problem(problems, `Evento "{id}" com aura desconhecida`)
 			end
+		end
+	end
+end
+
+-- Rodada 6: IV, categorias dos golpes e os sistemas de lançamento.
+function ValidateConfig.round6(config: any, problems: { string })
+	local potential = config.Potential
+	if type(potential) == "table" and type(potential.stats) == "table" then
+		if #potential.stats ~= 6 then
+			problem(problems, "Potential.stats precisa dos 6 atributos")
+		end
+		local training = potential.training or {}
+		if type(training.trainCap) ~= "number" or training.trainCap > 90 then
+			problem(problems, "Treino não pode passar de 90 (acima é só captura/herança)")
+		end
+		local roll = potential.roll or {}
+		if (roll.perfectChance or 0) + (roll.highChance or 0) > 0.05 then
+			problem(problems, "IV acima de 90 na captura está comum demais")
+		end
+		if (roll.midCap or 90) > 90 then
+			problem(problems, "midCap do IV não pode passar de 90")
+		end
+	end
+	for _, skill in (config.Skills or {}).list or {} do
+		if skill.category ~= "physical" and skill.category ~= "elemental" then
+			problem(problems, `Golpe "{skill.id}" sem categoria Física/Elemental`)
 		end
 	end
 end

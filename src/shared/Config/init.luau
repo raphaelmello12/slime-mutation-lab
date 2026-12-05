@@ -33,4 +33,5 @@ return Index.build({
 	Flasks = require(script.Flasks),
 	WorldEvents = require(script.WorldEvents),
 	Nicknames = require(script.Nicknames),
+	Potential = require(script.Potential),
 })

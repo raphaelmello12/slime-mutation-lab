@@ -1,10 +1,27 @@
 --!strict
 
 -- Poder de combate. Aura não entra: esta função nem lê esse campo.
--- Atributo efetivo = base * (1 + (nível - 1) * crescimento) * raridade * mutações.
--- Estrelas (fusão) multiplicam só HP e ATK: 1 + statPerStar da raridade × estrelas.
+-- Atributo efetivo = base * (1 + (nível - 1) * crescimento) * raridade * mutações * IV.
+-- Estrelas (fusão) multiplicam HP, Ataque e Poder Elemental: 1 + statPerStar × estrelas.
+-- IV (rodada 6): cada atributo × (1 + bonusAtMax × IV/100). Sem IV = 50 (neutro).
+
+local function load(name: string): any
+	local ok, className = pcall(function()
+		return script.ClassName
+	end)
+	if ok and className == "ModuleScript" then
+		return require(script.Parent[name])
+	end
+	return (require :: any)("./" .. name)
+end
+
+local Potential = load("Potential")
 
 local Power = {}
+
+Power.STATS = Potential.STATS
+-- Atributos que as estrelas aumentam.
+Power.STARRED = { hp = true, atk = true, spAtk = true }
 
 function Power.statMultiplier(rarityId: string, mutationIds: { string }, config: any): number
 	local rarity = config.raritiesById[rarityId]
@@ -48,27 +65,33 @@ function Power.effectiveStats(
 	rarityId: string,
 	mutationIds: { string },
 	config: any,
-	stars: number?
+	stars: number?,
+	ivs: any?
 ): any
 	local scale = Power.levelFactor(level, config.Combat.levelGrowth)
 		* Power.statMultiplier(rarityId, mutationIds, config)
 	local starred = scale * Power.starFactor(rarityId, stars, config)
-	return {
-		hp = base.hp * starred,
-		atk = base.atk * starred,
-		def = base.def * scale,
-		spd = base.spd * scale,
-	}
+	local result = {}
+	for _, stat in Power.STATS do
+		local baseValue = base[stat]
+		if type(baseValue) ~= "number" then
+			-- Config antiga (4 atributos): Poder/Resistência Elemental espelham ATK/DEF.
+			baseValue = if stat == "spAtk" then base.atk elseif stat == "spDef" then base.def else 0
+		end
+		local iv = if type(ivs) == "table" then ivs[stat] else nil
+		result[stat] = baseValue
+			* (if Power.STARRED[stat] then starred else scale)
+			* Potential.factor(config, iv)
+	end
+	return result
 end
 
 function Power.value(stats: any, weights: any): number
-	return math.floor(
-		stats.hp * weights.hp
-			+ stats.atk * weights.atk
-			+ stats.def * weights.def
-			+ stats.spd * weights.spd
-			+ 1e-6
-	)
+	local total = 0
+	for _, stat in Power.STATS do
+		total += (stats[stat] or 0) * (weights[stat] or 0)
+	end
+	return math.floor(total + 1e-6)
 end
 
 function Power.of(
@@ -77,9 +100,10 @@ function Power.of(
 	rarityId: string,
 	mutationIds: { string },
 	config: any,
-	stars: number?
+	stars: number?,
+	ivs: any?
 ): number
-	local stats = Power.effectiveStats(base, level, rarityId, mutationIds, config, stars)
+	local stats = Power.effectiveStats(base, level, rarityId, mutationIds, config, stars, ivs)
 	return Power.value(stats, config.Combat.weights)
 end
 

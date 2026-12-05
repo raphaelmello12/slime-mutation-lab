@@ -163,7 +163,9 @@ function SkillRules.effectivenessLabel(config: any, multiplier: number): string
 	return ""
 end
 
-local STAT_NAMES = { atk = "ATK", def = "DEF", spd = "VEL" }
+local STAT_NAMES = { atk = "ATQ", def = "DEF", spAtk = "PEL", spDef = "REL", spd = "VEL" }
+
+SkillRules.CATEGORY_NAMES = { physical = "Físico", elemental = "Elemental" }
 
 -- Descrição curta do efeito para a UI ("+35% ATK por 3 rodadas", "Escudo 25%").
 function SkillRules.effectText(config: any, effect: any?): string

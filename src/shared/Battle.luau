@@ -1,6 +1,10 @@
 --!strict
 
 -- Luta automática com golpes por elemento (Config/Skills). O mesmo seed gera o mesmo log.
+-- Rodada 6: 6 atributos (Vida, Ataque, Defesa, Poder Elemental, Resistência Elemental,
+-- Velocidade) e dano no estilo clássico (Config/Combat.damage). Golpe Físico usa
+-- Ataque × Defesa; Elemental usa Poder Elemental × Resistência Elemental. Todo golpe
+-- passa pela tabela de tipos e pelo bônus de mesmo elemento. Velocidade decide a ordem.
 -- Cada slime escolhe o golpe da vez (SkillRules.choose): suporte útil, forte
 -- pronto ou básico. Dano mínimo 1 (exceto "sem efeito" = 0), então a luta termina
 -- (ou acaba no maxTurns). Aura não entra nos atributos.
@@ -22,15 +26,32 @@ local SkillRules = load("SkillRules")
 
 local Battle = {}
 
+-- Dano no estilo clássico. `level` é o nível de combate (nível + bônus da raridade).
 function Battle.damage(
-	atk: number,
-	def: number,
+	level: number,
+	power: number,
+	attack: number,
+	defense: number,
+	stab: number,
 	typeMultiplier: number,
 	variance: number,
-	defenseFactor: number
+	damageConfig: any
 ): number
-	local mitigated = atk * typeMultiplier * variance - def * defenseFactor
-	return math.max(1, math.floor(mitigated))
+	if typeMultiplier <= 0 or power <= 0 then
+		return 0
+	end
+	local divisor = damageConfig.divisor or 22
+	local flat = damageConfig.flat or 2
+	local levelTerm = 2 * math.max(1, level) / 5 + 2
+	local base = levelTerm * power * attack / math.max(1, defense) / divisor + flat
+	return math.max(1, math.floor(base * stab * typeMultiplier * variance))
+end
+
+-- Nível de combate: nível do slime + bônus da raridade (Config/Combat.damage).
+function Battle.combatLevel(level: number?, rarityId: string, config: any): number
+	local damage = config.Combat.damage or {}
+	local bonus = (damage.rarityLevelBonus or {})[rarityId] or 0
+	return math.max(1, (if type(level) == "number" then level else 1) + bonus)
 end
 
 local function makeUnit(source: any, config: any): any
@@ -41,7 +62,8 @@ local function makeUnit(source: any, config: any): any
 		source.rarityId,
 		source.mutationIds,
 		config,
-		stars
+		stars,
+		source.ivs
 	)
 	return {
 		key = source.key,
@@ -52,7 +74,10 @@ local function makeUnit(source: any, config: any): any
 		stars = stars,
 		atk = stats.atk,
 		def = stats.def,
+		spAtk = stats.spAtk,
+		spDef = stats.spDef,
 		spd = stats.spd,
+		combatLevel = Battle.combatLevel(source.level, source.rarityId, config),
 		maxHp = math.max(1, stats.hp),
 		hp = math.max(1, stats.hp),
 		poder = Power.value(stats, config.Combat.weights),
@@ -82,6 +107,7 @@ function Battle.fighterFromSlime(instance: any, config: any, key: string): any
 		mutationIds = instance.mutations,
 		baseStats = definition.baseStats,
 		stars = if type(instance.stars) == "number" then instance.stars else 0,
+		ivs = instance.ivs,
 		side = "player",
 		capturable = false,
 	}
@@ -99,7 +125,7 @@ function Battle.teamFromInventory(inventory: { any }, config: any): { any }
 	return team
 end
 
-function Battle.wildFighter(slimeId: string, level: number, config: any): any
+function Battle.wildFighter(slimeId: string, level: number, config: any, ivs: any?): any
 	local definition = config.slimesById[slimeId]
 	return {
 		key = "wild",
@@ -109,6 +135,7 @@ function Battle.wildFighter(slimeId: string, level: number, config: any): any
 		rarityId = definition.rarityId,
 		mutationIds = {},
 		baseStats = definition.baseStats,
+		ivs = ivs,
 		side = "enemy",
 		capturable = true,
 	}
@@ -457,13 +484,26 @@ function Battle.stepRound(sim: any): { any }
 			local cap = capOf(config)
 			local spread = combat.varianceMax - combat.varianceMin
 			local variance = combat.varianceMin + sim.rng() * spread
-			local attack = actor.atk * statFactor(actor, "atk", cap) * (power / basePower)
-			local defense = target.def * statFactor(target, "def", cap)
-			if multiplier <= 0 then
-				amount = 0
-			else
-				amount = Battle.damage(attack, defense, multiplier, variance, combat.defenseFactor)
-			end
+			local category = if skill ~= nil and skill.category == "elemental"
+				then "elemental"
+				else "physical"
+			local attackStat = if category == "elemental" then "spAtk" else "atk"
+			local defenseStat = if category == "elemental" then "spDef" else "def"
+			local attack = actor[attackStat] * statFactor(actor, attackStat, cap)
+			local defense = target[defenseStat] * statFactor(target, defenseStat, cap)
+			local skillElement = if skill ~= nil then skill.elementId else actor.elementId
+			local damageConfig = combat.damage or {}
+			local stab = if skillElement == actor.elementId then damageConfig.stab or 1 else 1
+			amount = Battle.damage(
+				actor.combatLevel,
+				power,
+				attack,
+				defense,
+				stab,
+				multiplier,
+				variance,
+				damageConfig
+			)
 			applyDamage(sim, target, amount)
 		end
 		if skill ~= nil and skill.effect ~= nil then

@@ -80,9 +80,15 @@ return function(test, eq, close, config)
 		eq(TypeChart.multiplier(config.TypeChart, "Fogo", "Agua"), 0.5, "fogo água")
 		eq(TypeChart.multiplier(config.TypeChart, "Normal", "Fogo"), 1, "neutro")
 		eq(TypeChart.multiplier(config.TypeChart, "Eletrico", "Terra"), 0, "elétrico terra")
-		eq(Battle.damage(20, 10, 2, 1, 0.45), 35, "dano forte")
-		eq(Battle.damage(20, 10, 0.5, 1, 0.45), 5, "dano fraco")
-		eq(Battle.damage(1, 1000, 1, 1, 0.45), 1, "dano mínimo")
+		-- Rodada 6: fórmula clássica (nível, poder, A/D, mesmo elemento, tipo, variação).
+		local damage = { divisor = 25, flat = 2 }
+		eq(Battle.damage(1, 40, 10, 10, 1, 1, 1, damage), 5, "neutro: 2,4×40/25+2 = 5,84")
+		eq(Battle.damage(1, 40, 10, 10, 1, 2, 1, damage), 11, "super eficaz dobra")
+		eq(Battle.damage(1, 40, 10, 10, 1.25, 2, 1, damage), 14, "mesmo elemento ×1,25")
+		eq(Battle.damage(1, 40, 10, 10, 1, 0.5, 1, damage), 2, "pouco eficaz")
+		eq(Battle.damage(1, 40, 10, 10, 1, 0, 1, damage), 0, "imune = 0")
+		eq(Battle.damage(1, 40, 1, 1000, 1, 0.5, 0.85, damage), 1, "dano mínimo 1")
+		eq(Battle.damage(11, 40, 10, 10, 1, 1, 1, damage), 12, "nível alto bate mais")
 	end)
 
 	test("poder empilha raridade e mutação e ignora aura", function()
@@ -98,10 +104,11 @@ return function(test, eq, close, config)
 			"só a mutação mais alta"
 		)
 		local stats = config.slimesById.slime_normal_01.baseStats
-		eq(Power.of(stats, 1, "Comum", {}, config), 65, "poder base")
+		-- 6 atributos × pesos, com IV neutro (50% = +10%): 64 × 1,1 = 70.
+		eq(Power.of(stats, 1, "Comum", {}, config), 70, "poder base")
 		local withMutation = Power.of(stats, 1, "Comum", { "Dourado" }, config)
 		eq(withMutation, Power.of(stats, 1, "Comum", { "Dourado" }, config), "estável")
-		if withMutation <= 65 then
+		if withMutation <= 70 then
 			error("mutação deveria aumentar o poder")
 		end
 	end)

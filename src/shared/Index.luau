@@ -58,6 +58,7 @@ function Index.build(parts: {
 	Flasks: any?,
 	WorldEvents: any?,
 	Nicknames: any?,
+	Potential: any?,
 }): any
 	-- Os quatro últimos são opcionais para os testes montarem configs parciais.
 	local hunting = parts.Hunting or { biomes = {} }
@@ -99,6 +100,7 @@ function Index.build(parts: {
 		Flasks = parts.Flasks or {},
 		WorldEvents = parts.WorldEvents or { events = {} },
 		Nicknames = parts.Nicknames or { maxLength = 20, cooldownSeconds = 10 },
+		Potential = parts.Potential or {},
 		Rarities = parts.Rarities,
 		Mutations = parts.Mutations,
 		Elements = parts.Elements,

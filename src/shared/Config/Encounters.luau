@@ -47,7 +47,14 @@ export type EncounterDef = {
 	slimePool: { { slimeId: string, weight: number } }?,
 	elementId: string?,
 	rarityId: string?,
-	baseStats: { hp: number, atk: number, def: number, spd: number }?,
+	baseStats: {
+		hp: number,
+		atk: number,
+		def: number,
+		spAtk: number,
+		spDef: number,
+		spd: number,
+	}?,
 	boss: BossDef?,
 	drops: { DropDef },
 }
@@ -255,7 +262,7 @@ local Encounters: { EncounterDef } = {
 		level = 5,
 		elementId = "Fogo",
 		rarityId = "Epico",
-		baseStats = { hp = 500, atk = 14, def = 6, spd = 6 },
+		baseStats = { hp = 500, atk = 13, def = 5, spAtk = 16, spDef = 6, spd = 6 },
 		boss = {
 			scale = 5,
 			accessories = { "coroa_magma", "chifres_magma" },
@@ -281,7 +288,7 @@ local Encounters: { EncounterDef } = {
 		level = 5,
 		elementId = "Agua",
 		rarityId = "Epico",
-		baseStats = { hp = 560, atk = 12, def = 7, spd = 5 },
+		baseStats = { hp = 560, atk = 11, def = 7, spAtk = 13, spDef = 8, spd = 5 },
 		boss = {
 			scale = 5.5,
 			accessories = { "chapeu_vitoria_regia", "oculos_redondos" },
@@ -311,7 +318,7 @@ local Encounters: { EncounterDef } = {
 		level = 7,
 		elementId = "Pedra",
 		rarityId = "Epico",
-		baseStats = { hp = 620, atk = 15, def = 9, spd = 4 },
+		baseStats = { hp = 620, atk = 16, def = 12, spAtk = 12, spDef = 7, spd = 4 },
 		boss = {
 			scale = 6,
 			accessories = { "elmo_cristal", "armadura_pedra" },

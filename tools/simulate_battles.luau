@@ -1,0 +1,127 @@
+-- Balanceamento da luta: taxa de vitória e rodadas médias em confrontos de referência.
+-- `lune run tools/simulate_battles`  (opcional: número de lutas por confronto)
+--
+-- Serve para comparar a luta antes/depois de mudar fórmula ou atributos. Os times
+-- usam IV médio (50%) quando o sistema de IV existe, para o número ser estável.
+
+local process = require("@lune/process")
+
+local config = require("./load_config")
+local Battle = require("../src/shared/Battle")
+
+local samples = tonumber(process.args[1]) or 200
+
+local function mine(slimeId: string, stars: number?, level: number?, ivs: any?): any
+	return {
+		uid = slimeId,
+		slimeId = slimeId,
+		mutations = {},
+		level = level or 1,
+		stars = stars or 0,
+		ivs = ivs,
+	}
+end
+
+local function team(entries: { any }): { any }
+	local list = {}
+	for index, entry in entries do
+		table.insert(list, Battle.fighterFromSlime(entry, config, `p{index}`))
+	end
+	return list
+end
+
+local function run(label: string, players: () -> { any }, enemies: () -> { any })
+	local wins, rounds = 0, 0
+	for seed = 1, samples do
+		local result = Battle.resolve(players(), enemies(), seed * 7919, config)
+		rounds += result.rounds
+		if result.winner == "player" then
+			wins += 1
+		end
+	end
+	print(
+		string.format(
+			"%-58s vitória %5.1f%%  rodadas %5.1f",
+			label,
+			wins / samples * 100,
+			rounds / samples
+		)
+	)
+	return wins / samples, rounds / samples
+end
+
+local function wild(slimeId: string, level: number): () -> { any }
+	return function()
+		return { Battle.wildFighter(slimeId, level, config) }
+	end
+end
+
+local function boss(id: string): () -> { any }
+	return function()
+		return { Battle.bossFighter(config.encountersById[id]) }
+	end
+end
+
+local starter = function()
+	return team({ mine("slime_fogo_01") })
+end
+local trio = function()
+	return team({ mine("slime_fogo_01"), mine("slime_agua_02"), mine("slime_planta_01") })
+end
+local mid = function()
+	return team({
+		mine("slime_fogo_04", 2),
+		mine("slime_pedra_02", 2),
+		mine("slime_eletrico_02", 1),
+	})
+end
+
+local results = {}
+local function record(key: string, ...)
+	results[key] = { run(...) }
+end
+
+print(`Lutas por confronto: {samples}`)
+print("")
+print("1 x 1 (mesma raridade, nível 1)")
+record(
+	"fogo_planta",
+	"Brasinha vs Folhinha (vantagem de tipo)",
+	starter,
+	wild("slime_planta_01", 1)
+)
+record("fogo_agua", "Brasinha vs Gotícula (desvantagem)", starter, wild("slime_agua_01", 1))
+record("fogo_normal", "Brasinha vs Gelatino (neutro)", starter, wild("slime_normal_01", 1))
+record("pedra_eletrico", "Pedra comum vs Elétrico comum", function()
+	return team({ mine("slime_pedra_01") })
+end, wild("slime_eletrico_01", 1))
+record("lutador_fantasma", "Lutador comum vs Fantasma comum", function()
+	return team({ mine("slime_lutador_01") })
+end, wild("slime_fantasma_01", 1))
+record("psiquico_lutador", "Psíquico comum vs Lutador comum", function()
+	return team({ mine("slime_psiquico_01") })
+end, wild("slime_lutador_01", 1))
+print("")
+print("Inicial sozinho vs selvagens da Clareira")
+record("starter_z1", "Brasinha vs Gelatino nv 1", starter, wild("slime_normal_01", 1))
+record("starter_z1b", "Brasinha vs Fagulho nv 3", starter, wild("slime_fogo_02", 3))
+print("")
+print("Trio comum vs selvagens")
+record("trio_lvl3", "Trio comum vs Incomum nv 3", trio, wild("slime_normal_02", 3))
+record("trio_lvl5", "Trio comum vs Raro nv 5", trio, wild("slime_terra_02", 5))
+record("trio_epic", "Trio comum vs Épico nv 7 (super raro)", trio, wild("slime_fogo_04", 7))
+print("")
+print("Time médio (Épico 2★ + 2 Incomuns) vs chefes")
+for _, encounter in config.Encounters do
+	if encounter.kind == "boss" then
+		record(
+			`mid_{encounter.id}`,
+			`Time médio vs {encounter.displayName}`,
+			mid,
+			boss(encounter.id)
+		)
+	end
+end
+record("trio_boss", "Trio comum vs Rei Magma", trio, boss("boss_vulcao"))
+
+return results

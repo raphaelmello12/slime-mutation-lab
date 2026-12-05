@@ -31,4 +31,5 @@ return Index.build({
 	Flasks = require("../src/shared/Config/Flasks"),
 	WorldEvents = require("../src/shared/Config/WorldEvents"),
 	Nicknames = require("../src/shared/Config/Nicknames"),
+	Potential = require("../src/shared/Config/Potential"),
 })

@@ -8,8 +8,10 @@
 -- monstros (faísca, jato de chamas, esguicho, chicote de planta, pedrada,
 -- raio de gelo...), mas nenhum nome vem de franquia.
 --
--- Dano = ATK × (power / basePower) × tipo × variação − DEF × defenseFactor.
--- power 40 = o ataque antigo (basePower), então o básico não muda o equilíbrio.
+-- Rodada 6: cada golpe é Físico (Ataque × Defesa) ou Elemental (Poder Elemental ×
+-- Resistência Elemental), em `categoryById` no fim do arquivo. Todo golpe, físico
+-- ou elemental, tem elemento e SEMPRE passa pela tabela de tipos e pelo bônus de
+-- mesmo elemento. A fórmula fica em Config/Combat (estilo clássico).
 --
 -- Efeitos (`effect`):
 --   buff     { stat, amount, turns }       no próprio slime (atk/def/spd, +fração)
@@ -40,6 +42,8 @@ export type SkillDef = {
 	displayName: string,
 	elementId: string,
 	kind: string,
+	-- "physical" ou "elemental" (preenchido por categoryById).
+	category: string?,
 	power: number,
 	cooldown: number,
 	effect: SkillEffect?,
@@ -401,8 +405,8 @@ local list: { SkillDef } = {
 		"Psiquico",
 		85,
 		3,
-		{ type = "debuff", stat = "def", amount = 0.25, turns = 2, chance = 0.3 },
-		"Feixe ondulado de cores (30% de −25% DEF).",
+		{ type = "debuff", stat = "spDef", amount = 0.25, turns = 2, chance = 0.3 },
+		"Feixe ondulado de cores (30% de −25% Res. Elemental).",
 		"feixe ondulado multicor (rosa/roxo/azul) até o alvo"
 	),
 	utility(
@@ -482,8 +486,8 @@ local list: { SkillDef } = {
 		"Fantasma",
 		85,
 		3,
-		{ type = "debuff", stat = "def", amount = 0.25, turns = 2, chance = 0.2 },
-		"Orbe escuro e frio (20% de −25% DEF).",
+		{ type = "debuff", stat = "spDef", amount = 0.25, turns = 2, chance = 0.2 },
+		"Orbe escuro e frio (20% de −25% Res. Elemental).",
 		"esfera roxo-escura com partículas girando, viaja e explode"
 	),
 	utility(
@@ -590,8 +594,8 @@ local list: { SkillDef } = {
 		"Fada",
 		85,
 		3,
-		{ type = "debuff", stat = "atk", amount = 0.25, turns = 2, chance = 0.3 },
-		"Uma estrela rosa cai no alvo (30% de −25% ATK).",
+		{ type = "debuff", stat = "spAtk", amount = 0.25, turns = 2, chance = 0.3 },
+		"Uma estrela rosa cai no alvo (30% de −25% Poder Elemental).",
 		"estrela rosa (peças) caindo do céu com rastro até o alvo"
 	),
 	utility(
@@ -604,6 +608,70 @@ local list: { SkillDef } = {
 		"gotinhas rosa brilhantes caindo sobre o atacante"
 	),
 }
+
+-- Rodada 6: categoria de cada golpe. Físico usa Ataque contra Defesa; Elemental usa
+-- Poder Elemental contra Resistência Elemental. Os de suporte também têm categoria
+-- (aparece na UI), mas não causam dano.
+local P, E = "physical", "elemental"
+local categoryById: { [string]: string } = {
+	normal_trombada = P,
+	normal_pancada = P,
+	normal_grito = P,
+	fogo_fagulha = E,
+	fogo_jato = E,
+	fogo_brasas = E,
+	agua_esguicho = E,
+	agua_mare = E,
+	agua_bolha = E,
+	planta_laco = P,
+	planta_petalas = E,
+	planta_esporos = E,
+	eletrico_faisca = E,
+	eletrico_trovoada = E,
+	eletrico_campo = E,
+	gelo_estilhaco = P,
+	gelo_feixe = E,
+	gelo_sopro = E,
+	lutador_soco = P,
+	lutador_chute = P,
+	lutador_zen = P,
+	veneno_gota = E,
+	veneno_lama = E,
+	veneno_nevoa = E,
+	terra_lama = E,
+	terra_tremor = P,
+	terra_poeira = P,
+	voador_penas = P,
+	voador_ciclone = P,
+	voador_vento = P,
+	psiquico_pulso = E,
+	psiquico_onda = E,
+	psiquico_barreira = E,
+	inseto_picada = P,
+	inseto_enxame = P,
+	inseto_teia = P,
+	pedra_pedrada = P,
+	pedra_desabamento = P,
+	pedra_casca = P,
+	fantasma_toque = P,
+	fantasma_orbe = E,
+	fantasma_ecto = E,
+	dragao_arranhao = P,
+	dragao_sopro = E,
+	dragao_danca = P,
+	sombrio_dentada = P,
+	sombrio_rasgo = P,
+	sombrio_provocacao = P,
+	metal_martelada = P,
+	metal_disparo = E,
+	metal_blindagem = P,
+	fada_purpurina = E,
+	fada_cometa = E,
+	fada_orvalho = E,
+}
+for _, skill in list do
+	skill.category = categoryById[skill.id]
+end
 
 local Skills = {
 	-- power deste valor = dano do ataque antigo (ATK cheio).

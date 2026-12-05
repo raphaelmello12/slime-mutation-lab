@@ -15,7 +15,7 @@ export type MutantDef = {
 	secondaryElementId: string,
 	rarityId: string,
 	baseIncome: number,
-	baseStats: { hp: number, atk: number, def: number, spd: number },
+	baseStats: { hp: number, atk: number, def: number, spAtk: number, spDef: number, spd: number },
 	mutant: boolean,
 	parents: { string },
 	description: string,
@@ -38,7 +38,14 @@ local function mutant(
 		secondaryElementId = b,
 		rarityId = rarityId,
 		baseIncome = income or 0.06,
-		baseStats = { hp = stats[1], atk = stats[2], def = stats[3], spd = stats[4] },
+		baseStats = {
+			hp = stats[1],
+			atk = stats[2],
+			def = stats[3],
+			spAtk = stats[4],
+			spDef = stats[5],
+			spd = stats[6],
+		},
 		mutant = true,
 		parents = { a, b },
 		description = description,
@@ -52,7 +59,7 @@ local Mutants: { MutantDef } = {
 		"Fogo",
 		"Agua",
 		"Raro",
-		{ 80, 19, 15, 16 },
+		{ 80, 17, 14, 22, 16, 16 },
 		"Vive soltando nuvenzinhas de vapor."
 	),
 	mutant(
@@ -61,7 +68,7 @@ local Mutants: { MutantDef } = {
 		"Fogo",
 		"Planta",
 		"Raro",
-		{ 78, 21, 14, 16 },
+		{ 78, 19, 13, 24, 15, 16 },
 		"Uma pimenta que arde só de olhar."
 	),
 	mutant(
@@ -70,7 +77,7 @@ local Mutants: { MutantDef } = {
 		"Agua",
 		"Planta",
 		"Raro",
-		{ 84, 17, 17, 14 },
+		{ 84, 15, 17, 19, 19, 14 },
 		"Flutua em qualquer poça com uma folha na cabeça."
 	),
 	mutant(
@@ -79,7 +86,7 @@ local Mutants: { MutantDef } = {
 		"Gelo",
 		"Agua",
 		"Raro",
-		{ 82, 18, 17, 14 },
+		{ 82, 17, 14, 21, 19, 14 },
 		"Docinho gelado que nunca derrete."
 	),
 	mutant(
@@ -88,7 +95,7 @@ local Mutants: { MutantDef } = {
 		"Terra",
 		"Agua",
 		"Raro",
-		{ 88, 17, 18, 12 },
+		{ 88, 20, 20, 15, 16, 12 },
 		"Adora pular em poças de lama."
 	),
 	mutant(
@@ -97,7 +104,7 @@ local Mutants: { MutantDef } = {
 		"Inseto",
 		"Planta",
 		"Raro",
-		{ 77, 18, 15, 18 },
+		{ 77, 21, 15, 14, 14, 18 },
 		"Canta à noite escondido entre as folhas."
 	),
 	mutant(
@@ -106,7 +113,7 @@ local Mutants: { MutantDef } = {
 		"Veneno",
 		"Planta",
 		"Raro",
-		{ 80, 19, 16, 14 },
+		{ 80, 18, 15, 21, 18, 14 },
 		"Solta esporos coloridos quando espirra."
 	),
 	mutant(
@@ -115,7 +122,7 @@ local Mutants: { MutantDef } = {
 		"Pedra",
 		"Gelo",
 		"Raro",
-		{ 84, 17, 20, 11 },
+		{ 84, 19, 26, 14, 15, 11 },
 		"Duro por fora, gelado por dentro."
 	),
 	mutant(
@@ -124,7 +131,7 @@ local Mutants: { MutantDef } = {
 		"Eletrico",
 		"Agua",
 		"Epico",
-		{ 106, 25, 18, 21 },
+		{ 106, 21, 16, 30, 18, 21 },
 		"Dá choquinhos quando fica animado na água."
 	),
 	mutant(
@@ -133,7 +140,7 @@ local Mutants: { MutantDef } = {
 		"Fogo",
 		"Terra",
 		"Epico",
-		{ 112, 26, 21, 15 },
+		{ 112, 23, 19, 30, 22, 15 },
 		"Um vulcão de bolso com o topo sempre quente."
 	),
 	mutant(
@@ -142,7 +149,7 @@ local Mutants: { MutantDef } = {
 		"Eletrico",
 		"Metal",
 		"Epico",
-		{ 108, 24, 22, 19 },
+		{ 108, 20, 20, 29, 22, 19 },
 		"Parafusos que soltam faísca quando giram."
 	),
 	mutant(
@@ -151,7 +158,7 @@ local Mutants: { MutantDef } = {
 		"Psiquico",
 		"Fada",
 		"Epico",
-		{ 106, 25, 19, 20 },
+		{ 106, 19, 16, 32, 23, 20 },
 		"Quem dorme perto dele tem sonhos coloridos."
 	),
 	mutant(
@@ -160,7 +167,7 @@ local Mutants: { MutantDef } = {
 		"Voador",
 		"Eletrico",
 		"Epico",
-		{ 104, 25, 18, 23 },
+		{ 104, 29, 17, 21, 17, 23 },
 		"Plana dentro das nuvens de tempestade."
 	),
 	mutant(
@@ -169,7 +176,7 @@ local Mutants: { MutantDef } = {
 		"Lutador",
 		"Metal",
 		"Epico",
-		{ 110, 27, 22, 16 },
+		{ 110, 34, 23, 19, 20, 16 },
 		"Treina socando bigornas."
 	),
 	mutant(
@@ -178,7 +185,7 @@ local Mutants: { MutantDef } = {
 		"Fantasma",
 		"Sombrio",
 		"Lendario",
-		{ 148, 34, 25, 25 },
+		{ 148, 31, 22, 41, 29, 25 },
 		"Some no escuro e reaparece atrás de você."
 	),
 	mutant(
@@ -187,7 +194,7 @@ local Mutants: { MutantDef } = {
 		"Dragao",
 		"Fogo",
 		"Lendario",
-		{ 154, 35, 26, 21 },
+		{ 154, 38, 26, 38, 26, 21 },
 		"Guarda uma fornalha antiga dentro da barriga."
 	),
 }

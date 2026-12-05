@@ -5,17 +5,38 @@
 local Combat = {
 	-- Cada nível acima de 1 soma isso aos atributos efetivos, em fração.
 	levelGrowth = 0.08,
-	-- Poder = piso da soma ponderada dos atributos efetivos.
+	-- Poder = piso da soma ponderada dos 6 atributos efetivos (rodada 6).
 	weights = {
 		hp = 0.5,
-		atk = 2,
-		def = 1.5,
+		atk = 1,
+		def = 0.75,
+		spAtk = 1,
+		spDef = 0.75,
 		spd = 1,
 	},
-	-- Quanto da DEF vira redução plana do dano.
-	defenseFactor = 0.45,
-	varianceMin = 0.9,
-	varianceMax = 1.1,
+	-- Rodada 6: fórmula de dano no estilo clássico.
+	--   nível de combate L = nível + rarityLevelBonus[raridade]
+	--   base = (2 × L / 5 + 2) × poder do golpe × A / D / divisor + flat
+	--   dano = base × mesmo elemento (stab) × tipo × variação [varianceMin, varianceMax]
+	-- A/D = Ataque/Defesa (Físico) ou Poder Elemental/Resistência Elemental (Elemental),
+	-- já com buffs e debuffs. Tipo 0 = sem dano. Dano mínimo 1.
+	-- O bônus de raridade no nível mantém lutas entre Épicos tão curtas quanto entre
+	-- Comuns (o HP cresce com a raridade).
+	damage = {
+		divisor = 25,
+		flat = 2,
+		stab = 1.25,
+		rarityLevelBonus = {
+			Comum = 0,
+			Incomum = 3,
+			Raro = 6,
+			Epico = 10,
+			Lendario = 15,
+			Mitico = 20,
+		},
+	},
+	varianceMin = 0.85,
+	varianceMax = 1,
 	maxTurns = 250,
 	teamSize = 3,
 	-- Captura (só dentro de uma luta):
