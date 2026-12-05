@@ -87,6 +87,8 @@ local function refreshFollowers(player: Player, data: any)
 				a = visual.auraId,
 				r = visual.rarityAuraId,
 				c = visual.cosmetics,
+				t = visual.stars,
+				m = visual.mutationId,
 			})
 		end
 	end
@@ -160,6 +162,8 @@ function Remotes.start()
 	ensureEvent(folder, "SetShelf")
 	ensureEvent(folder, "SetTeam")
 	ensureEvent(folder, "ReleaseSlime")
+	ensureEvent(folder, "Fuse")
+	ensureEvent(folder, "CancelFusion")
 	-- Só existe no Studio: credita um produto sem Robux para testar a loja.
 	local simulate = folder:FindFirstChild("SimulatePurchase")
 	if RunService:IsStudio() then

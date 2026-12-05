@@ -21,6 +21,8 @@ local WorldLayout = {
 		shop = { 14, 0, -2 },
 		terminal = { -17, 0, -18 },
 		cosmeticShop = { 14, 0, 12 },
+		-- Máquina de fusão de estrelas (rodada 4), espelhando o Ateliê.
+		fusionBench = { -14, 0, 12 },
 		-- Porta na parede da frente (+Z). O tutorial tranca aqui.
 		doorWidth = 10,
 		doorHeight = 9,

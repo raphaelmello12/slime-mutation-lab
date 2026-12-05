@@ -182,11 +182,25 @@ function CosmeticRules.visual(slime: any, data: any, config: any): any
 			table.insert(cosmetics, id)
 		end
 	end
+	-- Mutação que aparece no corpo: a de maior rank (igual à renda e ao Poder).
+	local mutationId = ""
+	local bestRank = -math.huge
+	if type(slime.mutations) == "table" then
+		for _, id in slime.mutations do
+			local mutation = config.mutationsById[id]
+			if mutation ~= nil and (mutation.rank or 0) > bestRank then
+				bestRank = mutation.rank or 0
+				mutationId = id
+			end
+		end
+	end
 	return {
 		uid = slime.uid,
 		slimeId = slime.slimeId,
 		elementId = if definition ~= nil then definition.elementId else "",
 		rarityId = rarityId,
+		stars = if type(slime.stars) == "number" then slime.stars else 0,
+		mutationId = mutationId,
 		auraId = if type(slime.auraId) == "string" then slime.auraId else "",
 		rarityAuraId = if rarityAura ~= nil then rarityAura.id else "",
 		cosmetics = cosmetics,

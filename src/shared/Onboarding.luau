@@ -67,6 +67,7 @@ function Onboarding.complete(
 		obtainedAt = now,
 		auraId = "",
 		inFlask = true,
+		stars = 0,
 	}
 	if type(data.inventory) ~= "table" then
 		data.inventory = {}

@@ -46,6 +46,7 @@ type Session = {
 	level: number,
 	stunnedUntil: number,
 	lastShot: number,
+	throwsLeft: number,
 	at: Vector3,
 	ended: boolean,
 }
@@ -134,6 +135,7 @@ local function applyDrop(data: any, entry: any): string
 			obtainedAt = os.time(),
 			auraId = "",
 			inFlask = true,
+			stars = 0,
 		})
 		return `Drop: {entry.displayName} no frasco.`
 	end
@@ -170,6 +172,18 @@ local function pityOf(data: any, rarityId: string): number
 	return 0
 end
 
+-- Onde o inimigo está no mundo (para os efeitos dos golpes no cliente).
+local function enemyPosition(session: Session): Vector3
+	if session.wild ~= nil and session.wild.body.Parent ~= nil then
+		return session.wild.body.Position
+	end
+	local boss = session.boss
+	if boss ~= nil and boss.body ~= nil and boss.body.Parent ~= nil then
+		return boss.body.Position
+	end
+	return session.at
+end
+
 -- Payload leve da luta para a UI (não manda o snapshot inteiro a cada rodada).
 local function battlePayload(player: Player, session: Session, note: string?): any
 	local data = activeData(player)
@@ -200,6 +214,9 @@ local function battlePayload(player: Player, session: Session, note: string?): a
 			hpFraction = enemyHp,
 		},
 		stunnedLeft = if stunned then math.max(0, session.stunnedUntil - os.clock()) else 0,
+		throwsLeft = session.throwsLeft,
+		throwsPerFight = Config.Hunting.throwsPerFight,
+		enemyPosition = enemyPosition(session),
 		captureRows = {},
 		pityLeft = 0,
 		drops = {},
@@ -392,6 +409,7 @@ local function newSession(kind: string, encounter: any, sim: any, at: Vector3): 
 		level = encounter.level,
 		stunnedUntil = 0,
 		lastShot = 0,
+		throwsLeft = Config.Hunting.throwsPerFight or 1,
 		at = at,
 		ended = false,
 	}
@@ -480,6 +498,10 @@ local function attemptCapture(player: Player, chargeId: any)
 	if os.clock() - session.lastShot < Config.Hunting.captureCooldownSeconds then
 		return
 	end
+	if session.throwsLeft <= 0 then
+		Remotes.push(player, "Sem arremessos nesta luta.")
+		return
+	end
 	local charge = Config.chargesById[chargeId]
 	if charge == nil then
 		Remotes.push(player, "Carga desconhecida.")
@@ -494,6 +516,7 @@ local function attemptCapture(player: Player, chargeId: any)
 		return
 	end
 	session.lastShot = os.clock()
+	session.throwsLeft -= 1
 
 	local rarity = Config.raritiesById[session.rarityId]
 	local rules = Config.Combat.capture
@@ -522,6 +545,17 @@ local function attemptCapture(player: Player, chargeId: any)
 	local definition = Config.slimesById[session.slimeId]
 	if not success then
 		local percent = math.floor(shown * 1000 + 0.5) / 10
+		if session.throwsLeft <= 0 then
+			-- Acabaram os arremessos: rompe o feixe e foge (a carga já foi gasta).
+			local text =
+				`{definition.displayName} rompeu o feixe e fugiu! (chance era {percent}%; a carga foi gasta)`
+			if session.wild ~= nil then
+				WorldService.removeWild(session.wild)
+			end
+			endSession(player, session)
+			Remotes.push(player, text)
+			return
+		end
 		local text = `{definition.displayName} escapou do feixe (chance era {percent}%).`
 		Remotes.push(player, text)
 		pushBattle(player, session, text)
@@ -537,6 +571,7 @@ local function attemptCapture(player: Player, chargeId: any)
 		obtainedAt = os.time(),
 		auraId = auraId,
 		inFlask = true,
+		stars = 0,
 	})
 	if session.wild ~= nil then
 		WorldService.removeWild(session.wild)

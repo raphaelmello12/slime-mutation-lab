@@ -35,6 +35,21 @@ local OPTIONS = {
 
 local simulateLimiter = RateLimiter.new(2, 2)
 
+-- Chamado DEPOIS do recibo confirmado (salvo) quando o produto dá crédito de
+-- fusão: o FusionService roda a fusão pendente. Ligado no init do servidor.
+local fusionHandler: ((Player) -> ())? = nil
+
+function ReceiptService.setFusionHandler(handler: (Player) -> ())
+	fusionHandler = handler
+end
+
+local function afterConfirmed(player: Player, product: any?)
+	local handler = fusionHandler
+	if handler ~= nil and product ~= nil and type(product.fusionCredit) == "string" then
+		task.defer(handler, player)
+	end
+end
+
 local function waitForProfile(player: Player): any?
 	local deadline = os.clock() + Constants.RECEIPT_PROFILE_WAIT_SECONDS
 	while player.Parent == Players and os.clock() < deadline do
@@ -107,11 +122,19 @@ local function processReceipt(receiptInfo: any): Enum.ProductPurchaseDecision
 		Remotes.push(player, grantedMessage(product))
 	end
 
+	local product = Receipts.findProduct(Config.DevProducts, receiptInfo.ProductId)
 	if DataService.isUsingMock() then
+		if outcome == "granted" then
+			afterConfirmed(player, product)
+		end
 		return Enum.ProductPurchaseDecision.PurchaseGranted
 	end
 	local ok, saved = pcall(waitForSave, profile, purchaseId)
 	if ok and saved then
+		-- Só agora (crédito salvo) a fusão pendente pode rodar.
+		if outcome == "granted" then
+			afterConfirmed(player, product)
+		end
 		return Enum.ProductPurchaseDecision.PurchaseGranted
 	end
 	return Enum.ProductPurchaseDecision.NotProcessedYet
@@ -143,6 +166,7 @@ local function simulatePurchase(player: Player, productKey: any)
 	)
 	if outcome == "granted" then
 		Remotes.push(player, `[Studio] {grantedMessage(product)}`)
+		afterConfirmed(player, product)
 	end
 end
 

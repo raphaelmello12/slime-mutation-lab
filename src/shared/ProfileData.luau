@@ -60,6 +60,21 @@ end
 function ProfileData.sanitize(data: any, config: any, teamSize: number): { string }
 	local notes: { string } = {}
 
+	-- Créditos de fusão (Robux): só faixas conhecidas e quantidades válidas.
+	local credits: { [string]: number } = {}
+	if type(data.fusionCredits) == "table" and type(config.Fusion) == "table" then
+		for _, bracket in config.Fusion.robuxBrackets or {} do
+			local amount = data.fusionCredits[bracket.id]
+			if type(amount) == "number" and amount == amount and amount > 0 then
+				credits[bracket.id] = math.floor(amount)
+			end
+		end
+	end
+	data.fusionCredits = credits
+	if data.pendingFusion ~= nil and type(data.pendingFusion) ~= "table" then
+		data.pendingFusion = nil
+	end
+
 	data.coins = math.floor(nonNegative(data.coins))
 	data.coinRemainder = nonNegative(data.coinRemainder)
 

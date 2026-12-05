@@ -17,6 +17,8 @@ local RNG = require(Shared:WaitForChild("RNG")) :: any
 local Receipts = require(Shared:WaitForChild("Receipts")) :: any
 local Spawning = require(Shared:WaitForChild("Spawning")) :: any
 local CosmeticRules = require(Shared:WaitForChild("CosmeticRules")) :: any
+local Fusion = require(Shared:WaitForChild("Fusion")) :: any
+local SkillRules = require(Shared:WaitForChild("SkillRules")) :: any
 
 local Snapshot = {}
 
@@ -82,6 +84,60 @@ local function pityRows(data: any, config: any): { any }
 		end
 	end
 	return rows
+end
+
+-- Golpes do slime: os 3 do elemento, com "aprendido" e quantas estrelas faltam.
+local function skillRows(config: any, elementId: string, rarityId: string, stars: number): { any }
+	local rows = {}
+	local kit = config.skillsByElement[elementId]
+	if kit == nil then
+		return rows
+	end
+	local missing = SkillRules.missingPoints(config, rarityId, stars)
+	for _, kind in SkillRules.KINDS do
+		local skill = kit[kind]
+		if skill ~= nil then
+			table.insert(rows, {
+				id = skill.id,
+				name = skill.displayName,
+				kind = kind,
+				kindName = SkillRules.KIND_NAMES[kind],
+				power = skill.power,
+				cooldown = skill.cooldown,
+				description = skill.description,
+				effectText = SkillRules.effectText(config, skill.effect),
+				learned = missing[kind] == 0,
+				starsMissing = missing[kind],
+			})
+		end
+	end
+	return rows
+end
+
+-- Dados da fusão de um slime: parceiros, custo, faixa Robux e antes/depois.
+local function fusionInfo(data: any, config: any, slime: any): any
+	local stars = Fusion.starsOf(slime)
+	local maxStars = Fusion.maxStars(config)
+	if stars >= maxStars then
+		return { maxed = true, partners = {}, cost = 0 }
+	end
+	local coins, bracket = Fusion.quote(data, config, slime.uid)
+	return {
+		maxed = false,
+		partners = Fusion.partners(data, config, slime.uid),
+		cost = coins,
+		affordable = type(data.coins) == "number" and data.coins >= coins,
+		hasCredit = Fusion.creditFor(data, config, coins) ~= nil,
+		bracketId = if bracket ~= nil then bracket.id else "",
+		bracketName = if bracket ~= nil then bracket.displayName else "",
+		robuxLabel = if bracket ~= nil then bracket.robuxLabel else "",
+		productKey = if bracket ~= nil then bracket.productKey else "",
+		preview = Fusion.preview(config, slime),
+	}
+end
+
+function Snapshot.starsText(stars: number, maxStars: number): string
+	return string.rep("★", stars) .. string.rep("☆", math.max(0, maxStars - stars))
 end
 
 local MATERIAL_NAMES: { [string]: string } = {
@@ -203,6 +259,7 @@ function Snapshot.captureRules(config: any): any
 		superRareSpawnChance = superRare.spawnChance,
 		superRareCaptureMultiplier = superRare.captureMultiplier,
 		stunSeconds = config.Hunting.stunSeconds,
+		throwsPerFight = config.Hunting.throwsPerFight or 1,
 		rarities = rarities,
 	}
 end
@@ -228,6 +285,45 @@ function Snapshot.cosmetics(data: any, config: any): { any }
 		})
 	end
 	return list
+end
+
+-- Regras e créditos da fusão (painel Fusão).
+function Snapshot.fusion(data: any, config: any): any
+	local brackets = {}
+	local credits = if type(data.fusionCredits) == "table" then data.fusionCredits else {}
+	for _, bracket in config.Fusion.robuxBrackets do
+		local product = config.devProductsById[bracket.productKey]
+		table.insert(brackets, {
+			id = bracket.id,
+			displayName = bracket.displayName,
+			maxCoins = bracket.maxCoins,
+			robuxLabel = bracket.robuxLabel,
+			productKey = bracket.productKey,
+			productId = if product ~= nil then product.productId else 0,
+			credits = if type(credits[bracket.id]) == "number" then credits[bracket.id] else 0,
+		})
+	end
+	local rarities = {}
+	for _, rarity in config.Rarities do
+		local entry = config.Fusion.byRarity[rarity.id]
+		if entry ~= nil then
+			table.insert(rarities, {
+				rarityName = rarity.displayName,
+				rarityColor = rarity.color,
+				statPerStar = entry.statPerStar,
+				baseCost = entry.baseCost,
+			})
+		end
+	end
+	local pending = data.pendingFusion
+	return {
+		maxStars = config.Fusion.maxStars,
+		brackets = brackets,
+		rarities = rarities,
+		pending = if type(pending) == "table"
+			then { a = pending.a, b = pending.b, bracketId = pending.bracketId }
+			else nil,
+	}
 end
 
 function Snapshot.materials(data: any): { any }
@@ -262,8 +358,10 @@ function Snapshot.build(data: any, config: any, luck: number, _pending: any, ext
 		local mutations = if type(slime.mutations) == "table" then slime.mutations else {}
 		local level = if type(slime.level) == "number" then slime.level else 1
 		local poder = 0
+		local stars = Fusion.starsOf(slime)
 		if definition ~= nil then
-			poder = Power.of(definition.baseStats, level, definition.rarityId, mutations, config)
+			poder =
+				Power.of(definition.baseStats, level, definition.rarityId, mutations, config, stars)
 		end
 		local row = {
 			uid = slime.uid,
@@ -294,6 +392,12 @@ function Snapshot.build(data: any, config: any, luck: number, _pending: any, ext
 					and config.rarityAurasByRarity[definition.rarityId] ~= nil
 				then config.rarityAurasByRarity[definition.rarityId].displayName
 				else "",
+			stars = stars,
+			starsText = Snapshot.starsText(stars, Fusion.maxStars(config)),
+			skills = if definition ~= nil
+				then skillRows(config, definition.elementId, definition.rarityId, stars)
+				else {},
+			fusion = fusionInfo(data, config, slime),
 		}
 		table.insert(inventory, row)
 		byUid[slime.uid] = row
@@ -356,6 +460,8 @@ function Snapshot.build(data: any, config: any, luck: number, _pending: any, ext
 				inFlask = row.inFlask,
 				visual = row.visual,
 				rarityAuraName = row.rarityAuraName,
+				stars = row.stars,
+				starsText = row.starsText,
 			})
 		end
 	end
@@ -462,6 +568,7 @@ function Snapshot.build(data: any, config: any, luck: number, _pending: any, ext
 		cosmetics = Snapshot.cosmetics(data, config),
 		materials = Snapshot.materials(data),
 		encounters = encounters,
+		fusion = Snapshot.fusion(data, config),
 	}
 end
 

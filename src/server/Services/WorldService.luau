@@ -453,6 +453,48 @@ local function buildLab(folder: Folder)
 		60
 	)
 
+	-- Máquina de fusão: base, dois tubos de vidro e um anel neon no meio.
+	local fusionAt = vec(layout.fusionBench)
+	local fusionBase = block(
+		lab,
+		"MaquinaFusao",
+		Vector3.new(6, 2, 3),
+		CFrame.new(fusionAt.X, GROUND_TOP + 1, fusionAt.Z),
+		Color3.fromRGB(60, 70, 96),
+		Enum.Material.Metal
+	)
+	for _, side in { -1, 1 } do
+		local tube = block(
+			lab,
+			"TuboFusao",
+			Vector3.new(1.6, 3, 1.6),
+			CFrame.new(fusionAt.X + side * 1.8, GROUND_TOP + 3.5, fusionAt.Z),
+			Color3.fromRGB(200, 236, 255),
+			Enum.Material.Glass
+		)
+		tube.Transparency = 0.5
+		decor(tube)
+	end
+	local ring = block(
+		lab,
+		"AnelFusao",
+		Vector3.new(0.4, 2.2, 2.2),
+		CFrame.new(fusionAt.X, GROUND_TOP + 3.6, fusionAt.Z) * CFrame.Angles(0, math.rad(90), 0),
+		Color3.fromRGB(255, 210, 90),
+		Enum.Material.Neon
+	)
+	ring.Shape = Enum.PartType.Cylinder
+	decor(ring)
+	prompt(fusionBase, "Fundir slimes", "Fusão de estrelas", "fusao")
+	sign(
+		lab,
+		"PlacaFusao",
+		Vector3.new(fusionAt.X, GROUND_TOP + 7, fusionAt.Z),
+		"Fusão de Estrelas ★",
+		Color3.fromRGB(255, 220, 120),
+		60
+	)
+
 	local spawnAt = vec(layout.spawn)
 	local spawn = Instance.new("SpawnLocation")
 	spawn.Name = "SpawnLaboratorio"
