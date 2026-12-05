@@ -69,6 +69,12 @@ function Index.build(parts: {
 	PlayerLevel: any?,
 	EventSlimes: { any }?,
 	Seasonal: any?,
+	ApexSlimes: { any }?,
+	EggTiers: any?,
+	RarityStyle: any?,
+	Selling: any?,
+	Reroll: any?,
+	Policy: any?,
 }): any
 	-- Os quatro últimos são opcionais para os testes montarem configs parciais.
 	local hunting = parts.Hunting or { biomes = {} }
@@ -101,6 +107,12 @@ function Index.build(parts: {
 			mutantsByPair[Index.pairKey(parents[1], parents[2])] = mutant
 		end
 	end
+	-- Rodada 8: Lendário/Mítico "ápice" de cada elemento (fora de `Slimes`, que
+	-- continua com os 72 base; entram em AllSlimes e no super raro).
+	local apexSlimes = parts.ApexSlimes or {}
+	for _, apex in apexSlimes do
+		table.insert(allSlimes, apex)
+	end
 	-- Rodada 7: espécies de evento sazonal também só em slimesById/AllSlimes.
 	local eventSlimes = parts.EventSlimes or {}
 	for _, eventSlime in eventSlimes do
@@ -116,6 +128,13 @@ function Index.build(parts: {
 		end
 	end
 	return {
+		-- Rodada 8.
+		ApexSlimes = apexSlimes,
+		EggTiers = parts.EggTiers,
+		RarityStyle = parts.RarityStyle,
+		Selling = parts.Selling,
+		Reroll = parts.Reroll,
+		Policy = parts.Policy,
 		Mutants = mutants,
 		EventSlimes = eventSlimes,
 		Seasonal = seasonal,

@@ -1379,6 +1379,63 @@ for id, entry in EVENT_ROWS do
 	species[id] = speciesLook(entry[1], entry[2])
 end
 
+-- Rodada 8: Lendário (_05) e Mítico (_06) "ápice" de cada elemento. Sempre com
+-- as peças grand do kit; o Mítico usa o rosto/padrão mais chamativo.
+local APEX_LEGEND = { "chifres_curvos", "espiral", "brilhante", "sorrisao", "dorsal" }
+local APEX_MYTHIC = { "cristal", "raposa", "brilhante", "sorrisao", "listras" }
+local APEX_NO_LEGEND: { [string]: boolean } = {
+	voador = true,
+	psiquico = true,
+	inseto = true,
+	pedra = true,
+	fantasma = true,
+	dragao = true,
+}
+local APEX_NO_MYTHIC: { [string]: boolean } = { sombrio = true, metal = true }
+local APEX_OVERRIDES: { [string]: { string } } = {
+	slime_voador_06 = { "crista", "penas", "brilhante", "bico", "listras" },
+	slime_agua_05 = { "concha", "peixe", "brilhante", "sorrisao", "pintas" },
+	slime_agua_06 = { "antenas", "peixe", "brilhante", "sorrisao", "listras" },
+	slime_fantasma_06 = { "chifres_curvos", "nenhuma", "ciclope", "sorrisao", "listras" },
+	slime_fada_05 = { "orelhas_coelho", "espiral", "brilhante", "sorriso", "bochechas" },
+	slime_fada_06 = { "chifre", "raposa", "brilhante", "sorrisao", "bochechas" },
+	slime_planta_05 = { "folha", "curta", "brilhante", "sorrisao", "dorsal" },
+	slime_eletrico_06 = { "crista", "raio", "visor", "sorrisao", "listras" },
+}
+for _, prefix in
+	{
+		"normal",
+		"fogo",
+		"agua",
+		"planta",
+		"eletrico",
+		"gelo",
+		"lutador",
+		"veneno",
+		"terra",
+		"voador",
+		"psiquico",
+		"inseto",
+		"pedra",
+		"fantasma",
+		"dragao",
+		"sombrio",
+		"metal",
+		"fada",
+	}
+do
+	for index, row in { APEX_LEGEND, APEX_MYTHIC } do
+		local id = `slime_{prefix}_0{4 + index}`
+		-- Elementos que já tinham Lendário (voador..dragão) ou Mítico (sombrio,
+		-- metal) no _04 não ganham a espécie ápice correspondente.
+		local skip = (index == 1 and APEX_NO_LEGEND[prefix])
+			or (index == 2 and APEX_NO_MYTHIC[prefix])
+		if not skip then
+			species[id] = speciesLook(APEX_OVERRIDES[id] or row, true)
+		end
+	end
+end
+
 -- Estrelas ----------------------------------------------------------------------
 -- Cada degrau vale para quem tem pelo menos aquelas estrelas (5★ soma o de 3★).
 -- sizeBonus soma no tamanho do corpo; grand liga as peças `grand` do kit.

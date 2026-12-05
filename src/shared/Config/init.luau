@@ -44,4 +44,10 @@ return Index.build({
 	PlayerLevel = require(script.PlayerLevel),
 	EventSlimes = require(script.EventSlimes),
 	Seasonal = require(script.Seasonal),
+	ApexSlimes = require(script.ApexSlimes),
+	EggTiers = require(script.EggTiers),
+	RarityStyle = require(script.RarityStyle),
+	Selling = require(script.Selling),
+	Reroll = require(script.Reroll),
+	Policy = require(script.Policy),
 })

@@ -36,14 +36,17 @@ function Spawning.superRarePool(config: any): { any }
 		excluded[slimeId] = true
 	end
 	local byRarity: { [string]: { string } } = {}
-	for _, slime in config.Slimes do
-		if rules.rarityWeights[slime.rarityId] ~= nil and not excluded[slime.id] then
-			local list = byRarity[slime.rarityId]
-			if list == nil then
-				list = {}
-				byRarity[slime.rarityId] = list
+	-- Rodada 8: os Lendários/Míticos ápice também nascem como super raro.
+	for _, source in { config.Slimes, config.ApexSlimes or {} } do
+		for _, slime in source do
+			if rules.rarityWeights[slime.rarityId] ~= nil and not excluded[slime.id] then
+				local list = byRarity[slime.rarityId]
+				if list == nil then
+					list = {}
+					byRarity[slime.rarityId] = list
+				end
+				table.insert(list, slime.id)
 			end
-			table.insert(list, slime.id)
 		end
 	end
 	local pool = {}

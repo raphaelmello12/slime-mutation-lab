@@ -42,4 +42,10 @@ return Index.build({
 	PlayerLevel = require("../src/shared/Config/PlayerLevel"),
 	EventSlimes = require("../src/shared/Config/EventSlimes"),
 	Seasonal = require("../src/shared/Config/Seasonal"),
+	ApexSlimes = require("../src/shared/Config/ApexSlimes"),
+	EggTiers = require("../src/shared/Config/EggTiers"),
+	RarityStyle = require("../src/shared/Config/RarityStyle"),
+	Selling = require("../src/shared/Config/Selling"),
+	Reroll = require("../src/shared/Config/Reroll"),
+	Policy = require("../src/shared/Config/Policy"),
 })
