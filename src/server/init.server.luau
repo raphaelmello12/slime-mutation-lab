@@ -23,12 +23,17 @@ local TutorialService = require(script.Services.TutorialService)
 local CosmeticService = require(script.Services.CosmeticService)
 local FusionService = require(script.Services.FusionService)
 local StudioDebug = require(script.Services.StudioDebug)
+local EventService = require(script.Services.EventService)
+local NicknameService = require(script.Services.NicknameService)
+local BreedingService = require(script.Services.BreedingService)
+local TradeService = require(script.Services.TradeService)
 local RateLimiter = require(script.Services.RateLimiter)
 local Remotes = require(script.Remotes)
 
 Remotes.start()
 -- ProcessReceipt primeiro: o Roblox pode reenviar recibos assim que o servidor sobe.
 ReceiptService.start()
+EventService.start()
 WorldService.start()
 BattleService.start()
 LabService.start()
@@ -36,6 +41,9 @@ TutorialService.start()
 CosmeticService.start()
 FusionService.start()
 ReceiptService.setFusionHandler(FusionService.onCreditGranted)
+NicknameService.start()
+BreedingService.start()
+TradeService.start()
 StudioDebug.start()
 
 DataService.onPlayerReady(function(player)
@@ -46,7 +54,15 @@ DataService.onPlayerReady(function(player)
 			"Bem-vindo, cientista! Vá até a incubadora e escolha o elemento do seu primeiro slime."
 		)
 	else
-		Remotes.push(player, "Bem-vindo de volta ao laboratório.")
+		local pending = if profile ~= nil then profile.Data.flaskPending or 0 else 0
+		if pending > 0 then
+			Remotes.push(
+				player,
+				`Bem-vindo de volta! Seus frascos renderam {pending} moedas enquanto você estava fora. Clique em Coletar.`
+			)
+		else
+			Remotes.push(player, "Bem-vindo de volta ao laboratório.")
+		end
 	end
 end)
 

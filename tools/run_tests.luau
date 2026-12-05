@@ -411,6 +411,9 @@ round4(test, eq, close, config)
 local looks = require("./looks_tests")
 looks(test, eq, close, config)
 
+local round5 = require("./round5_tests")
+round5(test, eq, close, config)
+
 test("simulação de 200000 chocas", function()
 	local report = Odds.simulate(200000, 2)
 	print(table.concat(report.lines, "\n"))

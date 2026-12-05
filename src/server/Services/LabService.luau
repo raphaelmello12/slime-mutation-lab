@@ -369,12 +369,32 @@ local function releaseSlime(player: Player, uid: any)
 		Remotes.push(player, "Você precisa manter pelo menos um slime.")
 		return
 	end
+	if denial == "incubating" then
+		Remotes.push(player, "Esse slime está na incubadora de mutação. Colete o ovo antes.")
+		return
+	end
 	if denial ~= nil then
 		Remotes.push(player, "Esse slime não está no laboratório.")
 		return
 	end
 	CosmeticRules.prune(data, Config)
 	Remotes.push(player, `{displayName(removed)} foi liberado na natureza.`)
+end
+
+-- Rodada 5: moedas que os frascos renderam offline esperam o "Coletar".
+local function collectFlasks(player: Player)
+	local data = activeData(player)
+	if data == nil then
+		return
+	end
+	local pending = if type(data.flaskPending) == "number" then data.flaskPending else 0
+	if pending <= 0 then
+		Remotes.push(player, "Nada para coletar dos frascos agora.")
+		return
+	end
+	data.flaskPending = 0
+	data.coins += pending
+	Remotes.push(player, `Você coletou {pending} moedas dos frascos!`)
 end
 
 function LabService.start()
@@ -390,6 +410,7 @@ function LabService.start()
 	Remotes.event("SetShelf").OnServerEvent:Connect(setShelf)
 	Remotes.event("SetTeam").OnServerEvent:Connect(setTeam)
 	Remotes.event("ReleaseSlime").OnServerEvent:Connect(releaseSlime)
+	Remotes.event("CollectFlasks").OnServerEvent:Connect(collectFlasks)
 end
 
 return LabService

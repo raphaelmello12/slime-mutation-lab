@@ -54,6 +54,19 @@ local function cleanSlime(slime: any, config: any)
 		stars = 0
 	end
 	slime.stars = math.min(math.floor(stars), maxStars or 5)
+	-- Rodada 5: apelido (já filtrado no servidor), trava de troca e recarga de pai.
+	if type(slime.nickname) ~= "string" or #slime.nickname > 120 then
+		slime.nickname = nil
+	end
+	if
+		type(slime.tradeLockedUntil) ~= "number"
+		or slime.tradeLockedUntil ~= slime.tradeLockedUntil
+	then
+		slime.tradeLockedUntil = nil
+	end
+	if type(slime.breedReadyAt) ~= "number" or slime.breedReadyAt ~= slime.breedReadyAt then
+		slime.breedReadyAt = nil
+	end
 end
 
 -- Devolve a lista de correções feitas (vazia quando o perfil já estava bom).
@@ -162,6 +175,42 @@ function ProfileData.sanitize(data: any, config: any, teamSize: number): { strin
 	end
 	for materialId, amount in data.materials do
 		data.materials[materialId] = math.floor(nonNegative(amount))
+	end
+
+	-- Rodada 5: Slimedex, incubadora, frascos pendentes e log de trocas.
+	local dex: { [string]: boolean } = {}
+	if type(data.dex) == "table" then
+		for slimeId, flag in data.dex do
+			if type(slimeId) == "string" and flag == true and config.slimesById[slimeId] ~= nil then
+				dex[slimeId] = true
+			end
+		end
+	end
+	data.dex = dex
+	data.incubatorSkips = math.floor(nonNegative(data.incubatorSkips))
+	data.flaskPending = math.floor(nonNegative(data.flaskPending))
+	local incubator = data.incubator
+	if incubator ~= nil then
+		local ok = type(incubator) == "table"
+			and type(incubator.a) == "string"
+			and type(incubator.b) == "string"
+			and type(incubator.readyAt) == "number"
+		if ok then
+			local found = 0
+			for _, slime in data.inventory do
+				if slime.uid == incubator.a or slime.uid == incubator.b then
+					found += 1
+				end
+			end
+			ok = found == 2
+		end
+		if not ok then
+			data.incubator = nil
+			table.insert(notes, "incubadora inválida")
+		end
+	end
+	if type(data.tradeLog) ~= "table" then
+		data.tradeLog = {}
 	end
 
 	return notes

@@ -23,6 +23,8 @@ local WorldLayout = {
 		cosmeticShop = { 14, 0, 12 },
 		-- Máquina de fusão de estrelas (rodada 4), espelhando o Ateliê.
 		fusionBench = { -14, 0, 12 },
+		-- Incubadora de Mutação (rodada 5), no canto do fundo à direita.
+		mutationLab = { 16, 0, -13 },
 		-- Porta na parede da frente (+Z). O tutorial tranca aqui.
 		doorWidth = 10,
 		doorHeight = 9,
@@ -30,6 +32,13 @@ local WorldLayout = {
 	plaza = {
 		center = { 0, 0, 52 },
 		radius = 14,
+	},
+	-- Praça de trocas (rodada 5): barracas em arco, a oeste da praça central,
+	-- longe das trilhas. `stallRadius` é a distância do centro até cada barraca.
+	tradePlaza = {
+		center = { -46, 0, 30 },
+		radius = 13,
+		stallRadius = 10,
 	},
 	zones = {
 		clareira = { center = { 0, 0, 125 }, half = { 40, 40, 32 } },

@@ -4,6 +4,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local DataService = require(script.Parent.DataService)
 local Remotes = require(script.Parent.Parent.Remotes)
+local EventService = require(script.Parent.EventService)
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config")) :: any
@@ -14,7 +15,8 @@ local IncomeService = {}
 
 local function tick(player: Player, profile: any)
 	local data = profile.Data
-	local rate = Income.perSecond(data.inventory, Config.slimesById, Config.mutationsById)
+	-- Rodada 5: só os frascos expostos na prateleira rendem (Config/Flasks).
+	local rate = Income.shelfPerSecond(data, Config, EventService.flaskMult())
 	local whole, remainder =
 		Income.grant(data.coinRemainder or 0, rate, Constants.INCOME_TICK_SECONDS)
 	data.coinRemainder = remainder

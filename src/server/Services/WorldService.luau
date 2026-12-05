@@ -18,6 +18,8 @@ local WorldLayout = require(Shared:WaitForChild("WorldLayout")) :: any
 local Spawning = require(Shared:WaitForChild("Spawning")) :: any
 local SlimeModel = require(Shared:WaitForChild("SlimeModel")) :: any
 
+local EventService = require(script.Parent.EventService)
+
 export type Wild = {
 	key: string,
 	biomeId: string,
@@ -1119,9 +1121,10 @@ spawnWild = function(biome: any, index: number)
 	if folder == nil or encounter == nil then
 		return
 	end
+	-- Evento global (meteoros, tempestade...) muda as chances de nascer.
 	local slimeId, superRare = Spawning.roll(encounter, Config, function()
 		return random:NextNumber()
-	end)
+	end, EventService.spawnMods())
 	local level = Spawning.level(encounter, superRare, Config)
 	local definition = Config.slimesById[slimeId]
 	local element = Config.elementsById[definition.elementId]

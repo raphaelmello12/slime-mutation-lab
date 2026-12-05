@@ -7,6 +7,7 @@ local RunService = game:GetService("RunService")
 local DataService = require(script.Parent.Services.DataService)
 local Snapshot = require(script.Parent.Snapshot)
 local Luck = require(script.Parent.Services.Luck)
+local EventService = require(script.Parent.Services.EventService)
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config")) :: any
@@ -18,6 +19,7 @@ local Remotes = {}
 
 local stateEvent: RemoteEvent? = nil
 local battleEvent: RemoteEvent? = nil
+local tradeEvent: RemoteEvent? = nil
 
 local function ensureFolder(): Folder
 	local existing = ReplicatedStorage:FindFirstChild("Remotes")
@@ -89,6 +91,8 @@ local function refreshFollowers(player: Player, data: any)
 				c = visual.cosmetics,
 				t = visual.stars,
 				m = visual.mutationId,
+				-- Apelido JÁ filtrado pelo TextService (só a versão filtrada é salva).
+				n = if type(slime.nickname) == "string" then slime.nickname else "",
 			})
 		end
 	end
@@ -108,11 +112,21 @@ function Remotes.push(player: Player, message: string?)
 		return
 	end
 	refreshFollowers(player, profile.Data)
+	-- Slimedex: toda espécie que já passou pelo inventário fica "vista".
+	local data = profile.Data
+	if type(data.dex) ~= "table" then
+		data.dex = {}
+	end
+	for _, slime in data.inventory do
+		data.dex[slime.slimeId] = true
+	end
 	event:FireClient(player, {
 		message = message or "",
 		state = Snapshot.build(profile.Data, Config, Luck.multiplier(player), nil, {
 			isStudio = RunService:IsStudio(),
 			luckBoostSeconds = Luck.boostSeconds(player),
+			flaskMult = EventService.flaskMult(),
+			breedingMods = EventService.breedingMods(),
 		}),
 	})
 end
@@ -132,7 +146,7 @@ function Remotes.pushCoins(player: Player)
 	event:FireClient(player, {
 		coinsOnly = true,
 		coins = data.coins,
-		incomePerSecond = Income.perSecond(data.inventory, Config.slimesById, Config.mutationsById),
+		incomePerSecond = Income.shelfPerSecond(data, Config, EventService.flaskMult()),
 		luckBoostSeconds = Luck.boostSeconds(player),
 	})
 end
@@ -140,6 +154,15 @@ end
 -- Estado da luta em andamento (HP, chance de captura). Leve, a cada rodada.
 function Remotes.pushBattle(player: Player, payload: any)
 	local event = battleEvent
+	if event == nil or player.Parent == nil then
+		return
+	end
+	event:FireClient(player, payload)
+end
+
+-- Janela de troca (rodada 5): estado só desta pessoa (TradeService monta).
+function Remotes.pushTrade(player: Player, payload: any)
+	local event = tradeEvent
 	if event == nil or player.Parent == nil then
 		return
 	end
@@ -164,6 +187,12 @@ function Remotes.start()
 	ensureEvent(folder, "ReleaseSlime")
 	ensureEvent(folder, "Fuse")
 	ensureEvent(folder, "CancelFusion")
+	-- Rodada 5.
+	ensureEvent(folder, "SetNickname")
+	ensureEvent(folder, "CollectFlasks")
+	ensureEvent(folder, "Incubator")
+	ensureEvent(folder, "TradeAction")
+	tradeEvent = ensureEvent(folder, "TradeState")
 	-- Só existe no Studio: credita um produto sem Robux para testar a loja.
 	local simulate = folder:FindFirstChild("SimulatePurchase")
 	if RunService:IsStudio() then

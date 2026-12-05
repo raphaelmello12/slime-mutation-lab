@@ -142,7 +142,7 @@ function Fusion.partners(data: any, config: any, uid: string): { string }
 	return list
 end
 
--- Códigos: "missing", "same", "species", "stars", "max".
+-- Códigos: "missing", "same", "species", "stars", "max", "incubating".
 function Fusion.deny(data: any, config: any, uidA: any, uidB: any): string?
 	local a = find(data, uidA)
 	local b = find(data, uidB)
@@ -160,6 +160,15 @@ function Fusion.deny(data: any, config: any, uidA: any, uidB: any): string?
 	end
 	if Fusion.starsOf(a) >= Fusion.maxStars(config) then
 		return "max"
+	end
+	-- Pais de um ovo na incubadora ficam presos até a coleta (rodada 5).
+	local incubator = data.incubator
+	if type(incubator) == "table" then
+		for _, uid in { uidA, uidB } do
+			if incubator.a == uid or incubator.b == uid then
+				return "incubating"
+			end
+		end
 	end
 	return nil
 end
@@ -218,7 +227,15 @@ end
 
 -- Faz a fusão. Chame só depois de `deny` e `payDeny` darem nil.
 -- Devolve o slime resultante (o próprio A, alterado).
-function Fusion.apply(data: any, config: any, uidA: string, uidB: string, method: string): any
+-- `now` (opcional) liga a trava de troca do slime fundido (Trading.lockSeconds).
+function Fusion.apply(
+	data: any,
+	config: any,
+	uidA: string,
+	uidB: string,
+	method: string,
+	now: number?
+): any
 	local a = find(data, uidA) :: any
 	local b = find(data, uidB) :: any
 	local coins = Fusion.quote(data, config, uidA)
@@ -234,6 +251,9 @@ function Fusion.apply(data: any, config: any, uidA: string, uidB: string, method
 	a.level = math.max(a.level or 1, b.level or 1)
 	a.obtainedAt = math.min(a.obtainedAt or 0, b.obtainedAt or 0)
 	a.inFlask = a.inFlask == true or b.inFlask == true
+	if now ~= nil and type(config.Trading) == "table" then
+		a.tradeLockedUntil = now + (config.Trading.lockSeconds or 0)
+	end
 	-- B sai do inventário, do time e da prateleira (Inventory.release não deixa
 	-- tirar o último slime, mas aqui sempre sobra o A).
 	Inventory.release(data, uidB)

@@ -133,6 +133,8 @@ local function hatch(player: Player, eggId: any)
 		-- Todo slime do laboratório vive num frasco, então o chocado também pode ir à prateleira.
 		inFlask = true,
 		stars = 0,
+		-- Rodada 5: recém-chocado não pode ser trocado por um tempo.
+		tradeLockedUntil = os.time() + (Config.Trading.lockSeconds or 0),
 	})
 	data.stats.hatches += 1
 	Remotes.push(player, describe(result))

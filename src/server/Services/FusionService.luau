@@ -32,6 +32,7 @@ local DENY_TEXT: { [string]: string } = {
 	missing = "Escolha dois slimes que ainda estão no laboratório.",
 	same = "Escolha dois slimes diferentes.",
 	species = "Só funde slimes da MESMA espécie.",
+	incubating = "Esse slime está na incubadora de mutação. Colete o ovo antes.",
 	stars = "Os dois precisam ter as MESMAS estrelas.",
 	max = "Esse slime já tem o máximo de estrelas.",
 	not_enough_coins = "Moedas insuficientes para a fusão.",
@@ -57,7 +58,7 @@ local function nameOf(slime: any): string
 end
 
 local function finish(player: Player, data: any, uidA: string, uidB: string, method: string)
-	local result = Fusion.apply(data, Config, uidA, uidB, method)
+	local result = Fusion.apply(data, Config, uidA, uidB, method, os.time())
 	data.pendingFusion = nil
 	local paid = if method == "coins" then "com moedas" else "com crédito Robux"
 	Remotes.push(

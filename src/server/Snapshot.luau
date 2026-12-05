@@ -19,6 +19,9 @@ local Spawning = require(Shared:WaitForChild("Spawning")) :: any
 local CosmeticRules = require(Shared:WaitForChild("CosmeticRules")) :: any
 local Fusion = require(Shared:WaitForChild("Fusion")) :: any
 local SkillRules = require(Shared:WaitForChild("SkillRules")) :: any
+local Nickname = require(Shared:WaitForChild("Nickname")) :: any
+local Breeding = require(Shared:WaitForChild("Breeding")) :: any
+local Trade = require(Shared:WaitForChild("Trade")) :: any
 
 local Snapshot = {}
 
@@ -342,7 +345,140 @@ function Snapshot.materials(data: any): { any }
 	return list
 end
 
+-- Rodada 5 ---------------------------------------------------------------------
+
+local function speciesName(config: any, slimeId: string): string
+	local definition = config.slimesById[slimeId]
+	return if definition ~= nil then definition.displayName else slimeId
+end
+
+-- Slimedex: todas as espécies (72 + mutantes), vistas ou não.
+function Snapshot.dex(data: any, config: any): any
+	local seen = if type(data.dex) == "table" then data.dex else {}
+	local rows = {}
+	local count = 0
+	for _, slime in config.AllSlimes do
+		local element = config.elementsById[slime.elementId]
+		local second = if slime.secondaryElementId ~= nil
+			then config.elementsById[slime.secondaryElementId]
+			else nil
+		local rarity = config.raritiesById[slime.rarityId]
+		local wasSeen = seen[slime.id] == true
+		if wasSeen then
+			count += 1
+		end
+		table.insert(rows, {
+			slimeId = slime.id,
+			displayName = slime.displayName,
+			elementId = slime.elementId,
+			elementName = if element ~= nil then element.displayName else slime.elementId,
+			elementOrder = if element ~= nil then element.order else 99,
+			secondaryName = if second ~= nil then second.displayName else "",
+			rarityName = if rarity ~= nil then rarity.displayName else slime.rarityId,
+			rarityColor = if rarity ~= nil then rarity.color else { 255, 255, 255 },
+			rarityOrder = if rarity ~= nil then rarity.order else 0,
+			mutant = slime.mutant == true,
+			description = slime.description or "",
+			seen = wasSeen,
+		})
+	end
+	return { rows = rows, seen = count, total = #rows }
+end
+
+-- Incubadora de mutação: estado atual + regras para a UI.
+function Snapshot.incubator(data: any, config: any, now: number, mods: any): any
+	local incubator = data.incubator
+	local result: any = {
+		busy = type(incubator) == "table",
+		skips = if type(data.incubatorSkips) == "number" then data.incubatorSkips else 0,
+		skipProductKey = config.Breeding.skipProductKey,
+		skipProductId = 0,
+		mutantChance = config.Breeding.mutantChance,
+		auraChance = config.Breeding.auraChance,
+	}
+	local product = config.devProductsById[config.Breeding.skipProductKey or ""]
+	if product ~= nil then
+		result.skipProductId = product.productId
+	end
+	local rules = {}
+	for _, rarity in config.Rarities do
+		local entry = config.Breeding.byRarity[rarity.id]
+		if entry ~= nil then
+			table.insert(rules, {
+				rarityName = rarity.displayName,
+				rarityColor = rarity.color,
+				seconds = entry.seconds,
+				cooldown = entry.cooldown,
+				cost = entry.cost,
+			})
+		end
+	end
+	result.rules = rules
+	if type(incubator) == "table" then
+		local a = Fusion.find(data, incubator.a)
+		local b = Fusion.find(data, incubator.b)
+		result.a = incubator.a
+		result.b = incubator.b
+		result.readyAt = incubator.readyAt
+		result.secondsLeft = math.max(0, incubator.readyAt - now)
+		result.total = math.max(1, incubator.readyAt - (incubator.startedAt or incubator.readyAt))
+		result.ready = incubator.readyAt <= now
+		if a ~= nil and b ~= nil then
+			local defA = config.slimesById[a.slimeId]
+			local defB = config.slimesById[b.slimeId]
+			result.parentNames = { defA.displayName, defB.displayName }
+			local odds = Breeding.odds(config, defA, defB, mods)
+			local rows = {}
+			for _, row in odds.species do
+				local definition = config.slimesById[row.slimeId]
+				table.insert(rows, {
+					displayName = definition.displayName,
+					probability = row.probability,
+					mutant = definition.mutant == true,
+				})
+			end
+			result.odds = rows
+		end
+	end
+	return result
+end
+
+-- Últimas trocas (só para mostrar ao próprio jogador).
+local function tradeLogRows(data: any, config: any): { any }
+	local rows = {}
+	if type(data.tradeLog) ~= "table" then
+		return rows
+	end
+	for index, entry in data.tradeLog do
+		if index > 10 then
+			break
+		end
+		local function side(offer: any): string
+			local parts = {}
+			if type(offer) == "table" then
+				if (offer.coins or 0) > 0 then
+					table.insert(parts, `{offer.coins} moedas`)
+				end
+				for _, slime in offer.slimes or {} do
+					table.insert(parts, speciesName(config, slime.slimeId))
+				end
+			end
+			return if #parts > 0 then table.concat(parts, ", ") else "nada"
+		end
+		table.insert(rows, {
+			at = entry.at,
+			with = entry.with,
+			gave = side(entry.gave),
+			got = side(entry.got),
+			fee = entry.fee or 0,
+		})
+	end
+	return rows
+end
+
 function Snapshot.build(data: any, config: any, luck: number, _pending: any, extras: any): any
+	local now = os.time()
+	local extraEarly = if type(extras) == "table" then extras else {}
 	local teamSize = config.Combat.teamSize
 	local fighters = Team.resolve(data.inventory, data.team, teamSize)
 	local explicitTeam = if type(data.team) == "table" then data.team else {}
@@ -398,6 +534,19 @@ function Snapshot.build(data: any, config: any, luck: number, _pending: any, ext
 				then skillRows(config, definition.elementId, definition.rarityId, stars)
 				else {},
 			fusion = fusionInfo(data, config, slime),
+			-- Rodada 5.
+			nickname = if type(slime.nickname) == "string" then slime.nickname else "",
+			label = Nickname.display(
+				slime,
+				if definition ~= nil then definition.displayName else slime.slimeId
+			),
+			mutant = definition ~= nil and definition.mutant == true,
+			tradeLockLeft = Trade.lockLeft(slime, now),
+			breedCooldownLeft = if type(slime.breedReadyAt) == "number"
+				then math.max(0, slime.breedReadyAt - now)
+				else 0,
+			incubating = Breeding.isIncubating(data, slime.uid),
+			flaskPerMinute = Income.flaskPerMinute(slime, config),
 		}
 		table.insert(inventory, row)
 		byUid[slime.uid] = row
@@ -462,6 +611,8 @@ function Snapshot.build(data: any, config: any, luck: number, _pending: any, ext
 				rarityAuraName = row.rarityAuraName,
 				stars = row.stars,
 				starsText = row.starsText,
+				label = row.label,
+				flaskPerMinute = row.flaskPerMinute,
 			})
 		end
 	end
@@ -537,7 +688,7 @@ function Snapshot.build(data: any, config: any, luck: number, _pending: any, ext
 		luck = luck,
 		luckBoostSeconds = extra.luckBoostSeconds or 0,
 		isStudio = extra.isStudio == true,
-		incomePerSecond = Income.perSecond(data.inventory, config.slimesById, config.mutationsById),
+		incomePerSecond = Income.shelfPerSecond(data, config, extraEarly.flaskMult or 1),
 		inventory = inventory,
 		team = teamUids,
 		teamExplicit = #explicitTeam > 0,
@@ -569,6 +720,22 @@ function Snapshot.build(data: any, config: any, luck: number, _pending: any, ext
 		materials = Snapshot.materials(data),
 		encounters = encounters,
 		fusion = Snapshot.fusion(data, config),
+		-- Rodada 5.
+		dex = Snapshot.dex(data, config),
+		incubator = Snapshot.incubator(data, config, now, extraEarly.breedingMods),
+		flaskPending = if type(data.flaskPending) == "number" then data.flaskPending else 0,
+		flaskOfflineFactor = config.Flasks.offlineFactor,
+		flaskOfflineHours = (config.Flasks.offlineCapSeconds or 0) / 3600,
+		flaskMult = extraEarly.flaskMult or 1,
+		nicknameMax = config.Nicknames.maxLength,
+		trading = {
+			feeRate = config.Trading.feeRate,
+			lockHours = (config.Trading.lockSeconds or 0) / 3600,
+			minAccountAgeDays = config.Trading.minAccountAgeDays,
+			maxSlimes = config.Trading.maxSlimesPerSide,
+			log = tradeLogRows(data, config),
+		},
+		serverTime = now,
 	}
 end
 

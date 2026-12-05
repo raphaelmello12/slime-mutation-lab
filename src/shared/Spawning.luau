@@ -61,7 +61,11 @@ function Spawning.superRarePool(config: any): { any }
 	return pool
 end
 
-local function superChance(config: any, pool: { any }): number
+-- Rodada 5: `mods` do evento global (opcional):
+-- { superRareMult = n, elementSpawnMult = { [elementId] = n } }.
+export type Mods = { superRareMult: number?, elementSpawnMult: { [string]: number }? }
+
+local function superChance(config: any, pool: { any }, mods: Mods?): number
 	if #pool == 0 then
 		return 0
 	end
@@ -69,22 +73,49 @@ local function superChance(config: any, pool: { any }): number
 	if type(chance) ~= "number" then
 		return 0
 	end
+	if mods ~= nil and type(mods.superRareMult) == "number" then
+		chance *= mods.superRareMult
+	end
 	return math.clamp(chance, 0, 1)
 end
 
-local function normalPool(encounter: any): { any }
+local function elementMult(config: any, slimeId: string, mods: Mods?): number
+	if mods == nil or type(mods.elementSpawnMult) ~= "table" then
+		return 1
+	end
+	local definition = config.slimesById[slimeId]
+	if definition == nil then
+		return 1
+	end
+	return tonumber(mods.elementSpawnMult[definition.elementId]) or 1
+end
+
+local function boosted(pool: { any }, config: any, mods: Mods?): { any }
+	if mods == nil then
+		return pool
+	end
+	local list = {}
+	for _, entry in pool do
+		local copy = table.clone(entry)
+		copy.weight *= elementMult(config, entry.id, mods)
+		table.insert(list, copy)
+	end
+	return list
+end
+
+local function normalPool(encounter: any, config: any, mods: Mods?): { any }
 	local pool = {}
 	for _, entry in encounter.slimePool or {} do
 		table.insert(pool, { id = entry.slimeId, weight = entry.weight, luckExponent = 0 })
 	end
-	return pool
+	return boosted(pool, config, mods)
 end
 
-function Spawning.odds(encounter: any, config: any): { SpawnOdds }
+function Spawning.odds(encounter: any, config: any, mods: Mods?): { SpawnOdds }
 	local result: { SpawnOdds } = {}
-	local supers = Spawning.superRarePool(config)
-	local pSuper = superChance(config, supers)
-	local normal = normalPool(encounter)
+	local supers = boosted(Spawning.superRarePool(config), config, mods)
+	local pSuper = superChance(config, supers, mods)
+	local normal = normalPool(encounter, config, mods)
 	if #normal > 0 then
 		for _, entry in RNG.probabilities(normal, 1) do
 			table.insert(result, {
@@ -107,10 +138,15 @@ function Spawning.odds(encounter: any, config: any): { SpawnOdds }
 end
 
 -- Devolve (slimeId, éSuperRaro). `rng` devolve [0, 1).
-function Spawning.roll(encounter: any, config: any, rng: () -> number): (string, boolean)
-	local supers = Spawning.superRarePool(config)
-	local pSuper = superChance(config, supers)
-	local normal = normalPool(encounter)
+function Spawning.roll(
+	encounter: any,
+	config: any,
+	rng: () -> number,
+	mods: Mods?
+): (string, boolean)
+	local supers = boosted(Spawning.superRarePool(config), config, mods)
+	local pSuper = superChance(config, supers, mods)
+	local normal = normalPool(encounter, config, mods)
 	if pSuper > 0 and (rng() < pSuper or #normal == 0) then
 		return RNG.roll(supers, 1, rng), true
 	end

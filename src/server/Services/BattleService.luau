@@ -15,6 +15,7 @@ local DataService = require(script.Parent.DataService)
 local RateLimiter = require(script.Parent.RateLimiter)
 local Luck = require(script.Parent.Luck)
 local WorldService = require(script.Parent.WorldService)
+local EventService = require(script.Parent.EventService)
 local Remotes = require(script.Parent.Parent.Remotes)
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -26,6 +27,19 @@ local Drops = require(Shared:WaitForChild("Drops")) :: any
 local Capture = require(Shared:WaitForChild("Capture")) :: any
 local Team = require(Shared:WaitForChild("Team")) :: any
 local CosmeticRules = require(Shared:WaitForChild("CosmeticRules")) :: any
+
+-- Sorte da captura com o bônus de elemento do evento global (Tempestade Elétrica).
+-- Entra no mesmo fator `luck` da fórmula, então a chance mostrada é a sorteada.
+local function captureLuck(player: Player, slimeId: string): number
+	local definition = Config.slimesById[slimeId]
+	local elementId = if definition ~= nil then definition.elementId else ""
+	return Luck.multiplier(player) * EventService.captureMult(elementId)
+end
+
+-- Trava de troca para slime recém-obtido (Config/Trading.lockSeconds).
+local function tradeLock(): number
+	return os.time() + (Config.Trading.lockSeconds or 0)
+end
 
 local BattleService = {}
 
@@ -136,6 +150,7 @@ local function applyDrop(data: any, entry: any): string
 			auraId = "",
 			inFlask = true,
 			stars = 0,
+			tradeLockedUntil = tradeLock(),
 		})
 		return `Drop: {entry.displayName} no frasco.`
 	end
@@ -228,7 +243,7 @@ local function battlePayload(player: Player, session: Session, note: string?): a
 			superRare = session.superRare,
 			hpFraction = enemyHp,
 			stunned = stunned,
-		}, Luck.multiplier(player), gunLevelOf(data), pity, data.charges)
+		}, captureLuck(player, session.slimeId), gunLevelOf(data), pity, data.charges)
 		if rarity ~= nil then
 			payload.pityLeft = math.max(1, rarity.capturePity - pity)
 		end
@@ -526,7 +541,7 @@ local function attemptCapture(player: Player, chargeId: any)
 		Capture.chargeFactor(charge, rules),
 		Battle.enemyHpFraction(session.sim),
 		stunned,
-		Luck.multiplier(player),
+		captureLuck(player, session.slimeId),
 		gunLevelOf(data),
 		rules,
 		Config.Gun
@@ -563,6 +578,8 @@ local function attemptCapture(player: Player, chargeId: any)
 	end
 
 	local auraId = if type(charge.auraId) == "string" then charge.auraId else ""
+	-- Lua Prisma: chance de aura extra se a carga não deu nenhuma.
+	auraId = EventService.rollBonusAura(auraId)
 	table.insert(data.inventory, {
 		uid = HttpService:GenerateGUID(false),
 		slimeId = session.slimeId,
@@ -572,6 +589,7 @@ local function attemptCapture(player: Player, chargeId: any)
 		auraId = auraId,
 		inFlask = true,
 		stars = 0,
+		tradeLockedUntil = tradeLock(),
 	})
 	if session.wild ~= nil then
 		WorldService.removeWild(session.wild)

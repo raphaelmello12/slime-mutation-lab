@@ -223,7 +223,12 @@ return function(test, eq, close, config)
 		eq(Shelf.deny(data, 3, "a"), "bad_slot", "slot")
 		data.shelf[1] = "a"
 		eq(Shelf.deny(data, 2, "a"), "duplicate", "duplicado")
-		eq(Shelf.upgradeCost(3, config.Showcase), config.Showcase.upgradeBaseCost * 3, "custo")
+		eq(
+			Shelf.upgradeCost(3, config.Showcase),
+			config.Showcase.upgradeCosts[1],
+			"custo (rodada 5: tabela)"
+		)
+		eq(Shelf.upgradeCost(3, { baseSlots = 3, upgradeBaseCost = 200 }), 600, "custo sem tabela")
 	end)
 
 	test("slime exclusivo do chefe não está em ovo", function()

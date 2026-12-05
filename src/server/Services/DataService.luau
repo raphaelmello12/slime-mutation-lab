@@ -59,6 +59,12 @@ local TEMPLATE = {
 	equipped = {},
 	-- Materiais raros de chefe (ainda sem uso; vão para fusão/forja).
 	materials = {},
+	-- Rodada 5: espécies já vistas (Slimedex), pulos guardados da incubadora,
+	-- moedas dos frascos esperando "Coletar" e log de trocas.
+	dex = {},
+	incubatorSkips = 0,
+	flaskPending = 0,
+	tradeLog = {},
 }
 
 local DataService = {}
@@ -96,17 +102,17 @@ function DataService.onPlayerReleasing(listener: (Player) -> ())
 	table.insert(releaseListeners, listener)
 end
 
+-- Rodada 5: só os frascos da prateleira rendem offline (Config/Flasks: fator e
+-- teto de 8 h). As moedas ficam em `flaskPending` até o jogador clicar "Coletar".
 local function applyOffline(profile: any)
 	local data = profile.Data
 	local now = os.time()
 	local lastSeen = data.lastSeen
 	if type(lastSeen) == "number" and lastSeen > 0 and now > lastSeen then
-		local elapsed = Income.cappedSeconds(now - lastSeen, Constants.OFFLINE_CAP_SECONDS)
-		local rate = Income.perSecond(data.inventory, Config.slimesById, Config.mutationsById)
-			* Constants.OFFLINE_INCOME_FACTOR
-		local whole, remainder = Income.grant(data.coinRemainder or 0, rate, elapsed)
-		data.coinRemainder = remainder
-		data.coins += whole
+		local whole = Income.offlineFlasks(data, Config, now - lastSeen)
+		if whole > 0 then
+			data.flaskPending = (data.flaskPending or 0) + whole
+		end
 	end
 	data.lastSeen = now
 end
