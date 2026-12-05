@@ -16,6 +16,15 @@ local Audio = {
 		hatch = 0,
 		victory = 0,
 		levelUp = 0,
+		-- Rodada 8: chocagem (racha, revelação por raridade), música do Mítico e anúncio.
+		racha = 0,
+		choca = 0,
+		choca_raro = 0,
+		choca_epico = 0,
+		choca_lendario = 0,
+		choca_mitico = 0,
+		musica_mitico = 0,
+		anuncio = 0,
 		volume = 0.6,
 	},
 }

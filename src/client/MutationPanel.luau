@@ -1,7 +1,9 @@
 --!strict
 
--- Painel Laboratório de Mutação (rodada 5): escolhe 2 pais, mostra timer, custo e
--- chances (mesma fórmula do servidor, shared/Breeding), acompanha o ovo e coleta.
+-- Painel Laboratório de Mutação. Rodada 8 (0.10, decisão final): 2 ou 3 slimes,
+-- TODOS CONSUMIDOS com qualquer resultado. Mostra antes de confirmar o custo, o
+-- timer e as chances (mesma fórmula do servidor, shared/Breeding); confirmação
+-- extra para Épico+, aura ou IV alto; favoritos e cadeados não entram.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -48,7 +50,7 @@ local function countdown(
 		while label.Parent ~= nil do
 			local left = endsAt - os.clock()
 			if left <= 0 then
-				label.Text = "Ovo pronto! Clique em Coletar."
+				label.Text = "Mutação pronta! Clique em Coletar."
 				label.TextColor3 = Ui.COLORS.accent
 				return
 			end
@@ -68,36 +70,63 @@ local function findRow(state: any, uid: string): any?
 	return nil
 end
 
-local function oddsLines(parent: Instance, rows: { any }, order: number)
-	for index, row in rows do
-		local text = `{row.displayName}: {Ui.formatPercent(row.probability)}`
-		if row.mutant == true then
-			text = `MUTANTE {text}`
-		end
+-- Chances por raridade e por espécie (todas, somando 100%).
+local function oddsLines(parent: Instance, odds: any, order: number): number
+	local next = order
+	for _, rarity in odds.rarities do
+		local def = config.raritiesById[rarity.rarityId]
 		local line = Ui.label(
 			parent,
-			text,
-			13,
-			if row.mutant == true then Ui.COLORS.premium else Ui.COLORS.ink
+			`{if def ~= nil then def.displayName else rarity.rarityId}: {Ui.formatPercent(
+				rarity.probability
+			)}`,
+			14,
+			Ui.colorFrom(if def ~= nil then def.color else nil)
 		)
-		line.LayoutOrder = order + index
+		line.Font = Enum.Font.GothamBold
+		line.LayoutOrder = next
+		next += 1
+		local names: { string } = {}
+		for _, row in odds.species do
+			local species = config.slimesById[row.slimeId]
+			if species ~= nil and species.rarityId == rarity.rarityId then
+				local prefix = if species.mutant == true then "MUTANTE " else ""
+				table.insert(
+					names,
+					`{prefix}{species.displayName} {Ui.formatPercent(row.probability)}`
+				)
+			end
+		end
+		Ui.paragraph(parent, table.concat(names, " · "), 12, Ui.COLORS.ink).LayoutOrder = next
+		next += 1
 	end
+	local auraTotal = 0
+	for _, chance in odds.auras do
+		auraTotal += chance
+	end
+	Ui.label(parent, `Chance de aura: {Ui.formatPercent(auraTotal)}`, 12, Ui.COLORS.muted).LayoutOrder =
+		next
+	return next + 1
 end
 
 local function renderBusy(body: Instance, state: any, info: any, actions: any)
-	local card = Ui.card(body, "Ovo", 1)
-	local names = info.parentNames or { "?", "?" }
-	Ui.label(card, `Pais: {names[1]} + {names[2]}`, 15).LayoutOrder = 1
+	local card = Ui.card(body, "Mistura", 1)
+	local names = info.parentNames or {}
+	Ui.paragraph(card, `Misturados (consumidos): {table.concat(names, " + ")}`, 14).LayoutOrder = 1
 	if info.ready == true then
-		local ready = Ui.label(card, "Ovo pronto!", 18, Ui.COLORS.accent)
+		local ready = Ui.label(card, "Mutação pronta!", 18, Ui.COLORS.accent)
 		ready.Font = Enum.Font.GothamBold
 		ready.LayoutOrder = 2
 	else
-		countdown(card, tonumber(info.secondsLeft) or 0, "Pronto em ", 2)
+		countdown(card, tonumber(info.secondsLeft) or 0, "Pronta em ", 2)
 	end
-	Ui.label(card, "Chances do ovo:", 13, Ui.COLORS.muted).LayoutOrder = 3
-	oddsLines(card, info.odds or {}, 3)
-
+	Ui.paragraph(
+		card,
+		"O resultado já foi sorteado quando a mistura começou: pular o timer não muda nada.",
+		12,
+		Ui.COLORS.muted
+	).LayoutOrder =
+		3
 	local row = Ui.row(card, 20, 34)
 	Ui.button(
 		row,
@@ -126,82 +155,79 @@ local function renderBusy(body: Instance, state: any, info: any, actions: any)
 				"premium",
 				UDim2.new(0.5, -3, 1, 0),
 				function()
-					actions.buyProduct(tonumber(info.skipProductId) or 0)
-				end
-			)
-		end
-		if state.isStudio == true then
-			local studio = Ui.row(card, 21, 28)
-			Ui.button(
-				studio,
-				"Simular pulo Robux (Studio)",
-				"normal",
-				UDim2.fromScale(1, 1),
-				function()
-					actions.simulate(tostring(info.skipProductKey))
+					actions.requestPurchase(tostring(info.skipProductKey), nil)
 				end
 			)
 		end
 	end
-	Ui.paragraph(
-		card,
-		"Os pais não são consumidos: ficam presos na incubadora até a coleta e depois descansam (recarga).",
-		12,
-		Ui.COLORS.muted
-	).LayoutOrder =
-		30
+	local _ = state
 end
 
-local function renderPick(body: Instance, state: any, actions: any)
-	-- Remove escolhas que não existem mais.
+local function inputsOf(rows: { any }): { any }
+	local inputs = {}
+	for _, row in rows do
+		table.insert(inputs, row.breedInput)
+	end
+	return inputs
+end
+
+local function renderPick(body: Instance, state: any, info: any, actions: any)
 	for index = #selected, 1, -1 do
-		if findRow(state, selected[index]) == nil then
+		local row = findRow(state, selected[index])
+		if row == nil or row.favorite or row.locked then
 			table.remove(selected, index)
 		end
 	end
+	local minInputs = tonumber(info.minInputs) or 2
+	local maxInputs = tonumber(info.maxInputs) or 3
 	local plan = Ui.card(body, "Plano", 1)
-	local a = if selected[1] ~= nil then findRow(state, selected[1]) else nil
-	local b = if selected[2] ~= nil then findRow(state, selected[2]) else nil
-	Ui.label(plan, `Pai 1: {if a ~= nil then a.label else "escolha abaixo"}`, 14).LayoutOrder = 1
-	Ui.label(plan, `Pai 2: {if b ~= nil then b.label else "escolha abaixo"}`, 14).LayoutOrder = 2
-	if a ~= nil and b ~= nil and config ~= nil then
-		local defA = config.slimesById[a.slimeId]
-		local defB = config.slimesById[b.slimeId]
-		local p = Breeding.plan(config, defA, defB)
-		local odds = Breeding.odds(config, defA, defB)
+	local rows = {}
+	for _, uid in selected do
+		table.insert(rows, findRow(state, uid))
+	end
+	local names: { string } = {}
+	for _, row in rows do
+		table.insert(names, `{row.label} {row.starsText or ""}`)
+	end
+	Ui.paragraph(
+		plan,
+		`Escolhidos ({#rows}/{maxInputs}): {if #names > 0
+			then table.concat(names, " + ")
+			else "toque nos slimes abaixo"}`,
+		14
+	).LayoutOrder =
+		1
+	if #rows >= minInputs and config ~= nil then
+		local inputs = inputsOf(rows)
+		local p = Breeding.planFor(config, inputs)
+		local odds = Breeding.oddsFor(config, inputs, info.mods)
 		Ui.label(
 			plan,
 			`Timer {formatLong(p.seconds)} · custo {Ui.formatCoins(p.cost)} moedas`,
 			14,
 			Ui.COLORS.warn
 		).LayoutOrder =
-			3
-		local rows = {}
-		for _, row in odds.species do
-			local definition = config.slimesById[row.slimeId]
-			table.insert(rows, {
-				displayName = definition.displayName,
-				probability = row.probability,
-				mutant = definition.mutant == true,
-			})
-		end
-		oddsLines(plan, rows, 4)
-		local auraTotal = 0
-		for _, chance in odds.auras do
-			auraTotal += chance
-		end
-		Ui.label(plan, `Chance de aura: {Ui.formatPercent(auraTotal)}`, 13, Ui.COLORS.muted).LayoutOrder =
-			10
-		if p.mutantId == nil then
+			2
+		if #rows < 3 then
 			Ui.paragraph(
 				plan,
-				"Dica: pais de elementos diferentes podem gerar uma espécie MUTANTE (veja a Slimedex).",
+				"Com 2 slimes as chances de Lendário/Mítico ficam em 60% das de 3.",
 				12,
 				Ui.COLORS.muted
 			).LayoutOrder =
-				11
+				3
 		end
-		local row = Ui.row(plan, 12, 34)
+		local next = oddsLines(plan, odds, 4)
+		local warn = Breeding.needsWarning(config, inputs)
+		local lost = Ui.paragraph(
+			plan,
+			`⚠ OS {#rows} SLIMES ESCOLHIDOS SERÃO PERDIDOS, com qualquer resultado.`,
+			14,
+			Ui.COLORS.danger
+		)
+		lost.Font = Enum.Font.GothamBold
+		lost.LayoutOrder = next
+		local row = Ui.row(plan, next + 1, 34)
 		local canPay = (tonumber(state.coins) or 0) >= p.cost
 		Ui.button(
 			row,
@@ -210,20 +236,50 @@ local function renderPick(body: Instance, state: any, actions: any)
 			UDim2.fromScale(1, 1),
 			function()
 				if not canPay then
-					actions.toast("Moedas insuficientes para a incubação.")
+					actions.toast("Moedas insuficientes para a mistura.")
 					return
 				end
-				actions.incubator("start", selected[1], selected[2])
-				table.clear(selected)
+				local uids = table.clone(selected)
+				local function send()
+					actions.incubator("start", uids, true)
+					table.clear(selected)
+				end
+				actions.confirm(
+					`Misturar {#uids} slimes?`,
+					`{table.concat(names, " + ")} serão CONSUMIDOS. Custa {Ui.formatCoins(p.cost)} moedas.`,
+					"Misturar",
+					function()
+						if not warn then
+							send()
+							return
+						end
+						task.defer(function()
+							actions.confirm(
+								"Atenção: slimes valiosos!",
+								"Há slime Épico ou melhor, com aura ou com IV alto na mistura. Eles também serão perdidos.",
+								"Sim, misturar",
+								send
+							)
+						end)
+					end
+				)
 			end
 		)
 	end
 
-	local listCard = Ui.card(body, "Pais", 2)
-	Ui.label(listCard, "Escolha 2 slimes (toque de novo para tirar):", 13, Ui.COLORS.muted).LayoutOrder =
+	local listCard = Ui.card(body, "Entrada", 2)
+	Ui.label(
+		listCard,
+		`Escolha de {minInputs} a {maxInputs} slimes (toque de novo para tirar):`,
+		13,
+		Ui.COLORS.muted
+	).LayoutOrder =
 		0
 	local inventory = table.clone(state.inventory or {})
 	table.sort(inventory, function(x, y)
+		if (x.rarityOrder or 0) ~= (y.rarityOrder or 0) then
+			return (x.rarityOrder or 0) > (y.rarityOrder or 0)
+		end
 		if x.elementName ~= y.elementName then
 			return tostring(x.elementName) < tostring(y.elementName)
 		end
@@ -231,25 +287,38 @@ local function renderPick(body: Instance, state: any, actions: any)
 	end)
 	for index, slime in inventory do
 		local resting = (tonumber(slime.breedCooldownLeft) or 0) > 0
+		local protected = slime.favorite == true or slime.locked == true
 		local chosen = table.find(selected, slime.uid) ~= nil
-		local text =
-			`{slime.label} {slime.starsText or ""} · {slime.elementName} · {slime.rarityName}`
-		if resting then
-			text ..= ` · descansando {formatLong(slime.breedCooldownLeft)}`
+		local text = `{slime.label} {slime.starsText or ""} · {slime.rarityName} · IV {math.floor(
+			(slime.ivAverage or 0) + 0.5
+		)}%`
+		if protected then
+			text ..= if slime.favorite then " · ★ favorito" else " · 🔒"
+		elseif resting then
+			text ..= ` · recarga {formatLong(slime.breedCooldownLeft)}`
 		end
-		local kind = if chosen then "primary" elseif resting then "disabled" else "normal"
+		local kind = if chosen
+			then "primary"
+			elseif resting or protected then "disabled"
+			else "normal"
 		local button = Ui.button(listCard, text, kind, UDim2.new(1, 0, 0, 30), function()
+			if protected then
+				actions.toast(
+					"Favoritos e slimes com cadeado não entram na mutação. Tire a marca no Armazém."
+				)
+				return
+			end
 			if resting then
-				actions.toast("Esse slime ainda está descansando da última incubação.")
+				actions.toast("Esse slime acabou de sair do laboratório (recarga).")
 				return
 			end
 			local at = table.find(selected, slime.uid)
 			if at ~= nil then
 				table.remove(selected, at)
-			elseif #selected < 2 then
+			elseif #selected < maxInputs then
 				table.insert(selected, slime.uid)
 			else
-				selected[2] = slime.uid
+				selected[maxInputs] = slime.uid
 			end
 			actions.refreshPanel()
 		end)
@@ -267,12 +336,16 @@ local function renderPick(body: Instance, state: any, actions: any)
 end
 
 function MutationPanel.render(body: Instance, state: any, actions: any)
+	if config == nil then
+		config = SharedConfig
+	end
 	local info = state.incubator or {}
 	local intro = Ui.card(body, "Intro", 0)
 	Ui.paragraph(
 		intro,
-		"Coloque 2 slimes na incubadora. Quando o timer acabar, sai um ovo: a espécie de um dos pais, "
-			.. "uma espécie MUTANTE (se o par de elementos tiver uma) ou com aura. Raridade maior = timer maior.",
+		"Misture 2 ou 3 slimes: todos são consumidos e sai 1 slime novo, de um dos elementos usados (ou um MUTANTE "
+			.. "híbrido), nunca de raridade pior que a menor usada. Mais estrelas, raridade e IV = mais chance de "
+			.. "Lendário e Mítico (teto de 10% para Mítico).",
 		13,
 		Ui.COLORS.muted
 	).LayoutOrder =
@@ -284,12 +357,17 @@ function MutationPanel.render(body: Instance, state: any, actions: any)
 			`{rule.rarityName} {formatLong(rule.seconds)} ({Ui.formatCoins(rule.cost)})`
 		)
 	end
-	Ui.paragraph(intro, "Timer/custo: " .. table.concat(rules, " · "), 12, Ui.COLORS.muted).LayoutOrder =
+	Ui.paragraph(
+		intro,
+		"Timer/custo pela maior raridade: " .. table.concat(rules, " · "),
+		12,
+		Ui.COLORS.muted
+	).LayoutOrder =
 		2
 	if info.busy == true then
 		renderBusy(body, state, info, actions)
 	else
-		renderPick(body, state, actions)
+		renderPick(body, state, info, actions)
 	end
 end
 

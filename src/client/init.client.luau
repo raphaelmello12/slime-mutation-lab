@@ -57,6 +57,14 @@ Hud.mount({
 	levelUp = remote("NivelSubiu"),
 	travel = remote("Travel"),
 	eventAction = remote("EventAction"),
+	-- Rodada 8.
+	eggAction = remote("EggAction"),
+	eggOpened = remote("EggOpened"),
+	bagAction = remote("BagAction"),
+	sellAction = remote("SellAction"),
+	rerollAction = remote("RerollAction"),
+	requestPurchase = remote("RequestPurchase"),
+	anuncio = remote("Anuncio"),
 	-- Só existe no Studio (o servidor não cria em jogo publicado).
 	simulate = if simulate ~= nil and simulate:IsA("RemoteEvent") then simulate else nil,
 	simulatePass = if simulatePass ~= nil and simulatePass:IsA("RemoteEvent")

@@ -41,6 +41,11 @@ local TravelPanel = require(script.Parent:WaitForChild("TravelPanel")) :: any
 local Sprint = require(script.Parent:WaitForChild("Sprint")) :: any
 local NatalPanel = require(script.Parent:WaitForChild("NatalPanel")) :: any
 local SeasonalFx = require(script.Parent:WaitForChild("SeasonalFx")) :: any
+local HatchFx = require(script.Parent:WaitForChild("HatchFx")) :: any
+local StoragePanel = require(script.Parent:WaitForChild("StoragePanel")) :: any
+local SellPanel = require(script.Parent:WaitForChild("SellPanel")) :: any
+local RerollPanel = require(script.Parent:WaitForChild("RerollPanel")) :: any
+local AnnounceUi = require(script.Parent:WaitForChild("AnnounceUi")) :: any
 local Locale = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Locale")) :: any
 
 local Hud = {}
@@ -70,11 +75,16 @@ local PANELS: { [string]: { title: string, menu: string, module: any } } = {
 	viagem = { title = "travel.title", menu = "menu.travel", module = TravelPanel },
 	-- Botão só aparece com evento sazonal ativo (state.seasonal).
 	natal = { title = "panel.natal", menu = "menu.natal", module = NatalPanel },
+	-- Rodada 8: Armazém no menu; Comprador e Reroll abrem pelo prompt no laboratório.
+	armazem = { title = "panel.storage", menu = "menu.storage", module = StoragePanel },
+	venda = { title = "panel.sell", menu = "panel.sell", module = SellPanel },
+	reroll = { title = "panel.reroll", menu = "panel.reroll", module = RerollPanel },
 }
 local MENU_ORDER = {
 	"natal",
 	"missoes",
 	"laboratorio",
+	"armazem",
 	"ovos",
 	"loja",
 	"mutacao",
@@ -540,6 +550,52 @@ function Hud.mount(remotes: any)
 		end
 		remotes.simulate:FireServer(productKey)
 	end
+	-- Rodada 8: toda compra Robux passa pelo servidor (política da região e pedido
+	-- pendente). No Studio, produto com id 0 é simulado logo depois do pedido.
+	actions.requestPurchase = function(productKey: string, extra: any?)
+		if remotes.requestPurchase == nil then
+			return
+		end
+		remotes.requestPurchase:FireServer(productKey, extra)
+		local productId = 0
+		for _, product in (if state ~= nil then state.products else nil) or {} do
+			if product.id == productKey then
+				productId = tonumber(product.productId) or 0
+			end
+		end
+		if productId <= 0 and remotes.simulate ~= nil then
+			remotes.simulate:FireServer(productKey)
+		end
+	end
+	actions.openEggs = function(key: string, count: number)
+		if remotes.eggAction ~= nil then
+			remotes.eggAction:FireServer("open", key, count)
+		end
+	end
+	actions.eggAction = function(action: string, a: any?, b: any?)
+		if remotes.eggAction ~= nil then
+			remotes.eggAction:FireServer(action, a, b)
+		end
+	end
+	actions.bagAction = function(action: string, a: any?, b: any?)
+		if remotes.bagAction ~= nil then
+			remotes.bagAction:FireServer(action, a, b)
+		end
+	end
+	actions.sell = function(uids: { string }, options: any)
+		if remotes.sellAction ~= nil then
+			remotes.sellAction:FireServer("sell", uids, options)
+		end
+	end
+	actions.reroll = function(uid: string)
+		if remotes.rerollAction ~= nil then
+			remotes.rerollAction:FireServer("random", uid)
+		end
+	end
+	actions.openPanel = function(key: string)
+		openPanel = key
+		renderPanel()
+	end
 
 	-- Caixa de texto (apelido). onSubmit recebe o texto digitado.
 	local function promptText(
@@ -604,7 +660,7 @@ function Hud.mount(remotes: any)
 	actions.collectFlasks = function()
 		remotes.collectFlasks:FireServer()
 	end
-	actions.incubator = function(action: string, a: string?, b: string?)
+	actions.incubator = function(action: string, a: any?, b: any?)
 		remotes.incubator:FireServer(action, a, b)
 	end
 	actions.trade = function(action: string, a: any?, b: any?)
@@ -767,6 +823,36 @@ function Hud.mount(remotes: any)
 	remotes.battle.OnClientEvent:Connect(function(payload: any)
 		BattleUi.render(payload)
 	end)
+
+	-- Rodada 8: animação de chocagem (resultado já sorteado no servidor) e auto-abrir.
+	HatchFx.mount(Config)
+	HatchFx.setOnFinished(function()
+		if state == nil then
+			return
+		end
+		local key, count = EggPanel.nextAuto(state)
+		if key ~= nil then
+			task.wait(0.4)
+			actions.openEggs(key, count)
+		elseif openPanel == "ovos" then
+			renderPanel()
+		end
+	end)
+	if remotes.eggOpened ~= nil then
+		remotes.eggOpened.OnClientEvent:Connect(function(payload: any)
+			if type(payload) ~= "table" then
+				return
+			end
+			local tier = Config.EggTiers.tiers[string.split(tostring(payload.key), ":")[1]]
+			payload.tier = tier
+			payload.skip = state ~= nil and state.alwaysSkipHatch == true
+			HatchFx.play(payload)
+		end)
+	end
+	AnnounceUi.mount(Config)
+	if remotes.anuncio ~= nil then
+		remotes.anuncio.OnClientEvent:Connect(AnnounceUi.show)
+	end
 
 	if remotes.levelUp ~= nil then
 		remotes.levelUp.OnClientEvent:Connect(LevelHud.levelUp)

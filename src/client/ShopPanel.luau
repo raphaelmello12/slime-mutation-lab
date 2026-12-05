@@ -101,7 +101,7 @@ local function productCard(body: Instance, product: any, order: number, state: a
 		half,
 		function()
 			if productId > 0 then
-				actions.buyProduct(productId)
+				actions.requestPurchase(tostring(product.id), nil)
 			else
 				actions.toast("Produto ainda não criado no Creator Hub (id 0).")
 			end
@@ -112,6 +112,56 @@ local function productCard(body: Instance, product: any, order: number, state: a
 		Ui.button(row, "Simular (Studio)", "normal", half, function()
 			actions.simulate(productKey)
 		end)
+	end
+end
+
+-- Rodada 8 (0.6): compra DIRETA de um slime à escolha (onde o aleatório pago é
+-- restrito). Nada sorteado: escolhe a espécie, IV fixo.
+local function directCard(body: Instance, product: any, order: number, state: any, actions: any)
+	local card = Ui.card(body, tostring(product.id), order)
+	local title = Ui.label(card, tostring(product.displayName), 15, Ui.COLORS.premium)
+	title.Font = Enum.Font.GothamBold
+	title.LayoutOrder = 1
+	Ui.paragraph(
+		card,
+		`Compra direta e garantida ({tostring(product.robuxLabel)} Robux): você escolhe a espécie abaixo. Todas também `
+			.. "saem de graça no Ovo de Chefe. Crédito guardado: "
+			.. tostring(state.directSlimeCredits or 0)
+			.. ".",
+		12,
+		Ui.COLORS.muted
+	).LayoutOrder =
+		2
+	local grid = Ui.frame(card, "Escolhas")
+	grid.LayoutOrder = 3
+	grid.Size = UDim2.fromScale(1, 0)
+	grid.AutomaticSize = Enum.AutomaticSize.Y
+	local layout = Instance.new("UIGridLayout")
+	layout.CellSize = UDim2.new(0.5, -4, 0, 30)
+	layout.CellPadding = UDim2.fromOffset(6, 4)
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
+	layout.Parent = grid
+	local productKey = tostring(product.id)
+	for index, choice in (state.policy or {}).directChoices or {} do
+		local slimeId = tostring(choice.slimeId)
+		local button = Ui.button(
+			grid,
+			tostring(choice.displayName),
+			"premium",
+			UDim2.fromOffset(100, 30),
+			function()
+				actions.confirm(
+					`Comprar {choice.displayName}?`,
+					`Compra direta por {tostring(product.robuxLabel)} Robux. Sem sorteio.`,
+					"Comprar",
+					function()
+						actions.requestPurchase(productKey, { slimeId = slimeId })
+					end
+				)
+			end
+		)
+		button.LayoutOrder = index
+		button.TextSize = 12
 	end
 end
 
@@ -258,7 +308,18 @@ function ShopPanel.render(body: Instance, state: any, actions: any)
 	end
 	if type(state.products) == "table" then
 		for _, product in state.products do
-			if type(product) == "table" and product.kind ~= "cosmetico" then
+			-- Rodada 8: some o que a política da região não permite; reroll fica na
+			-- estação de Reroll e o Ovo Premium no painel Ovos (com "Chances").
+			local offers = (state.policy or {}).offers or {}
+			local allowed = type(product) == "table" and offers[product.id] ~= false
+			if allowed and product.category == "direto" then
+				directCard(body, product, nextOrder(), state, actions)
+			elseif
+				allowed
+				and product.kind ~= "cosmetico"
+				and product.category ~= "reroll"
+				and product.category ~= "ovos"
+			then
 				productCard(body, product, nextOrder(), state, actions)
 			end
 		end
