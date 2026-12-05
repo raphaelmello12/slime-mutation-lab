@@ -36,6 +36,13 @@ local Pacing = {
 		{ rarityId = "Raro", count = 2, level = 3 },
 		{ rarityId = "Epico", count = 1, level = 1 },
 	},
+	-- Rodada 5: só a prateleira rende. Raridades expostas pelo jogador normal na
+	-- 1ª semana (3 slots base + 1 comprado).
+	referenceShelf = { "Epico", "Raro", "Raro", "Incomum" },
+	-- Incubadora: o jogador normal deixa 1 ovo rodando quando sai do jogo (1/dia)
+	-- e, jogando, reinicia sempre que fica pronto.
+	breedingOnline = true,
+	breedingOfflinePerDay = 1,
 	-- Uma espécie-alvo por raridade (onde ela nasce e qual ovo a tem).
 	targets = {
 		{ rarityId = "Comum", slimeId = "slime_fogo_01", biomeId = "vulcao" },

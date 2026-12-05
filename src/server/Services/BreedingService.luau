@@ -34,6 +34,7 @@ local DENIAL: { [string]: string } = {
 	same = "Escolha dois slimes diferentes.",
 	cooldown = "Um dos pais ainda está descansando (recarga da incubadora).",
 	not_enough_coins = "Moedas insuficientes para a incubação.",
+	exclusive = "Slime exclusivo de chefe não entra na incubadora.",
 	empty = "A incubadora está vazia.",
 	not_ready = "O ovo ainda não está pronto.",
 	full = "O laboratório está cheio. Libere um slime antes de coletar.",

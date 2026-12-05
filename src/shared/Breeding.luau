@@ -120,7 +120,7 @@ function Breeding.odds(config: any, defA: any, defB: any, mods: Mods?): any
 	return { species = rows, auras = auras, mutantChance = mutantChance }
 end
 
--- Códigos: "missing", "same", "busy", "cooldown", "not_enough_coins".
+-- Códigos: "missing", "same", "busy", "cooldown", "exclusive", "not_enough_coins".
 function Breeding.deny(data: any, config: any, uidA: any, uidB: any, now: number): string?
 	if type(data.incubator) == "table" then
 		return "busy"
@@ -142,6 +142,11 @@ function Breeding.deny(data: any, config: any, uidA: any, uidB: any, now: number
 	local defB = config.slimesById[b.slimeId]
 	if defA == nil or defB == nil then
 		return "missing"
+	end
+	-- Drop exclusivo de chefe não se multiplica na incubadora.
+	local excluded = config.Breeding.excludedSlimeIds or {}
+	if table.find(excluded, a.slimeId) ~= nil or table.find(excluded, b.slimeId) ~= nil then
+		return "exclusive"
 	end
 	local plan = Breeding.plan(config, defA, defB)
 	if type(data.coins) ~= "number" or data.coins < plan.cost then

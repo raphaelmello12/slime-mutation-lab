@@ -33,23 +33,14 @@ local RNG = require("../src/shared/RNG")
 local pacing = config.Pacing
 local runs = tonumber(process.args[1]) or pacing.runs or 200
 local START_ZONE = "clareira"
+-- Ovos da incubadora por rodada (só para o relatório).
+local breeds = 0
 
 local function referenceIncome(): number
-	-- Renda passiva/segundo do inventário de referência (média das espécies da raridade).
+	-- Rodada 5: renda/segundo da prateleira de referência (só frascos expostos rendem).
 	local total = 0
-	for _, entry in pacing.referenceInventory do
-		local sum, count = 0, 0
-		for _, slime in config.Slimes do
-			if slime.rarityId == entry.rarityId then
-				sum += Income.slimePerSecond(
-					{ slimeId = slime.id, mutations = {}, level = entry.level },
-					config.slimesById,
-					config.mutationsById
-				)
-				count += 1
-			end
-		end
-		total += (sum / math.max(count, 1)) * entry.count
+	for _, rarityId in pacing.referenceShelf or {} do
+		total += (config.Flasks.perMinute[rarityId] or 0) / 60
 	end
 	return total
 end
@@ -260,8 +251,8 @@ local function runOnce(
 	)
 	local passive = referenceIncome()
 	local offlinePerDay = passive
-		* math.min(Constants.OFFLINE_CAP_SECONDS, (24 - pacing.playHoursPerDay) * 3600)
-		* (Constants.OFFLINE_INCOME_FACTOR or 1)
+		* math.min(config.Flasks.offlineCapSeconds, (24 - pacing.playHoursPerDay) * 3600)
+		* (config.Flasks.offlineFactor or 1)
 	local dayLength = pacing.playHoursPerDay * 3600
 	local maxSeconds = pacing.maxHours * 3600
 
@@ -359,6 +350,51 @@ local function runOnce(
 		return reserve
 	end
 
+	-- Incubadora de mutação (rodada 5). Pais da espécie-alvo: com 2+ cópias o ovo
+	-- é 100% a espécie; com 1 cópia (par com outra espécie, sem mutante) é 50%.
+	-- Com menos de 4 cópias os mesmos pais esperam a recarga entre ovos.
+	local breeding = config.Breeding.byRarity[target.rarityId]
+	local breedingAllowed = table.find(config.Breeding.excludedSlimeIds or {}, target.slimeId)
+		== nil
+	breeds = 0
+	local function copies(): number
+		local have = 0
+		for stars = 0, config.Fusion.maxStars do
+			have += counts[stars]
+		end
+		return have
+	end
+	local function breedOnce()
+		local have = copies()
+		if have < 1 or copiesMissing() <= 0 then
+			return false
+		end
+		local reserve = if scenario.robuxFusion then 0 else waitingFusionCost()
+		if coins - breeding.cost < reserve then
+			return false
+		end
+		coins -= breeding.cost
+		breeds += 1
+		local chance = if have >= 2 then 1 else 0.5
+		if rng() < chance then
+			addCopy()
+		end
+		return true
+	end
+	-- Ovos por dia (tempo real): 1 deixado ao sair + os que cabem na hora de jogo,
+	-- limitado pela recarga dos pais (com 4+ cópias dá para revezar pais).
+	-- Ovos por dia (tempo real, fracionário): 1 deixado ao sair + os que cabem na
+	-- hora de jogo, limitado pelo timer e pela recarga dos pais (com 4+ cópias dá
+	-- para revezar pares e só o timer limita).
+	local breedCredit = 0
+	local function breedsPerDay(): number
+		local online = if pacing.breedingOnline == true
+			then math.floor(pacing.playHoursPerDay * 3600 / breeding.seconds)
+			else 0
+		local cycle = breeding.seconds + (if copies() >= 4 then 0 else breeding.cooldown)
+		return math.min((pacing.breedingOfflinePerDay or 0) + online, 86400 / cycle)
+	end
+
 	local function hatch()
 		for _, entry in target.eggs do
 			local egg = entry.egg
@@ -440,6 +476,13 @@ local function runOnce(
 		if t >= nextDay then
 			nextDay += dayLength
 			coins += offlinePerDay
+			if breedingAllowed then
+				breedCredit += breedsPerDay()
+				while breedCredit >= 1 do
+					breedCredit -= 1
+					breedOnce()
+				end
+			end
 		end
 		tryFuse()
 		hatch()
@@ -469,7 +512,7 @@ print(
 		pacing.playHoursPerDay,
 		referenceIncome(),
 		referenceIncome() * 3600,
-		Constants.OFFLINE_INCOME_FACTOR or 1
+		config.Flasks.offlineFactor or 1
 	)
 )
 print("")

@@ -17,7 +17,9 @@
 --    sorteio, só deixa o ovo pronto.
 -- O filhote nasce 0★, nível 1, com trava de troca (Trading.lockSeconds).
 --
--- Ritmo (tools/simulate_stars): Comum 5★ fica em 1–2 semanas a 1 h/dia.
+-- Ritmo (tools/simulate_stars, 1 h/dia): Comum 5★ ≈ 7 d, Incomum ≈ 12 d, Raro ≈ 29 d,
+-- Épico ≈ 129 d. Timers acima de 24 h (Épico+) seguram o ritmo das raridades altas:
+-- com uma incubadora só, o limite é ~1 ovo por timer.
 
 export type RarityBreeding = {
 	seconds: number,
@@ -27,13 +29,15 @@ export type RarityBreeding = {
 
 local Breeding = {
 	byRarity = {
-		Comum = { seconds = 30 * 60, cooldown = 30 * 60, cost = 250 },
-		Incomum = { seconds = 60 * 60, cooldown = 60 * 60, cost = 500 },
-		Raro = { seconds = 2 * 3600, cooldown = 2 * 3600, cost = 1200 },
-		Epico = { seconds = 4 * 3600, cooldown = 6 * 3600, cost = 3000 },
-		Lendario = { seconds = 8 * 3600, cooldown = 12 * 3600, cost = 7000 },
-		Mitico = { seconds = 12 * 3600, cooldown = 24 * 3600, cost = 15000 },
+		Comum = { seconds = 30 * 60, cooldown = 60 * 60, cost = 400 },
+		Incomum = { seconds = 2 * 3600, cooldown = 6 * 3600, cost = 800 },
+		Raro = { seconds = 12 * 3600, cooldown = 24 * 3600, cost = 2500 },
+		Epico = { seconds = 36 * 3600, cooldown = 72 * 3600, cost = 6000 },
+		Lendario = { seconds = 48 * 3600, cooldown = 120 * 3600, cost = 12000 },
+		Mitico = { seconds = 72 * 3600, cooldown = 168 * 3600, cost = 30000 },
 	} :: { [string]: RarityBreeding },
+	-- Espécies que NÃO entram na incubadora (drop exclusivo de chefe continua exclusivo).
+	excludedSlimeIds = { "slime_fada_04" },
 	-- Timer extra quando o par pode gerar mutante (o ovo "estranho" demora mais).
 	mutantPairExtraSeconds = 30 * 60,
 	mutantChance = 0.15,

@@ -19,7 +19,7 @@ local Flasks = {
 		Mitico = 360,
 	} :: { [string]: number },
 	starBonus = 0.25,
-	offlineFactor = 0.2,
+	offlineFactor = 0.1,
 	offlineCapSeconds = 8 * 3600,
 }
 
