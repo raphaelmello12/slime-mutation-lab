@@ -177,4 +177,53 @@ for _, entry in config.Trainers do
 	)
 end
 
+-- Rodada 7: time que o jogador PODE usar no nível de entrada da zona de cada
+-- treinador (Config/PlayerLevel.teamLevels), com vantagem de tipo e IV médio (50).
+-- Meta: 1ª vitória possível na entrada (50–90%), sem ser automática.
+local entryTeams = {
+	treinador_clareira = {
+		{ "slime_fogo_01", 0 },
+		{ "slime_agua_01", 0 },
+		{ "slime_lutador_01", 0 },
+	},
+	treinador_vulcao = { { "slime_agua_02", 1 }, { "slime_agua_01", 2 }, { "slime_terra_01", 2 } },
+	treinador_pantano = {
+		{ "slime_psiquico_03", 1 },
+		{ "slime_eletrico_02", 3 },
+		{ "slime_planta_01", 5 },
+	},
+	treinador_caverna = {
+		{ "slime_agua_04", 1 },
+		{ "slime_planta_04", 1 },
+		{ "slime_lutador_03", 4 },
+	},
+	treinador_geleira = {
+		{ "slime_fogo_04", 4 },
+		{ "slime_lutador_04", 4 },
+		{ "slime_pedra_04", 1 },
+	},
+	treinador_planalto = {
+		{ "slime_pedra_04", 4 },
+		{ "slime_terra_04", 5 },
+		{ "slime_metal_04", 1 },
+	},
+}
+print("")
+print("Rodada 7: time permitido no nível de entrada da zona (com vantagem de tipo)")
+for _, entry in config.Trainers do
+	local picks = entryTeams[entry.id]
+	if picks ~= nil then
+		local zone = config.biomesById[entry.biomeId].order
+		local level = config.PlayerLevel.zoneLevels[zone]
+		local players = function()
+			local list = {}
+			for _, pick in picks do
+				table.insert(list, mine(pick[1], pick[2]))
+			end
+			return team(list)
+		end
+		record(`entry_{entry.id}`, `nv{level} vs {entry.displayName}`, players, trainer(entry.id))
+	end
+end
+
 return results

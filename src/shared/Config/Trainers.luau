@@ -7,6 +7,8 @@
 -- `badgeId` é o id da Badge do Roblox (Creator Hub → Insígnias). 0 = placeholder:
 -- o jogo só grava a insígnia no perfil (item "Insígnias" no painel Perfil).
 -- `requires`: insígnia de outro treinador necessária antes (ordem da jornada).
+-- Rodada 7: dificuldades calibradas para o time que o jogador PODE usar no nível de
+-- entrada da zona (tools/simulate_battles, seção "Rodada 7").
 -- `team`: { slimeId, dificuldade (0 = neutro; não é nível de slime), estrelas, IV fixo dos 6 atributos }.
 -- `rematchCooldown`: segundos entre lutas de revanche (vitória já obtida).
 
@@ -91,9 +93,9 @@ local Trainers: { TrainerDef } = {
 		greeting = "O pântano engole quem não sabe nadar. Vamos ver o seu time.",
 		defeatLine = "Você navegou bem! Leve a Insígnia Maré.",
 		team = {
-			{ "slime_agua_02", 3, 2, 55 },
-			{ "slime_veneno_02", 3, 2, 55 },
-			{ "mut_aguape", 3, 1, 55 },
+			{ "slime_agua_02", 0, 2, 55 },
+			{ "slime_veneno_02", 0, 2, 55 },
+			{ "mut_aguape", 0, 1, 55 },
 		},
 		firstReward = { coins = 2500, charges = { carga_super = 1 } },
 		rematchReward = { coins = 400 },
@@ -114,9 +116,9 @@ local Trainers: { TrainerDef } = {
 		greeting = "Paciência de rocha. Será que seu time aguenta?",
 		defeatLine = "Duro como diamante! A Insígnia Geodo é sua.",
 		team = {
-			{ "slime_pedra_02", 3, 2, 60 },
-			{ "slime_terra_04", 3, 1, 60 },
-			{ "mut_granizo", 3, 2, 60 },
+			{ "slime_pedra_02", 5, 2, 60 },
+			{ "slime_terra_04", 5, 1, 60 },
+			{ "mut_granizo", 5, 2, 60 },
 		},
 		firstReward = {
 			coins = 4000,
@@ -141,9 +143,9 @@ local Trainers: { TrainerDef } = {
 		greeting = "Frio por fora, estratégia por dentro.",
 		defeatLine = "Você derreteu minha defesa! Leve a Insígnia Floco.",
 		team = {
-			{ "slime_gelo_04", 5, 2, 65 },
-			{ "mut_geladinho", 5, 3, 65 },
-			{ "slime_metal_02", 5, 3, 65 },
+			{ "slime_gelo_04", 9, 2, 65 },
+			{ "mut_geladinho", 9, 3, 65 },
+			{ "slime_metal_02", 9, 3, 65 },
 		},
 		firstReward = { coins = 6000, charges = { carga_super = 2 } },
 		rematchReward = { coins = 800 },
@@ -164,9 +166,9 @@ local Trainers: { TrainerDef } = {
 		greeting = "O último teste. Só os laboratórios mais afiados passam.",
 		defeatLine = "Que time eletrizante! A Insígnia Trovão completa sua jornada.",
 		team = {
-			{ "slime_eletrico_04", 4, 2, 70 },
-			{ "mut_trovoante", 4, 2, 70 },
-			{ "slime_voador_04", 4, 2, 70 },
+			{ "slime_eletrico_04", 7, 2, 70 },
+			{ "mut_trovoante", 7, 2, 70 },
+			{ "slime_voador_04", 7, 2, 70 },
 		},
 		firstReward = {
 			coins = 10000,
