@@ -352,6 +352,8 @@ local function saveSettings(_player: Player, data: any, settings: any)
 		sound = settings.sound ~= false,
 		music = settings.music ~= false,
 		lowGraphics = settings.lowGraphics == true,
+		-- Rodada 8: "sempre pular" a animação de chocagem.
+		skipHatch = settings.skipHatch == true,
 	}
 	data.settings = clean
 	-- Sem mensagem: o cliente aplica na hora; aqui só persiste.
