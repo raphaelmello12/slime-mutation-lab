@@ -1,479 +1,515 @@
 --!strict
 
--- UI funcional, sem arte. Os números vêm do snapshot do servidor.
+-- HUD da fatia jogável. Os números vêm do snapshot do servidor; o cliente só pede.
+-- Layout: barra de status no topo, menu à esquerda, painel à direita (fechado por
+-- padrão para não tapar o mundo), barra de captura embaixo e avisos no topo.
+-- A renda chega a cada segundo como "coinsOnly" e só atualiza o topo: os painéis
+-- só são refeitos quando algo muda de verdade, para nenhum botão sumir no clique.
 
+local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
+local ProximityPromptService = game:GetService("ProximityPromptService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
+
+local Ui = require(script.Parent:WaitForChild("Ui")) :: any
+local LabPanel = require(script.Parent:WaitForChild("LabPanel")) :: any
+local EggPanel = require(script.Parent:WaitForChild("EggPanel")) :: any
+local ShopPanel = require(script.Parent:WaitForChild("ShopPanel")) :: any
+local Showcase = require(script.Parent:WaitForChild("Showcase")) :: any
+local WildFx = require(script.Parent:WaitForChild("WildFx")) :: any
 
 local Hud = {}
 
-local COLORS = {
-	ink = Color3.fromRGB(236, 240, 248),
-	muted = Color3.fromRGB(168, 176, 196),
-	panel = Color3.fromRGB(22, 24, 34),
-	panelAlt = Color3.fromRGB(32, 36, 52),
-	header = Color3.fromRGB(14, 16, 24),
-	accent = Color3.fromRGB(126, 224, 164),
-	locked = Color3.fromRGB(64, 56, 64),
+local GUN_NAME = "Pistola de Vácuo"
+local CHARGE_PREFIX = "Carga de Contenção "
+local TOAST_SECONDS = 6
+
+local PANELS: { [string]: { title: string, module: any } } = {
+	laboratorio = { title = "Laboratório", module = LabPanel },
+	ovos = { title = "Ovos", module = EggPanel },
+	loja = { title = "Loja", module = ShopPanel },
 }
+local MENU_ORDER = { "laboratorio", "ovos", "loja" }
 
-local function corner(parent: GuiObject, radius: number)
-	local uiCorner = Instance.new("UICorner")
-	uiCorner.CornerRadius = UDim.new(0, radius)
-	uiCorner.Parent = parent
-end
-
-local function padding(parent: Instance, pixels: number)
-	local uiPadding = Instance.new("UIPadding")
-	uiPadding.PaddingTop = UDim.new(0, pixels)
-	uiPadding.PaddingBottom = UDim.new(0, pixels)
-	uiPadding.PaddingLeft = UDim.new(0, pixels)
-	uiPadding.PaddingRight = UDim.new(0, pixels)
-	uiPadding.Parent = parent
-end
-
-local function label(
-	parent: Instance,
-	text: string,
-	textSize: number,
-	color: Color3,
-	alignment: Enum.TextXAlignment
-): TextLabel
-	local textLabel = Instance.new("TextLabel")
-	textLabel.BackgroundTransparency = 1
-	textLabel.Font = Enum.Font.GothamMedium
-	textLabel.TextSize = textSize
-	textLabel.TextColor3 = color
-	textLabel.TextXAlignment = alignment
-	textLabel.TextYAlignment = Enum.TextYAlignment.Center
-	textLabel.Text = text
-	textLabel.AutoLocalize = false
-	textLabel.Size = UDim2.fromScale(1, 1)
-	textLabel.Parent = parent
-	return textLabel
-end
-
-local function formatCoins(value: number): string
-	local rounded = math.floor(value + 1e-6)
-	local negative = rounded < 0
-	local digits = tostring(math.abs(rounded))
-	local withDots = string.reverse(digits):gsub("(%d%d%d)", "%1.")
-	withDots = string.reverse(withDots)
-	if string.sub(withDots, 1, 1) == "." then
-		withDots = string.sub(withDots, 2)
+local function shortCharge(name: string): string
+	if string.sub(name, 1, #CHARGE_PREFIX) == CHARGE_PREFIX then
+		return string.sub(name, #CHARGE_PREFIX + 1)
 	end
-	if negative then
-		return "-" .. withDots
-	end
-	return withDots
-end
-
-local function formatRate(value: number): string
-	if math.abs(value - math.floor(value + 1e-6)) < 1e-4 then
-		return formatCoins(value)
-	end
-	return (string.format("%.1f", value):gsub("%.", ","))
-end
-
-local function colorFrom(channels: any): Color3
-	if type(channels) ~= "table" then
-		return COLORS.ink
-	end
-	local red = tonumber(channels[1]) or 255
-	local green = tonumber(channels[2]) or 255
-	local blue = tonumber(channels[3]) or 255
-	return Color3.fromRGB(red, green, blue)
-end
-
-local function clearRows(frame: Instance)
-	for _, child in frame:GetChildren() do
-		if child:IsA("GuiObject") then
-			child:Destroy()
-		end
-	end
+	return name
 end
 
 function Hud.mount(remotes: any)
-	local hatchRemote: RemoteEvent = remotes.hatch
-	local requestState: RemoteEvent = remotes.requestState
-	local stateRemote: RemoteEvent = remotes.state
-
-	local function requireSibling(name: string): any
-		local child = script.Parent:WaitForChild(name)
-		if not child:IsA("ModuleScript") then
-			error(name)
-		end
-		return require(child)
-	end
-
-	local Showcase = requireSibling("Showcase")
-	local LabActions = requireSibling("LabActions")
-	local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
-	local Config = require(Shared:WaitForChild("Config")) :: any
-
-	local selectedCharge = "carga_basica"
-	local currentShelf: any = nil
-	local function watchGun(container: Instance)
-		local function hook(child: Instance)
-			if child:IsA("Tool") and child.Name == "Pistola de Vácuo" then
-				child.Activated:Connect(function()
-					remotes.capture:FireServer(selectedCharge)
-				end)
-			end
-		end
-		container.ChildAdded:Connect(hook)
-		for _, child in container:GetChildren() do
-			hook(child)
-		end
-	end
-	task.spawn(function()
-		local player = Players.LocalPlayer
-		local backpack = player:WaitForChild("Backpack")
-		watchGun(backpack)
-	end)
-
+	local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config")) :: any
 	local player = Players.LocalPlayer
 	local playerGui = player:WaitForChild("PlayerGui")
-	if not playerGui:IsA("PlayerGui") then
-		error("PlayerGui ausente")
-	end
+
+	local state: any = nil
+	local openPanel: string? = nil
+	local selectedCharge = "carga_basica"
+	local lastHatch = 0
+	local toastToken = 0
+	local affordKey = ""
 
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "SlimeMutationLab"
 	gui.ResetOnSpawn = false
-	gui.IgnoreGuiInset = true
+	gui.IgnoreGuiInset = false
 	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	gui.Parent = playerGui
 
-	local root = Instance.new("Frame")
-	root.Name = "Root"
-	root.BackgroundTransparency = 1
-	root.Size = UDim2.fromScale(1, 1)
-	root.Parent = gui
-	padding(root, 16)
+	-- Topo: status.
+	local top = Ui.frame(gui, "Status", Ui.COLORS.header)
+	top.AnchorPoint = Vector2.new(0.5, 0)
+	top.Position = UDim2.new(0.5, 0, 0, 6)
+	top.Size = UDim2.fromOffset(640, 40)
+	top.BackgroundTransparency = 0.15
+	Ui.corner(top, 10)
+	local stats = Ui.label(top, "Carregando seus dados...", 16)
+	stats.Size = UDim2.fromScale(1, 1)
+	stats.TextXAlignment = Enum.TextXAlignment.Center
+	stats.Font = Enum.Font.GothamBold
 
-	local header = Instance.new("Frame")
-	header.Name = "Header"
-	header.BackgroundColor3 = COLORS.header
-	header.BorderSizePixel = 0
-	header.Size = UDim2.new(1, 0, 0, 64)
-	header.Parent = root
-	corner(header, 12)
-	padding(header, 14)
+	-- Aviso (mensagens do servidor).
+	local toast = Ui.label(gui, "", 15, Ui.COLORS.ink)
+	toast.Name = "Aviso"
+	toast.AnchorPoint = Vector2.new(0.5, 0)
+	toast.Position = UDim2.new(0.5, 0, 0, 52)
+	toast.Size = UDim2.fromOffset(640, 0)
+	toast.AutomaticSize = Enum.AutomaticSize.Y
+	toast.TextXAlignment = Enum.TextXAlignment.Center
+	toast.BackgroundColor3 = Ui.COLORS.panel
+	toast.BackgroundTransparency = 0.2
+	toast.Visible = false
+	Ui.corner(toast, 8)
+	Ui.padding(toast, 8)
 
-	local title = label(header, "Slime Mutation Lab", 22, COLORS.accent, Enum.TextXAlignment.Left)
-	title.Size = UDim2.fromScale(0.4, 1)
-	title.Font = Enum.Font.GothamBold
+	local function showToast(text: string)
+		if text == "" then
+			return
+		end
+		toastToken += 1
+		local token = toastToken
+		toast.Text = text
+		toast.Visible = true
+		task.delay(TOAST_SECONDS, function()
+			if toastToken == token then
+				toast.Visible = false
+			end
+		end)
+	end
 
-	local stats = label(header, "Carregando dados...", 16, COLORS.ink, Enum.TextXAlignment.Right)
-	stats.Size = UDim2.fromScale(0.6, 1)
-	stats.Position = UDim2.fromScale(0.4, 0)
+	-- Dica fixa, canto inferior esquerdo.
+	local hint = Ui.paragraph(
+		gui,
+		"Siga a trilha até a Clareira e aperte E num slime selvagem para lutar. "
+			.. "Incubadora e Loja ficam no laboratório.",
+		13,
+		Ui.COLORS.muted
+	)
+	hint.AnchorPoint = Vector2.new(0, 1)
+	hint.Position = UDim2.new(0, 12, 1, -12)
+	hint.Size = UDim2.fromOffset(300, 0)
 
-	local body = Instance.new("Frame")
-	body.Name = "Body"
+	-- Menu à esquerda.
+	local menu = Ui.frame(gui, "Menu")
+	menu.AnchorPoint = Vector2.new(0, 0.5)
+	menu.Position = UDim2.new(0, 12, 0.5, 0)
+	menu.Size = UDim2.fromOffset(150, 3 * 52)
+	Ui.list(menu, 8)
+
+	-- Painel à direita.
+	local panel = Ui.frame(gui, "Painel", Ui.COLORS.panel)
+	panel.AnchorPoint = Vector2.new(1, 0)
+	panel.Position = UDim2.new(1, -12, 0, 56)
+	panel.Size = UDim2.new(0, 460, 1, -180)
+	panel.BackgroundTransparency = 0.05
+	panel.Visible = false
+	Ui.corner(panel, 12)
+
+	local panelTitle = Ui.label(panel, "", 20, Ui.COLORS.accent)
+	panelTitle.Font = Enum.Font.GothamBold
+	panelTitle.Position = UDim2.fromOffset(14, 10)
+	panelTitle.Size = UDim2.new(1, -80, 0, 28)
+
+	local body = Instance.new("ScrollingFrame")
+	body.Name = "Conteudo"
 	body.BackgroundTransparency = 1
-	body.Position = UDim2.fromOffset(0, 76)
-	body.Size = UDim2.new(1, 0, 1, -120)
-	body.Parent = root
+	body.BorderSizePixel = 0
+	body.Position = UDim2.fromOffset(12, 46)
+	body.Size = UDim2.new(1, -24, 1, -58)
+	body.CanvasSize = UDim2.fromScale(0, 0)
+	body.AutomaticCanvasSize = Enum.AutomaticSize.Y
+	body.ScrollingDirection = Enum.ScrollingDirection.Y
+	body.ScrollBarThickness = 6
+	body.Parent = panel
+	Ui.list(body, 8)
+	local bodyPadding = Instance.new("UIPadding")
+	bodyPadding.PaddingRight = UDim.new(0, 10)
+	bodyPadding.Parent = body
 
-	local eggPanel = Instance.new("Frame")
-	eggPanel.Name = "Eggs"
-	eggPanel.BackgroundColor3 = COLORS.panel
-	eggPanel.BorderSizePixel = 0
-	eggPanel.Size = UDim2.new(0.34, -8, 1, 0)
-	eggPanel.Parent = body
-	corner(eggPanel, 12)
+	-- Barra de captura (só aparece com slime fraco esperando).
+	local captureBar = Ui.frame(gui, "Captura", Ui.COLORS.panel)
+	captureBar.AnchorPoint = Vector2.new(0.5, 1)
+	captureBar.Position = UDim2.new(0.5, 0, 1, -84)
+	captureBar.Size = UDim2.fromOffset(680, 0)
+	captureBar.AutomaticSize = Enum.AutomaticSize.Y
+	captureBar.BackgroundTransparency = 0.1
+	captureBar.Visible = false
+	Ui.corner(captureBar, 12)
+	Ui.padding(captureBar, 10)
+	Ui.list(captureBar, 6)
 
-	local eggTitle = label(eggPanel, "Ovos", 16, COLORS.muted, Enum.TextXAlignment.Left)
-	eggTitle.Position = UDim2.fromOffset(12, 8)
-	eggTitle.Size = UDim2.new(1, -24, 0, 24)
+	-- Confirmação (Liberar).
+	local modal = Ui.frame(gui, "Confirmacao", Color3.new(0, 0, 0))
+	modal.BackgroundTransparency = 0.45
+	modal.Size = UDim2.fromScale(1, 1)
+	modal.ZIndex = 50
+	modal.Visible = false
+	modal.Active = true
+	local dialog = Ui.frame(modal, "Dialogo", Ui.COLORS.panel)
+	dialog.AnchorPoint = Vector2.new(0.5, 0.5)
+	dialog.Position = UDim2.fromScale(0.5, 0.5)
+	dialog.Size = UDim2.fromOffset(400, 0)
+	dialog.AutomaticSize = Enum.AutomaticSize.Y
+	dialog.ZIndex = 51
+	Ui.corner(dialog, 12)
+	Ui.padding(dialog, 16)
+	Ui.list(dialog, 10)
 
-	local eggList = Instance.new("ScrollingFrame")
-	eggList.Name = "List"
-	eggList.BackgroundTransparency = 1
-	eggList.BorderSizePixel = 0
-	eggList.Position = UDim2.fromOffset(12, 36)
-	eggList.Size = UDim2.new(1, -24, 1, -48)
-	eggList.CanvasSize = UDim2.fromScale(0, 0)
-	eggList.AutomaticCanvasSize = Enum.AutomaticSize.Y
-	eggList.ScrollingDirection = Enum.ScrollingDirection.Y
-	eggList.ScrollBarThickness = 6
-	eggList.Parent = eggPanel
+	local actions: any = {}
+	local renderAll: () -> ()
 
-	local eggLayout = Instance.new("UIListLayout")
-	eggLayout.Padding = UDim.new(0, 8)
-	eggLayout.SortOrder = Enum.SortOrder.LayoutOrder
-	eggLayout.Parent = eggList
+	local function renderPanel()
+		local key = openPanel
+		if key == nil or state == nil then
+			panel.Visible = false
+			return
+		end
+		local entry = PANELS[key]
+		panel.Visible = true
+		panelTitle.Text = entry.title
+		local scroll = body.CanvasPosition
+		Ui.clear(body)
+		entry.module.render(body, state, actions)
+		task.defer(function()
+			body.CanvasPosition = scroll
+		end)
+	end
 
-	local bagPanel = Instance.new("Frame")
-	bagPanel.Name = "Inventory"
-	bagPanel.BackgroundColor3 = COLORS.panel
-	bagPanel.BorderSizePixel = 0
-	bagPanel.Position = UDim2.new(0.34, 8, 0, 0)
-	bagPanel.Size = UDim2.new(0.66, -8, 1, 0)
-	bagPanel.Parent = body
-	corner(bagPanel, 12)
+	local function setPanel(key: string?)
+		openPanel = if key ~= nil and key == openPanel then nil else key
+		renderPanel()
+	end
 
-	local bagTitle = label(bagPanel, "Laboratório", 16, COLORS.muted, Enum.TextXAlignment.Left)
-	bagTitle.Position = UDim2.fromOffset(12, 8)
-	bagTitle.Size = UDim2.new(1, -24, 0, 24)
+	local closeButton = Ui.button(panel, "Fechar", "normal", UDim2.fromOffset(64, 28), function()
+		setPanel(nil)
+	end)
+	closeButton.AnchorPoint = Vector2.new(1, 0)
+	closeButton.Position = UDim2.new(1, -12, 0, 10)
 
-	local bagList = Instance.new("ScrollingFrame")
-	bagList.Name = "List"
-	bagList.BackgroundTransparency = 1
-	bagList.BorderSizePixel = 0
-	bagList.Position = UDim2.fromOffset(12, 36)
-	bagList.Size = UDim2.new(1, -24, 1, -48)
-	bagList.CanvasSize = UDim2.fromScale(0, 0)
-	bagList.AutomaticCanvasSize = Enum.AutomaticSize.Y
-	bagList.ScrollingDirection = Enum.ScrollingDirection.Y
-	bagList.ScrollBarThickness = 6
-	bagList.Parent = bagPanel
+	for index, key in MENU_ORDER do
+		local menuButton = Ui.button(
+			menu,
+			PANELS[key].title,
+			"normal",
+			UDim2.new(1, 0, 0, 44),
+			function()
+				setPanel(key)
+			end
+		)
+		menuButton.LayoutOrder = index
+		menuButton.TextSize = 16
+	end
 
-	local bagLayout = Instance.new("UIListLayout")
-	bagLayout.Padding = UDim.new(0, 8)
-	bagLayout.SortOrder = Enum.SortOrder.LayoutOrder
-	bagLayout.Parent = bagList
+	local function renderStats()
+		if state == nil then
+			return
+		end
+		local luck = tonumber(state.luck) or 1
+		local boost = tonumber(state.luckBoostSeconds) or 0
+		local luckText = `Sorte x{Ui.formatRate(luck)}`
+		if boost > 0 then
+			luckText ..= ` ({Ui.formatDuration(boost)})`
+		end
+		stats.Text = table.concat({
+			`Moedas {Ui.formatCoins(tonumber(state.coins) or 0)}`,
+			`+{Ui.formatRate(tonumber(state.incomePerSecond) or 0)}/s`,
+			`Slimes {tostring(state.usedSlots or 0)}/{tostring(state.maxSlots or 0)}`,
+			luckText,
+			`Pistola nv {tostring(state.gunLevel or 1)}`,
+		}, "   ·   ")
+	end
 
-	body.Size = UDim2.new(1, 0, 1, -210)
+	local function ownedCharge(chargeId: string): number
+		if state == nil or type(state.charges) ~= "table" then
+			return 0
+		end
+		for _, charge in state.charges do
+			if charge.id == chargeId then
+				return tonumber(charge.owned) or 0
+			end
+		end
+		return 0
+	end
 
-	local actions = Instance.new("ScrollingFrame")
-	actions.Name = "Acoes"
-	actions.BackgroundTransparency = 1
-	actions.BorderSizePixel = 0
-	actions.AnchorPoint = Vector2.new(0, 1)
-	actions.Position = UDim2.new(0, 0, 1, -36)
-	actions.Size = UDim2.new(1, 0, 0, 78)
-	actions.CanvasSize = UDim2.fromScale(0, 0)
-	actions.AutomaticCanvasSize = Enum.AutomaticSize.X
-	actions.ScrollingDirection = Enum.ScrollingDirection.X
-	actions.ScrollBarThickness = 4
-	actions.Parent = root
+	local function renderCapture()
+		Ui.clear(captureBar)
+		local pending = if state ~= nil then state.pendingCapture else nil
+		if type(pending) ~= "table" then
+			captureBar.Visible = false
+			return
+		end
+		captureBar.Visible = true
+		local hp = math.floor((tonumber(pending.hpFraction) or 0) * 100 + 0.5)
+		local about = table.concat({
+			tostring(pending.rarityName),
+			tostring(pending.elementName),
+			`nv {tostring(pending.level or 1)}`,
+		}, " · ")
+		local titleText = `{tostring(pending.displayName)} ({about}) está fraco · HP {hp}%`
+		local title = Ui.label(captureBar, titleText, 16, Ui.colorFrom(pending.rarityColor))
+		title.Font = Enum.Font.GothamBold
+		title.LayoutOrder = 1
+		local pity = tonumber(pending.pityLeft) or 0
+		local help = "Equipe a Pistola de Vácuo e clique, ou toque numa carga abaixo."
+		if pity > 0 then
+			help ..= ` Captura garantida em até {pity} tentativas.`
+		end
+		Ui.paragraph(captureBar, help, 13, Ui.COLORS.muted).LayoutOrder = 2
 
-	local renderActions = LabActions.bind(actions, remotes, function()
+		local row = Ui.row(captureBar, 3, 44)
+		local count = if type(pending.chances) == "table" then #pending.chances else 0
+		local width = UDim2.new(1 / math.max(count, 1), -6, 1, 0)
+		if type(pending.chances) == "table" then
+			for _, chance in pending.chances do
+				local chargeId = tostring(chance.chargeId)
+				local owned = tonumber(chance.owned) or 0
+				local percent = Ui.formatPercent(tonumber(chance.chance) or 0)
+				local text = `{shortCharge(tostring(chance.displayName))} {percent} (x{owned})`
+				if type(chance.auraName) == "string" and chance.auraName ~= "" then
+					text ..= ` + aura {chance.auraName}`
+				end
+				local kind = "normal"
+				if owned <= 0 then
+					kind = "disabled"
+				elseif chargeId == selectedCharge then
+					kind = "primary"
+				end
+				local widget = Ui.button(row, text, kind, width, function()
+					actions.capture(chargeId)
+				end)
+				widget.TextSize = 13
+			end
+		end
+	end
+
+	local function eggAffordKey(): string
+		if state == nil or type(state.eggs) ~= "table" then
+			return ""
+		end
+		local coins = tonumber(state.coins) or 0
+		local parts: { string } = {}
+		for _, egg in state.eggs do
+			table.insert(parts, if coins >= (tonumber(egg.cost) or 0) then "1" else "0")
+		end
+		return table.concat(parts)
+	end
+
+	renderAll = function()
+		renderStats()
+		renderPanel()
+		renderCapture()
+		affordKey = eggAffordKey()
+		if state ~= nil then
+			Showcase.render(state, Config.aurasById)
+			WildFx.render(state.pendingCapture)
+		end
+	end
+
+	local function confirm(titleText: string, bodyText: string, yesText: string, onYes: () -> ())
+		Ui.clear(dialog)
+		local title = Ui.paragraph(dialog, titleText, 18, Ui.COLORS.ink)
+		title.Font = Enum.Font.GothamBold
+		title.LayoutOrder = 1
+		title.ZIndex = 52
+		local text = Ui.paragraph(dialog, bodyText, 14, Ui.COLORS.muted)
+		text.LayoutOrder = 2
+		text.ZIndex = 52
+		local row = Ui.row(dialog, 3, 38)
+		local half = UDim2.new(0.5, -3, 1, 0)
+		Ui.button(row, "Cancelar", "normal", half, function()
+			modal.Visible = false
+		end).ZIndex =
+			52
+		Ui.button(row, yesText, "danger", half, function()
+			modal.Visible = false
+			onYes()
+		end).ZIndex =
+			52
+		modal.Visible = true
+	end
+
+	actions.toast = showToast
+	actions.confirm = confirm
+	actions.getSelectedCharge = function(): string
 		return selectedCharge
-	end, function(chargeId: string)
+	end
+	actions.selectCharge = function(chargeId: string)
 		selectedCharge = chargeId
+		renderPanel()
+		renderCapture()
+	end
+	actions.hatch = function(eggId: string)
+		local now = os.clock()
+		if now - lastHatch < 0.25 then
+			return
+		end
+		lastHatch = now
+		remotes.hatch:FireServer(eggId)
+	end
+	actions.setShelf = function(slot: number, uid: string)
+		remotes.setShelf:FireServer(slot, uid)
+	end
+	actions.setTeam = function(uid: string)
+		remotes.setTeam:FireServer(uid)
+	end
+	actions.release = function(uid: string)
+		remotes.release:FireServer(uid)
+	end
+	actions.buyCharge = function(chargeId: string)
+		remotes.buyCharge:FireServer(chargeId)
+	end
+	actions.upgradeGun = function()
+		remotes.upgradeGun:FireServer()
+	end
+	actions.upgradeShelf = function()
+		remotes.upgradeShelf:FireServer()
+	end
+	actions.capture = function(chargeId: string)
+		selectedCharge = chargeId
+		if state == nil or type(state.pendingCapture) ~= "table" then
+			showToast("Nenhum slime fraco. Vença um selvagem na Clareira primeiro.")
+			return
+		end
+		if ownedCharge(chargeId) <= 0 then
+			showToast("Você não tem essa carga. Compre na Loja ou escolha outra.")
+			renderCapture()
+			return
+		end
+		remotes.capture:FireServer(chargeId)
+	end
+	actions.buyProduct = function(productId: number)
+		local ok, err = pcall(function()
+			MarketplaceService:PromptProductPurchase(player, productId)
+		end)
+		if not ok then
+			showToast(`Não foi possível abrir a compra: {tostring(err)}`)
+		end
+	end
+	actions.simulate = function(productKey: string)
+		if remotes.simulate == nil then
+			showToast("Simulação só existe no Studio.")
+			return
+		end
+		remotes.simulate:FireServer(productKey)
+	end
+
+	-- Pistola: cada mochila nova (respawn) precisa ser observada de novo.
+	local hookedTools: { [Tool]: boolean } = setmetatable({}, { __mode = "k" }) :: any
+	local function hookTool(child: Instance)
+		if not child:IsA("Tool") or child.Name ~= GUN_NAME or hookedTools[child] then
+			return
+		end
+		hookedTools[child] = true
+		child.Activated:Connect(function()
+			WildFx.beam(child)
+			actions.capture(selectedCharge)
+		end)
+	end
+	local function watch(container: Instance)
+		container.ChildAdded:Connect(hookTool)
+		for _, child in container:GetChildren() do
+			hookTool(child)
+		end
+	end
+	local function onCharacter(character: Model)
+		watch(character)
+		local backpack = player:WaitForChild("Backpack", 10)
+		if backpack ~= nil then
+			watch(backpack)
+		end
+	end
+	player.CharacterAdded:Connect(onCharacter)
+	if player.Character ~= nil then
+		task.spawn(onCharacter, player.Character)
+	end
+
+	-- Prompts do mapa (Incubadora, Loja, Terminal) abrem painéis.
+	ProximityPromptService.PromptTriggered:Connect(function(prompt: ProximityPrompt, who: Player)
+		if who ~= player then
+			return
+		end
+		local key = prompt:GetAttribute("Painel")
+		if type(key) == "string" and PANELS[key] ~= nil then
+			openPanel = key
+			renderPanel()
+		end
 	end)
 
-	local message = label(root, "", 16, COLORS.ink, Enum.TextXAlignment.Left)
-	message.AnchorPoint = Vector2.new(0, 1)
-	message.Position = UDim2.fromScale(0, 1)
-	message.Size = UDim2.new(1, 0, 0, 28)
-
-	local lastClick = 0
-	local gotState = false
-
-	local function setMessage(text: string)
-		message.Text = text
-	end
-
-	local function renderEggs(eggs: any)
-		clearRows(eggList)
-		if type(eggs) ~= "table" then
+	remotes.state.OnClientEvent:Connect(function(payload: any)
+		if type(payload) ~= "table" then
 			return
 		end
-		for index, egg in eggs do
-			if type(egg) == "table" then
-				local unlocked = egg.unlocked == true
-				local button = Instance.new("TextButton")
-				button.Name = tostring(egg.id)
-				button.LayoutOrder = index
-				button.Size = UDim2.new(1, 0, 0, 72)
-				button.BackgroundColor3 = if unlocked then COLORS.panelAlt else COLORS.locked
-				button.BorderSizePixel = 0
-				button.AutoButtonColor = unlocked
-				button.Text = ""
-				button.AutoLocalize = false
-				button.Parent = eggList
-				corner(button, 8)
-
-				local nameLabel = label(
-					button,
-					tostring(egg.displayName or egg.id),
-					16,
-					if unlocked then COLORS.ink else COLORS.muted,
-					Enum.TextXAlignment.Left
-				)
-				nameLabel.Position = UDim2.fromOffset(12, 8)
-				nameLabel.Size = UDim2.new(1, -24, 0, 28)
-
-				local detail = if unlocked
-					then `{formatCoins(tonumber(egg.cost) or 0)} moedas · {tostring(
-						egg.zoneName or ""
-					)}`
-					else `Bloqueado · {tostring(egg.zoneName or egg.zoneId or "")}`
-				local detailLabel =
-					label(button, detail, 14, COLORS.muted, Enum.TextXAlignment.Left)
-				detailLabel.Position = UDim2.fromOffset(12, 36)
-				detailLabel.Size = UDim2.new(1, -24, 0, 24)
-
-				local eggId = egg.id
-				button.MouseButton1Click:Connect(function()
-					if not unlocked then
-						setMessage("Essa zona ainda está bloqueada.")
-						return
+		if payload.coinsOnly == true then
+			if state ~= nil then
+				state.coins = payload.coins
+				state.incomePerSecond = payload.incomePerSecond
+				state.luckBoostSeconds = payload.luckBoostSeconds
+				renderStats()
+				-- Ovo que ficou acessível (ou não) com a renda: refaz o painel de ovos.
+				local key = eggAffordKey()
+				if key ~= affordKey then
+					affordKey = key
+					if openPanel == "ovos" then
+						renderPanel()
 					end
-					if type(eggId) ~= "string" then
-						return
-					end
-					local now = os.clock()
-					if now - lastClick < 0.2 then
-						return
-					end
-					lastClick = now
-					hatchRemote:FireServer(eggId)
-				end)
-			end
-		end
-	end
-
-	local function renderInventory(inventory: any)
-		clearRows(bagList)
-		if type(inventory) ~= "table" then
-			return
-		end
-		-- Mais novo primeiro, sem mudar a ordem salva no perfil.
-		for index = #inventory, 1, -1 do
-			local slime = inventory[index]
-			if type(slime) == "table" then
-				local row = Instance.new("Frame")
-				row.Name = tostring(slime.uid)
-				row.LayoutOrder = #inventory - index
-				row.Size = UDim2.new(1, 0, 0, 64)
-				row.BackgroundColor3 = COLORS.panelAlt
-				row.BorderSizePixel = 0
-				row.Parent = bagList
-				corner(row, 8)
-
-				local nameLabel = label(
-					row,
-					tostring(slime.displayName or slime.slimeId),
-					16,
-					COLORS.ink,
-					Enum.TextXAlignment.Left
-				)
-				nameLabel.Position = UDim2.fromOffset(12, 6)
-				nameLabel.Size = UDim2.new(1, -110, 0, 26)
-
-				local mutationNames = slime.mutationNames
-				local mutationText = ""
-				if type(mutationNames) == "table" and #mutationNames > 0 then
-					mutationText = " · " .. table.concat(mutationNames, ", ")
-				end
-				local auraText = if type(slime.auraName) == "string"
-						and slime.auraName ~= ""
-					then ` · {slime.auraName}`
-					else ""
-				local flaskText = if slime.inFlask == true then " · frasco" else ""
-				local detail =
-					`{tostring(slime.rarityName)} · {tostring(slime.elementName)} · nível {tostring(
-						slime.level or 1
-					)} · Poder {tostring(slime.power or 0)}{mutationText}{auraText}{flaskText}`
-				local detailLabel =
-					label(row, detail, 13, colorFrom(slime.rarityColor), Enum.TextXAlignment.Left)
-				detailLabel.Position = UDim2.fromOffset(12, 32)
-				detailLabel.Size = UDim2.new(1, -24, 0, 22)
-
-				local incomeLabel = label(
-					row,
-					`{formatRate(tonumber(slime.incomePerSecond) or 0)}/s`,
-					14,
-					COLORS.accent,
-					Enum.TextXAlignment.Right
-				)
-				incomeLabel.Position = UDim2.new(1, -100, 0, 6)
-				incomeLabel.Size = UDim2.fromOffset(88, 26)
-
-				if slime.inFlask == true and type(slime.uid) == "string" then
-					local expose = Instance.new("TextButton")
-					expose.Size = UDim2.fromOffset(64, 22)
-					expose.Position = UDim2.new(1, -76, 0, 36)
-					expose.BackgroundTransparency = 1
-					expose.Font = Enum.Font.GothamMedium
-					expose.TextSize = 13
-					expose.TextColor3 = COLORS.accent
-					local alreadyShown = false
-					if type(currentShelf) == "table" then
-						for _, slot in currentShelf do
-							if type(slot) == "table" and slot.uid == slime.uid then
-								alreadyShown = true
-							end
-						end
-					end
-					expose.Text = if alreadyShown then "Guardar" else "Expor"
-					expose.AutoLocalize = false
-					expose.Parent = row
-					local slimeUid = slime.uid
-					expose.MouseButton1Click:Connect(function()
-						local slotIndex = 1
-						if type(currentShelf) == "table" then
-							for _, slot in currentShelf do
-								if
-									type(slot) == "table"
-									and slot.uid == slimeUid
-									and type(slot.slot) == "number"
-								then
-									remotes.setShelf:FireServer(slot.slot, "")
-									return
-								end
-							end
-							for _, slot in currentShelf do
-								if
-									type(slot) == "table"
-									and slot.empty == true
-									and type(slot.slot) == "number"
-								then
-									slotIndex = slot.slot
-									break
-								end
-							end
-						end
-						remotes.setShelf:FireServer(slotIndex, slimeUid)
-					end)
 				end
 			end
-		end
-	end
-
-	local function render(state: any)
-		if type(state) ~= "table" then
 			return
 		end
-		gotState = true
-		currentShelf = state.shelf
-		local coins = tonumber(state.coins) or 0
-		local income = tonumber(state.incomePerSecond) or 0
-		local used = tonumber(state.usedSlots) or 0
-		local maxSlots = tonumber(state.maxSlots) or 0
-		local luck = tonumber(state.luck) or 1
-		local gunLevel = tonumber(state.gunLevel) or 1
-		stats.Text =
-			`Moedas {formatCoins(coins)}    +{formatRate(income)}/s    Slots {used}/{maxSlots}    Sorte x{formatRate(
-				luck
-			)}    Pistola nv {gunLevel}`
-		renderEggs(state.eggs)
-		renderInventory(state.inventory)
-		renderActions(state)
-		Showcase.render(state, Config.aurasById)
-	end
-
-	stateRemote.OnClientEvent:Connect(function(payload: any)
-		if type(payload) ~= "table" or type(payload.state) ~= "table" then
+		if type(payload.state) ~= "table" then
 			return
 		end
-		render(payload.state)
-		if type(payload.message) == "string" and payload.message ~= "" then
-			setMessage(payload.message)
+		state = payload.state
+		renderAll()
+		if type(payload.message) == "string" then
+			showToast(payload.message)
+		end
+	end)
+
+	-- A prateleira pode chegar antes do mapa replicar: refaz quando a âncora aparecer.
+	task.spawn(function()
+		local world = Workspace:WaitForChild("Mundo", 60)
+		local lab = if world ~= nil then world:WaitForChild("Laboratorio", 30) else nil
+		if lab ~= nil then
+			lab:WaitForChild("AncoraPrateleira", 30)
+			if state ~= nil then
+				Showcase.render(state, Config.aurasById)
+			end
 		end
 	end)
 
 	task.spawn(function()
 		for _ = 1, 30 do
-			if gotState then
+			if state ~= nil then
 				return
 			end
-			requestState:FireServer()
-			task.wait(0.75)
+			remotes.requestState:FireServer()
+			task.wait(1)
+		end
+		if state == nil then
+			stats.Text = "Não foi possível carregar seus dados. Saia e entre de novo."
 		end
 	end)
 end

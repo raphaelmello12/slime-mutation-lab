@@ -1,0 +1,136 @@
+--!strict
+
+-- Conserta um perfil carregado antes do jogo usar. Puro, roda no Lune.
+-- Slime com id que saiu da config vai para `quarantine` (não some do save),
+-- para a renda e a luta nunca quebrarem por causa de um item velho.
+
+local function loadSibling(name: string): any
+	local ok, className = pcall(function()
+		return script.ClassName
+	end)
+	if ok and className == "ModuleScript" then
+		return require(script.Parent[name])
+	end
+	return (require :: any)("./" .. name)
+end
+
+local Team = loadSibling("Team")
+
+local ProfileData = {}
+
+local function nonNegative(value: any): number
+	if type(value) ~= "number" or value ~= value or value < 0 or value == math.huge then
+		return 0
+	end
+	return value
+end
+
+local function cleanSlime(slime: any, config: any)
+	local mutations: { string } = {}
+	if type(slime.mutations) == "table" then
+		for _, mutationId in slime.mutations do
+			if type(mutationId) == "string" and config.mutationsById[mutationId] ~= nil then
+				table.insert(mutations, mutationId)
+			end
+		end
+	end
+	slime.mutations = mutations
+	if type(slime.level) ~= "number" or slime.level < 1 or slime.level ~= slime.level then
+		slime.level = 1
+	end
+	if type(slime.auraId) ~= "string" or config.aurasById[slime.auraId] == nil then
+		slime.auraId = ""
+	end
+	slime.inFlask = slime.inFlask == true
+	if type(slime.obtainedAt) ~= "number" then
+		slime.obtainedAt = 0
+	end
+end
+
+-- Devolve a lista de correções feitas (vazia quando o perfil já estava bom).
+function ProfileData.sanitize(data: any, config: any, teamSize: number): { string }
+	local notes: { string } = {}
+
+	data.coins = math.floor(nonNegative(data.coins))
+	data.coinRemainder = nonNegative(data.coinRemainder)
+
+	if type(data.quarantine) ~= "table" then
+		data.quarantine = {}
+	end
+	local kept: { any } = {}
+	local seen: { [string]: boolean } = {}
+	if type(data.inventory) ~= "table" then
+		data.inventory = {}
+		table.insert(notes, "inventário inválido")
+	end
+	for _, slime in data.inventory do
+		local valid = type(slime) == "table"
+			and type(slime.uid) == "string"
+			and slime.uid ~= ""
+			and seen[slime.uid] == nil
+			and type(slime.slimeId) == "string"
+			and config.slimesById[slime.slimeId] ~= nil
+		if valid then
+			seen[slime.uid] = true
+			cleanSlime(slime, config)
+			table.insert(kept, slime)
+		else
+			table.insert(data.quarantine, slime)
+			table.insert(notes, "slime em quarentena")
+		end
+	end
+	data.inventory = kept
+
+	if type(data.charges) ~= "table" then
+		data.charges = {}
+	end
+	for chargeId, amount in data.charges do
+		data.charges[chargeId] = math.floor(nonNegative(amount))
+	end
+
+	if type(data.unlockedZones) ~= "table" then
+		data.unlockedZones = {}
+	end
+	local firstZone = config.Zones[1].id
+	if table.find(data.unlockedZones, firstZone) == nil then
+		table.insert(data.unlockedZones, 1, firstZone)
+	end
+
+	local showcase = config.Showcase
+	local slots = data.shelfSlots
+	if type(slots) ~= "number" or slots ~= math.floor(slots) then
+		slots = showcase.baseSlots
+	end
+	slots = math.clamp(slots, showcase.baseSlots, showcase.maxSlots)
+	data.shelfSlots = slots
+	local shelf: { string } = {}
+	local placed = if type(data.shelf) == "table" then data.shelf else {}
+	for index = 1, slots do
+		local uid = placed[index]
+		local ok = type(uid) == "string" and uid ~= "" and table.find(shelf, uid) == nil
+		if ok then
+			local found = false
+			for _, slime in data.inventory do
+				if slime.uid == uid and slime.inFlask == true then
+					found = true
+					break
+				end
+			end
+			ok = found
+		end
+		table.insert(shelf, if ok then uid else "")
+	end
+	data.shelf = shelf
+
+	Team.prune(data, teamSize)
+
+	if type(data.purchaseHistory) ~= "table" then
+		data.purchaseHistory = {}
+	end
+	data.luckBoostUntil = nonNegative(data.luckBoostUntil)
+	data.luckBoostBonus = nonNegative(data.luckBoostBonus)
+
+	return notes
+end
+
+return ProfileData

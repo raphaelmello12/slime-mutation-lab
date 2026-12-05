@@ -1,17 +1,35 @@
 --!strict
 
--- Cópia só de leitura para a UI. Não inclui coinRemainder nem lastSeen.
+-- Cópia só de leitura para a UI. Não inclui coinRemainder, lastSeen nem recibos.
+-- Toda chance mostrada ao jogador é calculada aqui, com a mesma fórmula do sorteio.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Income = require(Shared:WaitForChild("Income")) :: any
 local HatchRules = require(Shared:WaitForChild("HatchRules")) :: any
+local HatchRoll = require(Shared:WaitForChild("HatchRoll")) :: any
 local Power = require(Shared:WaitForChild("Power")) :: any
 local Capture = require(Shared:WaitForChild("Capture")) :: any
 local Shelf = require(Shared:WaitForChild("Shelf")) :: any
+local Team = require(Shared:WaitForChild("Team")) :: any
+local RNG = require(Shared:WaitForChild("RNG")) :: any
+local Receipts = require(Shared:WaitForChild("Receipts")) :: any
 
 local Snapshot = {}
+
+local preparedByEgg: { [string]: any } = {}
+
+local function prepared(egg: any, config: any): any
+	local cached = preparedByEgg[egg.id]
+	if cached == nil then
+		local zone = config.zonesById[egg.zoneId]
+		local weights = if zone ~= nil then zone.rarityWeights else nil
+		cached = HatchRoll.prepare(egg, config.slimesById, config.Rarities, weights)
+		preparedByEgg[egg.id] = cached
+	end
+	return cached
+end
 
 local function mutationNames(mutationIds: { string }, config: any): { string }
 	local names: { string } = {}
@@ -22,7 +40,54 @@ local function mutationNames(mutationIds: { string }, config: any): { string }
 	return names
 end
 
-function Snapshot.build(data: any, config: any, luck: number, pending: any): any
+local function eggOdds(egg: any, config: any, luck: number): { any }
+	local rows = {}
+	for _, rarity in HatchRoll.odds(prepared(egg, config), luck) do
+		local definition = config.raritiesById[rarity.id]
+		local slimes = {}
+		for _, entry in rarity.slimes do
+			local slime = config.slimesById[entry.id]
+			table.insert(slimes, {
+				displayName = if slime ~= nil then slime.displayName else entry.id,
+				probability = entry.probability,
+			})
+		end
+		table.insert(rows, {
+			rarityId = rarity.id,
+			rarityName = if definition ~= nil then definition.displayName else rarity.id,
+			rarityColor = if definition ~= nil then definition.color else { 255, 255, 255 },
+			probability = rarity.probability,
+			slimes = slimes,
+		})
+	end
+	return rows
+end
+
+local function pityRows(data: any, config: any): { any }
+	local rows = {}
+	local counters = if type(data.hatchPity) == "table" then data.hatchPity else {}
+	for _, rarity in config.Rarities do
+		if type(rarity.hatchPity) == "number" and rarity.hatchPity > 0 then
+			local count = counters[rarity.id]
+			if type(count) ~= "number" then
+				count = 0
+			end
+			table.insert(rows, {
+				rarityName = rarity.displayName,
+				at = rarity.hatchPity,
+				left = math.max(1, rarity.hatchPity - count),
+			})
+		end
+	end
+	return rows
+end
+
+function Snapshot.build(data: any, config: any, luck: number, pending: any, extras: any): any
+	local teamSize = config.Combat.teamSize
+	local fighters = Team.resolve(data.inventory, data.team, teamSize)
+	local explicitTeam = if type(data.team) == "table" then data.team else {}
+	local placed = if type(data.shelf) == "table" then data.shelf else {}
+
 	local inventory = {}
 	local byUid: { [string]: any } = {}
 	for _, slime in data.inventory do
@@ -42,8 +107,10 @@ function Snapshot.build(data: any, config: any, luck: number, pending: any): any
 			displayName = if definition ~= nil then definition.displayName else slime.slimeId,
 			elementId = if definition ~= nil then definition.elementId else "",
 			elementName = if element ~= nil then element.displayName else "",
+			elementColor = if element ~= nil then element.color else nil,
 			rarityId = if definition ~= nil then definition.rarityId else "",
 			rarityName = if rarity ~= nil then rarity.displayName else "",
+			rarityOrder = if rarity ~= nil then rarity.order else 0,
 			rarityColor = if rarity ~= nil then rarity.color else { 255, 255, 255 },
 			mutations = mutations,
 			mutationNames = mutationNames(mutations, config),
@@ -53,6 +120,10 @@ function Snapshot.build(data: any, config: any, luck: number, pending: any): any
 			auraId = if type(slime.auraId) == "string" then slime.auraId else "",
 			auraName = if aura ~= nil then aura.displayName else "",
 			inFlask = slime.inFlask == true,
+			inTeam = table.find(explicitTeam, slime.uid) ~= nil,
+			fighting = table.find(fighters, slime) ~= nil,
+			onShelf = table.find(placed, slime.uid) ~= nil,
+			obtainedAt = if type(slime.obtainedAt) == "number" then slime.obtainedAt else 0,
 		}
 		table.insert(inventory, row)
 		byUid[slime.uid] = row
@@ -62,6 +133,10 @@ function Snapshot.build(data: any, config: any, luck: number, pending: any): any
 	for _, egg in config.Eggs do
 		local zone = config.zonesById[egg.zoneId]
 		local unlocked = HatchRules.hasZone(data.unlockedZones, egg.zoneId)
+		local tokens = 0
+		if type(data.eggTokens) == "table" and type(data.eggTokens[egg.id]) == "number" then
+			tokens = data.eggTokens[egg.id]
+		end
 		table.insert(eggs, {
 			id = egg.id,
 			displayName = egg.displayName,
@@ -69,7 +144,18 @@ function Snapshot.build(data: any, config: any, luck: number, pending: any): any
 			zoneId = egg.zoneId,
 			zoneName = if zone ~= nil then zone.displayName else egg.zoneId,
 			unlocked = unlocked,
-			affordable = unlocked and data.coins >= egg.cost,
+			tokens = tokens,
+			affordable = unlocked and (tokens > 0 or data.coins >= egg.cost),
+			odds = if unlocked then eggOdds(egg, config, luck) else {},
+		})
+	end
+
+	local mutationOdds = {}
+	for _, mutation in config.Mutations do
+		table.insert(mutationOdds, {
+			displayName = mutation.displayName,
+			probability = RNG.chance(mutation.chance, luck),
+			multiplier = mutation.multiplier,
 		})
 	end
 
@@ -80,7 +166,6 @@ function Snapshot.build(data: any, config: any, luck: number, pending: any): any
 		then data.shelfSlots
 		else config.Showcase.baseSlots
 	local shelf = {}
-	local placed = if type(data.shelf) == "table" then data.shelf else {}
 	for index = 1, shelfSlots do
 		local uid = placed[index]
 		local row = if type(uid) == "string" then byUid[uid] else nil
@@ -92,7 +177,10 @@ function Snapshot.build(data: any, config: any, luck: number, pending: any): any
 				empty = false,
 				uid = uid,
 				displayName = row.displayName,
+				rarityName = row.rarityName,
 				rarityColor = row.rarityColor,
+				elementColor = row.elementColor,
+				mutationNames = row.mutationNames,
 				auraId = row.auraId,
 				auraName = row.auraName,
 				inFlask = row.inFlask,
@@ -106,21 +194,56 @@ function Snapshot.build(data: any, config: any, luck: number, pending: any): any
 		if type(data.charges) == "table" and type(data.charges[charge.id]) == "number" then
 			owned = data.charges[charge.id]
 		end
+		local aura = config.aurasById[charge.auraId]
 		table.insert(charges, {
 			id = charge.id,
 			displayName = charge.displayName,
 			owned = owned,
 			multiplier = charge.multiplier,
 			auraId = charge.auraId,
+			auraName = if aura ~= nil then aura.displayName else "",
 			softCost = charge.softCost,
 			devProductId = charge.devProductId,
 		})
+	end
+
+	local products = {}
+	for _, product in config.DevProducts do
+		table.insert(products, {
+			id = product.id,
+			displayName = product.displayName,
+			productId = product.productId,
+			description = Receipts.describe(product, config.chargesById),
+		})
+	end
+
+	local items = {}
+	if type(data.catalysts) == "table" then
+		for itemId, amount in data.catalysts do
+			if type(amount) == "number" and amount > 0 then
+				table.insert(items, {
+					displayName = "Catalisador de mutação",
+					id = itemId,
+					amount = amount,
+				})
+			end
+		end
+	end
+	if type(data.cosmetics) == "table" then
+		for _, cosmeticId in data.cosmetics do
+			table.insert(items, {
+				displayName = `Cosmético: {cosmeticId}`,
+				id = cosmeticId,
+				amount = 1,
+			})
+		end
 	end
 
 	local pendingCapture = nil
 	if type(pending) == "table" then
 		local rarity = config.raritiesById[pending.rarityId]
 		local definition = config.slimesById[pending.slimeId]
+		local element = if definition ~= nil then config.elementsById[definition.elementId] else nil
 		local pityCount = 0
 		if
 			type(data.capturePity) == "table"
@@ -141,10 +264,12 @@ function Snapshot.build(data: any, config: any, luck: number, pending: any): any
 					config.Gun
 				)
 				local shown = Capture.displayed(chance, pityCount, rarity.capturePity)
+				local aura = config.aurasById[charge.auraId]
 				table.insert(chances, {
 					chargeId = charge.id,
 					displayName = charge.displayName,
 					chance = shown,
+					auraName = if aura ~= nil then aura.displayName else "",
 					owned = if type(data.charges) == "table"
 						then data.charges[charge.id] or 0
 						else 0,
@@ -155,7 +280,13 @@ function Snapshot.build(data: any, config: any, luck: number, pending: any): any
 			slimeId = pending.slimeId,
 			displayName = if definition ~= nil then definition.displayName else pending.slimeId,
 			rarityName = if rarity ~= nil then rarity.displayName else "",
+			rarityColor = if rarity ~= nil then rarity.color else { 255, 255, 255 },
+			elementName = if element ~= nil then element.displayName else "",
+			elementColor = if element ~= nil then element.color else nil,
+			level = pending.level,
 			hpFraction = pending.hpFraction,
+			position = pending.position,
+			pityLeft = if rarity ~= nil then math.max(1, rarity.capturePity - pityCount) else 0,
 			chances = chances,
 		}
 	end
@@ -172,18 +303,32 @@ function Snapshot.build(data: any, config: any, luck: number, pending: any): any
 		})
 	end
 
+	local teamUids = {}
+	for _, slime in fighters do
+		table.insert(teamUids, slime.uid)
+	end
+
+	local extra = if type(extras) == "table" then extras else {}
 	return {
 		coins = data.coins,
 		maxSlots = data.maxSlots,
 		usedSlots = #data.inventory,
 		luck = luck,
+		luckBoostSeconds = extra.luckBoostSeconds or 0,
+		isStudio = extra.isStudio == true,
 		incomePerSecond = Income.perSecond(data.inventory, config.slimesById, config.mutationsById),
 		inventory = inventory,
+		team = teamUids,
+		teamExplicit = #explicitTeam > 0,
+		teamSize = teamSize,
 		eggs = eggs,
-		powerNote = "Poder",
+		mutationOdds = mutationOdds,
+		hatchPity = pityRows(data, config),
 		gunLevel = gunLevel,
+		gunMaxLevel = config.Gun.maxLevel,
 		gunName = config.Gun.displayName,
 		gunBonus = Capture.gunFactor(gunLevel, config.Gun),
+		gunNextBonus = Capture.gunFactor(gunLevel + 1, config.Gun),
 		gunUpgradeCost = if gunLevel < config.Gun.maxLevel
 			then Shelf.gunUpgradeCost(gunLevel, config.Gun)
 			else 0,
@@ -194,6 +339,8 @@ function Snapshot.build(data: any, config: any, luck: number, pending: any): any
 			then Shelf.upgradeCost(shelfSlots, config.Showcase)
 			else 0,
 		charges = charges,
+		products = products,
+		items = items,
 		pendingCapture = pendingCapture,
 		encounters = encounters,
 	}

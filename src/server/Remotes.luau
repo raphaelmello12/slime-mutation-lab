@@ -1,6 +1,7 @@
 --!strict
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 
 local DataService = require(script.Parent.Services.DataService)
 local Snapshot = require(script.Parent.Snapshot)
@@ -8,6 +9,7 @@ local Luck = require(script.Parent.Services.Luck)
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config")) :: any
+local Income = require(Shared:WaitForChild("Income")) :: any
 
 local Remotes = {}
 
@@ -90,8 +92,32 @@ function Remotes.push(player: Player, message: string?)
 			profile.Data,
 			Config,
 			Luck.multiplier(player),
-			pendingProvider(player)
+			pendingProvider(player),
+			{
+				isStudio = RunService:IsStudio(),
+				luckBoostSeconds = Luck.boostSeconds(player),
+			}
 		),
+	})
+end
+
+-- Só moeda e renda. A renda passiva chama isto a cada segundo; o snapshot
+-- inteiro só vai quando algo muda de verdade (choca, luta, compra...).
+function Remotes.pushCoins(player: Player)
+	local event = stateEvent
+	if event == nil or player.Parent == nil then
+		return
+	end
+	local profile = DataService.getProfile(player)
+	if profile == nil or not profile:IsActive() then
+		return
+	end
+	local data = profile.Data
+	event:FireClient(player, {
+		coinsOnly = true,
+		coins = data.coins,
+		incomePerSecond = Income.perSecond(data.inventory, Config.slimesById, Config.mutationsById),
+		luckBoostSeconds = Luck.boostSeconds(player),
 	})
 end
 
@@ -105,6 +131,15 @@ function Remotes.start()
 	ensureEvent(folder, "UpgradeGun")
 	ensureEvent(folder, "UpgradeShelf")
 	ensureEvent(folder, "SetShelf")
+	ensureEvent(folder, "SetTeam")
+	ensureEvent(folder, "ReleaseSlime")
+	-- Só existe no Studio: credita um produto sem Robux para testar a loja.
+	local simulate = folder:FindFirstChild("SimulatePurchase")
+	if RunService:IsStudio() then
+		ensureEvent(folder, "SimulatePurchase")
+	elseif simulate ~= nil then
+		simulate:Destroy()
+	end
 	stateEvent = ensureEvent(folder, "State")
 end
 

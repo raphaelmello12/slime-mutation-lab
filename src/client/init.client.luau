@@ -2,15 +2,7 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local function requireChild(parent: Instance, name: string): any
-	local child = parent:WaitForChild(name)
-	if not child:IsA("ModuleScript") then
-		error(`"{name}" não é um ModuleScript`, 2)
-	end
-	return require(child)
-end
-
-local Hud = requireChild(script, "Hud")
+local Hud = require(script:WaitForChild("Hud")) :: any
 
 local remotesFolder = ReplicatedStorage:WaitForChild("Remotes", 30)
 if remotesFolder == nil or not remotesFolder:IsA("Folder") then
@@ -25,14 +17,21 @@ local function remote(name: string): RemoteEvent
 	return event
 end
 
+-- "State" é o último remote criado pelo servidor; depois dele os outros já existem.
+local stateRemote = remote("State")
+local simulate = remotesFolder:FindFirstChild("SimulatePurchase")
+
 Hud.mount({
 	hatch = remote("HatchEgg"),
 	requestState = remote("RequestState"),
-	state = remote("State"),
-	battle = remote("StartEncounter"),
+	state = stateRemote,
 	capture = remote("AttemptCapture"),
 	buyCharge = remote("BuyCharge"),
 	upgradeGun = remote("UpgradeGun"),
 	upgradeShelf = remote("UpgradeShelf"),
 	setShelf = remote("SetShelf"),
+	setTeam = remote("SetTeam"),
+	release = remote("ReleaseSlime"),
+	-- Só existe no Studio (o servidor não cria em jogo publicado).
+	simulate = if simulate ~= nil and simulate:IsA("RemoteEvent") then simulate else nil,
 })

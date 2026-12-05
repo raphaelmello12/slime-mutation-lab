@@ -1,0 +1,181 @@
+--!strict
+
+-- Painel Laboratório: inventário, time, prateleira (Expor/Guardar) e Liberar.
+
+local Ui = require(script.Parent:WaitForChild("Ui")) :: any
+
+local LabPanel = {}
+
+local function shelfSlotOf(state: any, uid: string): number?
+	if type(state.shelf) ~= "table" then
+		return nil
+	end
+	for _, slot in state.shelf do
+		if type(slot) == "table" and slot.uid == uid and type(slot.slot) == "number" then
+			return slot.slot
+		end
+	end
+	return nil
+end
+
+local function firstEmptySlot(state: any): number?
+	if type(state.shelf) ~= "table" then
+		return nil
+	end
+	for _, slot in state.shelf do
+		if type(slot) == "table" and slot.empty == true and type(slot.slot) == "number" then
+			return slot.slot
+		end
+	end
+	return nil
+end
+
+local function sorted(inventory: { any }): { any }
+	local list = table.clone(inventory)
+	table.sort(list, function(a, b)
+		if (a.fighting == true) ~= (b.fighting == true) then
+			return a.fighting == true
+		end
+		local aOrder = tonumber(a.rarityOrder) or 0
+		local bOrder = tonumber(b.rarityOrder) or 0
+		if aOrder ~= bOrder then
+			return aOrder > bOrder
+		end
+		local aPower = tonumber(a.power) or 0
+		local bPower = tonumber(b.power) or 0
+		if aPower ~= bPower then
+			return aPower > bPower
+		end
+		return tostring(a.uid) < tostring(b.uid)
+	end)
+	return list
+end
+
+local function slimeCard(body: Instance, slime: any, order: number, state: any, actions: any)
+	local card = Ui.card(body, tostring(slime.uid), order)
+	local uid = tostring(slime.uid)
+	local name = tostring(slime.displayName or slime.slimeId)
+
+	local tags: { string } = {}
+	if slime.fighting == true then
+		table.insert(tags, if slime.inTeam == true then "TIME" else "TIME (auto)")
+	end
+	if slime.onShelf == true then
+		table.insert(tags, "PRATELEIRA")
+	end
+	local tagText = if #tags > 0 then "   [" .. table.concat(tags, " · ") .. "]" else ""
+	local title = Ui.label(card, `{name} · {tostring(slime.rarityName)}{tagText}`, 16)
+	title.Font = Enum.Font.GothamBold
+	title.TextColor3 = Ui.colorFrom(slime.rarityColor)
+	title.LayoutOrder = 1
+
+	local details: { string } = {
+		tostring(slime.elementName),
+		`nível {tostring(slime.level or 1)}`,
+		`Poder {tostring(slime.power or 0)}`,
+		`+{Ui.formatRate(tonumber(slime.incomePerSecond) or 0)}/s`,
+	}
+	if type(slime.mutationNames) == "table" and #slime.mutationNames > 0 then
+		table.insert(details, "Mutação " .. table.concat(slime.mutationNames, ", "))
+	end
+	if type(slime.auraName) == "string" and slime.auraName ~= "" then
+		table.insert(details, `Aura {slime.auraName}`)
+	end
+	local detail = Ui.label(card, table.concat(details, " · "), 13, Ui.COLORS.muted)
+	detail.LayoutOrder = 2
+
+	local buttons = Ui.row(card, 3, 32)
+	local size = UDim2.new(0.32, -4, 1, 0)
+	local inTeam = slime.inTeam == true
+	local teamText = if inTeam then "Sair do time" else "Pôr no time"
+	local teamKind = if inTeam then "primary" else "normal"
+	Ui.button(buttons, teamText, teamKind, size, function()
+		actions.setTeam(uid)
+	end)
+
+	local slot = shelfSlotOf(state, uid)
+	if slot ~= nil then
+		Ui.button(buttons, "Guardar", "primary", size, function()
+			actions.setShelf(slot, "")
+		end)
+	elseif slime.inFlask == true then
+		Ui.button(buttons, "Expor", "normal", size, function()
+			local empty = firstEmptySlot(state)
+			if empty == nil then
+				actions.toast("Prateleira cheia. Guarde um frasco ou amplie na Loja.")
+				return
+			end
+			actions.setShelf(empty, uid)
+		end)
+	else
+		Ui.button(buttons, "Sem frasco", "disabled", size, function() end)
+	end
+
+	Ui.button(buttons, "Liberar", "danger", size, function()
+		actions.confirm(
+			`Liberar {name}?`,
+			"Ele volta para a natureza e sai do laboratório, do time e da prateleira. "
+				.. "Não dá para desfazer.",
+			"Liberar",
+			function()
+				actions.release(uid)
+			end
+		)
+	end)
+end
+
+function LabPanel.render(body: Instance, state: any, actions: any)
+	local inventory = if type(state.inventory) == "table" then state.inventory else {}
+	local summary = Ui.card(body, "Resumo", 0)
+	local teamNames: { string } = {}
+	for _, slime in inventory do
+		if slime.fighting == true then
+			table.insert(teamNames, tostring(slime.displayName))
+		end
+	end
+	local teamSize = tonumber(state.teamSize) or 3
+	local teamLine = `Time de luta ({#teamNames}/{teamSize}): {table.concat(teamNames, ", ")}`
+	Ui.label(summary, `Slots {#inventory}/{tostring(state.maxSlots or 0)}`, 14).LayoutOrder = 1
+	Ui.paragraph(summary, teamLine, 14, Ui.COLORS.accent).LayoutOrder = 2
+	if state.teamExplicit ~= true then
+		Ui.paragraph(
+			summary,
+			`Time automático: os primeiros do laboratório. Use "Pôr no time" para escolher.`,
+			12,
+			Ui.COLORS.muted
+		).LayoutOrder =
+			3
+	end
+	local used = 0
+	if type(state.shelf) == "table" then
+		for _, slot in state.shelf do
+			if type(slot) == "table" and slot.empty ~= true then
+				used += 1
+			end
+		end
+	end
+	local shelfLine = `Prateleira {used}/{tostring(state.shelfSlots or 0)} frascos expostos`
+	Ui.label(summary, shelfLine, 14).LayoutOrder = 4
+
+	for index, slime in sorted(inventory) do
+		slimeCard(body, slime, index + 1, state, actions)
+	end
+
+	if type(state.items) == "table" and #state.items > 0 then
+		local itemsCard = Ui.card(body, "Itens", #inventory + 10)
+		Ui.label(itemsCard, "Itens guardados", 14, Ui.COLORS.muted).LayoutOrder = 0
+		for index, item in state.items do
+			local text = `{tostring(item.displayName)} x{tostring(item.amount or 1)}`
+			Ui.label(itemsCard, text, 13).LayoutOrder = index
+		end
+		Ui.paragraph(
+			itemsCard,
+			"Catalisador e cosméticos ainda não têm uso (fusão vem depois).",
+			12,
+			Ui.COLORS.muted
+		).LayoutOrder =
+			99
+	end
+end
+
+return LabPanel

@@ -20,7 +20,7 @@ O raro de chefe (`slime_fada_04`) não entra em ovo e não entra em Developer Pr
 1. Zonas jogáveis: mapa, portal e desbloqueio por progresso.
 2. Fusão, gastando o catalisador que já cai, para subir o `level`.
 3. Gamepasses (2× sorte, auto-aspirar, slots extras) no único ponto `Luck.multiplier` e na prateleira.
-4. `ProcessReceipt` dos produtos placeholder (cargas e poção de sorte). Anúncios recompensados.
+4. Trocar os `productId` placeholder pelos reais (o `ProcessReceipt` já está ligado). Anúncios recompensados.
 5. Sincronizar o chefe cooperativo de verdade (a interface `CoopBoss` hoje devolve `not_implemented` para mais de um time).
 6. Troca entre jogadores.
 7. UI e arte finais no lugar dos frascos e da pistola de placeholder.

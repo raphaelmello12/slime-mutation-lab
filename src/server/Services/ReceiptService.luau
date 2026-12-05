@@ -1,0 +1,161 @@
+--!strict
+
+-- MarketplaceService.ProcessReceipt dos Developer Products de Config/DevProducts.
+-- Os productId (1001, 1002, 1003) são placeholders: troque pelos do Creator Dashboard.
+--
+-- Fluxo idempotente:
+-- 1. Espera o perfil do jogador (sessão do ProfileStore) neste servidor.
+-- 2. Receipts.apply credita só se o PurchaseId não está em purchaseHistory.
+-- 3. Só devolve PurchaseGranted depois que um save contendo o PurchaseId foi feito.
+--    Se o servidor cair antes, o Roblox reenvia o recibo e o histórico impede crédito duplo.
+--
+-- No Studio existe o remote SimulatePurchase, que passa pelo mesmo Receipts.apply.
+
+local HttpService = game:GetService("HttpService")
+local MarketplaceService = game:GetService("MarketplaceService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local DataService = require(script.Parent.DataService)
+local RateLimiter = require(script.Parent.RateLimiter)
+local Remotes = require(script.Parent.Parent.Remotes)
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared:WaitForChild("Config")) :: any
+local Constants = require(Shared:WaitForChild("Constants")) :: any
+local Receipts = require(Shared:WaitForChild("Receipts")) :: any
+
+local ReceiptService = {}
+
+local OPTIONS = {
+	historyLimit = Constants.RECEIPT_HISTORY_LIMIT,
+	boostCapSeconds = Constants.LUCK_BOOST_CAP_SECONDS,
+}
+
+local simulateLimiter = RateLimiter.new(2, 2)
+
+local function waitForProfile(player: Player): any?
+	local deadline = os.clock() + Constants.RECEIPT_PROFILE_WAIT_SECONDS
+	while player.Parent == Players and os.clock() < deadline do
+		local profile = DataService.getProfile(player)
+		if profile ~= nil then
+			return profile
+		end
+		task.wait(0.25)
+	end
+	return DataService.getProfile(player)
+end
+
+local function savedContains(saved: any, purchaseId: string): boolean
+	return type(saved) == "table"
+		and type(saved.purchaseHistory) == "table"
+		and table.find(saved.purchaseHistory, purchaseId) ~= nil
+end
+
+-- true quando um save com o PurchaseId terminou.
+local function waitForSave(profile: any, purchaseId: string): boolean
+	if savedContains(profile.LastSavedData, purchaseId) then
+		return true
+	end
+	local saved = false
+	local connection = profile.OnAfterSave:Connect(function(lastSaved: any)
+		if savedContains(lastSaved, purchaseId) then
+			saved = true
+		end
+	end)
+	profile:Save()
+	local deadline = os.clock() + Constants.RECEIPT_SAVE_WAIT_SECONDS
+	while not saved and profile:IsActive() and os.clock() < deadline do
+		task.wait(0.2)
+	end
+	connection:Disconnect()
+	return saved
+end
+
+local function grantedMessage(product: any): string
+	local contents = Receipts.describe(product, Config.chargesById)
+	return `Compra recebida: {product.displayName} ({contents}).`
+end
+
+local function processReceipt(receiptInfo: any): Enum.ProductPurchaseDecision
+	local player = Players:GetPlayerByUserId(receiptInfo.PlayerId)
+	if player == nil then
+		return Enum.ProductPurchaseDecision.NotProcessedYet
+	end
+	local profile = waitForProfile(player)
+	if profile == nil or not profile:IsActive() then
+		return Enum.ProductPurchaseDecision.NotProcessedYet
+	end
+
+	local purchaseId = tostring(receiptInfo.PurchaseId)
+	local outcome = Receipts.apply(
+		profile.Data,
+		purchaseId,
+		receiptInfo.ProductId,
+		Config.DevProducts,
+		os.time(),
+		OPTIONS
+	)
+	if outcome == "unknown_product" or outcome == "bad_receipt" then
+		local productId = tostring(receiptInfo.ProductId)
+		warn(`[Slime Mutation Lab] Recibo não reconhecido ({outcome}): produto {productId}`)
+		return Enum.ProductPurchaseDecision.NotProcessedYet
+	end
+	if outcome == "granted" then
+		local product = Receipts.findProduct(Config.DevProducts, receiptInfo.ProductId)
+		Remotes.push(player, grantedMessage(product))
+	end
+
+	if DataService.isUsingMock() then
+		return Enum.ProductPurchaseDecision.PurchaseGranted
+	end
+	local ok, saved = pcall(waitForSave, profile, purchaseId)
+	if ok and saved then
+		return Enum.ProductPurchaseDecision.PurchaseGranted
+	end
+	return Enum.ProductPurchaseDecision.NotProcessedYet
+end
+
+local function simulatePurchase(player: Player, productKey: any)
+	if not RunService:IsStudio() then
+		return
+	end
+	if not simulateLimiter:allow(player, os.clock()) then
+		return
+	end
+	if type(productKey) ~= "string" then
+		return
+	end
+	local product = Config.devProductsById[productKey]
+	local profile = DataService.getProfile(player)
+	if product == nil or profile == nil or not profile:IsActive() then
+		return
+	end
+	local purchaseId = `studio-{HttpService:GenerateGUID(false)}`
+	local outcome = Receipts.apply(
+		profile.Data,
+		purchaseId,
+		product.productId,
+		Config.DevProducts,
+		os.time(),
+		OPTIONS
+	)
+	if outcome == "granted" then
+		Remotes.push(player, `[Studio] {grantedMessage(product)}`)
+	end
+end
+
+function ReceiptService.start()
+	MarketplaceService.ProcessReceipt = processReceipt
+
+	DataService.onPlayerReleasing(function(player)
+		simulateLimiter:forget(player)
+	end)
+
+	if RunService:IsStudio() then
+		Remotes.event("SimulatePurchase").OnServerEvent:Connect(simulatePurchase)
+	end
+end
+
+return ReceiptService

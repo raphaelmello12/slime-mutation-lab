@@ -14,7 +14,10 @@ export type DevProductDef = {
 	displayName: string,
 	productId: number,
 	grants: { ProductGrant },
+	-- Soma na sorte base enquanto durar. 0 = produto sem sorte.
 	luckBonus: number,
+	-- Duração da sorte em segundos. Comprar de novo soma tempo (teto em Constants).
+	durationSeconds: number,
 }
 
 local DevProducts: { DevProductDef } = {
@@ -24,6 +27,7 @@ local DevProducts: { DevProductDef } = {
 		productId = 1001,
 		grants = { { chargeId = "carga_super", amount = 5 } },
 		luckBonus = 0,
+		durationSeconds = 0,
 	},
 	{
 		id = "pacote_cargas_mestras",
@@ -31,6 +35,7 @@ local DevProducts: { DevProductDef } = {
 		productId = 1002,
 		grants = { { chargeId = "carga_mestra", amount = 3 } },
 		luckBonus = 0,
+		durationSeconds = 0,
 	},
 	{
 		id = "pocao_sorte",
@@ -38,6 +43,7 @@ local DevProducts: { DevProductDef } = {
 		productId = 1003,
 		grants = {},
 		luckBonus = 1,
+		durationSeconds = 15 * 60,
 	},
 }
 

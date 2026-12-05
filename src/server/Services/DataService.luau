@@ -13,6 +13,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config")) :: any
 local Constants = require(Shared:WaitForChild("Constants")) :: any
 local Income = require(Shared:WaitForChild("Income")) :: any
+local ProfileData = require(Shared:WaitForChild("ProfileData")) :: any
 
 local ServerPackages = ServerScriptService:WaitForChild("ServerPackages")
 local ProfileStore = require(ServerPackages:WaitForChild("ProfileStore")) :: any
@@ -53,6 +54,14 @@ local TEMPLATE = {
 	cosmetics = {},
 	shelfSlots = 3,
 	shelf = { "starter", "", "" },
+	-- uids escolhidos para lutar. Vazio = os primeiros do inventário.
+	team = {},
+	-- PurchaseIds já creditados (mais novo primeiro). Ver ReceiptService.
+	purchaseHistory = {},
+	luckBoostUntil = 0,
+	luckBoostBonus = 0,
+	-- Slimes cujo id saiu da config. Ficam guardados, fora do jogo.
+	quarantine = {},
 }
 
 local DataService = {}
@@ -120,6 +129,12 @@ local function onPlayerAdded(player: Player)
 
 	profile:AddUserId(player.UserId)
 	profile:Reconcile()
+	local notes = ProfileData.sanitize(profile.Data, Config, Config.Combat.teamSize)
+	if #notes > 0 then
+		warn(
+			`[Slime Mutation Lab] Perfil de {player.UserId} corrigido: {table.concat(notes, ", ")}`
+		)
+	end
 
 	profile.OnSave:Connect(function()
 		if profile:IsActive() then

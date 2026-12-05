@@ -8,6 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local DataService = require(script.Parent.DataService)
 local RateLimiter = require(script.Parent.RateLimiter)
 local Luck = require(script.Parent.Luck)
+local WorldService = require(script.Parent.WorldService)
 local Remotes = require(script.Parent.Parent.Remotes)
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -19,8 +20,21 @@ local CoopBoss = require(Shared:WaitForChild("CoopBoss")) :: any
 local Drops = require(Shared:WaitForChild("Drops")) :: any
 local Capture = require(Shared:WaitForChild("Capture")) :: any
 local HatchRules = require(Shared:WaitForChild("HatchRules")) :: any
+local Team = require(Shared:WaitForChild("Team")) :: any
 
 local BattleService = {}
+
+local function inPool(encounter: any, slimeId: any): boolean
+	if type(slimeId) ~= "string" or type(encounter.slimePool) ~= "table" then
+		return false
+	end
+	for _, entry in encounter.slimePool do
+		if entry.slimeId == slimeId then
+			return true
+		end
+	end
+	return false
+end
 
 local pending: { [Player]: any } = {}
 local battleLimiter =
@@ -109,12 +123,14 @@ local function applyDrop(data: any, entry: any): string
 	return "Drop desconhecido."
 end
 
-local function startEncounter(player: Player, encounterId: any)
+-- `wild` vem do prompt do slime no mapa (o servidor já sabe qual é e onde estava).
+-- Pelo remote, `wild` é nil e o jogador precisa estar dentro da zona.
+local function startEncounter(player: Player, encounterId: any, wild: any?)
 	if not battleLimiter:allow(player, os.clock()) then
 		Remotes.push(player, "Espere um instante para lutar de novo.")
 		return
 	end
-	if type(encounterId) ~= "string" then
+	if type(encounterId) ~= "string" or #encounterId > 64 then
 		return
 	end
 	local profile = DataService.getProfile(player)
@@ -136,27 +152,38 @@ local function startEncounter(player: Player, encounterId: any)
 		Remotes.push(player, "Você precisa de um slime no laboratório.")
 		return
 	end
+	if wild == nil and not WorldService.isInZone(player, encounter.zoneId) then
+		local zone = Config.zonesById[encounter.zoneId]
+		local zoneName = if zone ~= nil then zone.displayName else encounter.zoneId
+		Remotes.push(player, `Vá até a {zoneName} para lutar.`)
+		return
+	end
 
 	local seed = Random.new():NextInteger(1, 2147483646)
 	local enemyTeam = {}
 	local wildSlimeId = nil
 	if encounter.kind == "wild" then
-		local rng = RNG.makeStream(seed)
-		local pool = {}
-		for _, entry in encounter.slimePool do
-			table.insert(pool, {
-				id = entry.slimeId,
-				weight = entry.weight,
-				luckExponent = 0,
-			})
+		if wild ~= nil and inPool(encounter, wild.slimeId) then
+			wildSlimeId = wild.slimeId
+		else
+			local rng = RNG.makeStream(seed)
+			local pool = {}
+			for _, entry in encounter.slimePool do
+				table.insert(pool, {
+					id = entry.slimeId,
+					weight = entry.weight,
+					luckExponent = 0,
+				})
+			end
+			wildSlimeId = RNG.roll(pool, 1, rng)
 		end
-		wildSlimeId = RNG.roll(pool, 1, rng)
 		table.insert(enemyTeam, Battle.wildFighter(wildSlimeId, encounter.level, Config))
 	else
 		table.insert(enemyTeam, Battle.bossFighter(encounter))
 	end
 
-	local party = Battle.teamFromInventory(data.inventory, Config)
+	local fighters = Team.resolve(data.inventory, data.team, Config.Combat.teamSize)
+	local party = Battle.teamFromInventory(fighters, Config)
 	local result = CoopBoss.resolve({ party }, enemyTeam, seed, Config)
 	if result.status == "not_implemented" then
 		Remotes.push(player, result.message)
@@ -181,13 +208,15 @@ local function startEncounter(player: Player, encounterId: any)
 
 	if encounter.kind == "wild" and wildSlimeId ~= nil then
 		local definition = Config.slimesById[wildSlimeId]
+		local at = if wild ~= nil and typeof(wild.position) == "Vector3" then wild.position else nil
 		pending[player] = {
 			slimeId = wildSlimeId,
 			level = encounter.level,
 			hpFraction = result.captureHpFraction,
 			rarityId = definition.rarityId,
+			position = if at ~= nil then { at.X, at.Y, at.Z } else nil,
 		}
-		note ..= `Vitória. {definition.displayName} está fraco — aspire com a pistola. `
+		note ..= `Vitória! {definition.displayName} está fraco: aspire com a pistola. `
 	else
 		note ..= "Vitória. "
 	end
@@ -253,7 +282,7 @@ local function attemptCapture(player: Player, chargeId: any)
 
 	if not success then
 		local percent = math.floor(shown * 1000 + 0.5) / 10
-		Remotes.push(player, `O slime escapou do frasco ({percent}%).`)
+		Remotes.push(player, `O slime escapou do frasco (chance era {percent}%). Tente de novo.`)
 		return
 	end
 
@@ -268,12 +297,15 @@ local function attemptCapture(player: Player, chargeId: any)
 		inFlask = true,
 	})
 	pending[player] = nil
-	local auraNote = if auraId ~= "" then ` Aura {auraId}.` else ""
-	Remotes.push(player, `Aspirado para um frasco.{auraNote}`)
+	local definition = Config.slimesById[target.slimeId]
+	local aura = Config.aurasById[auraId]
+	local auraNote = if aura ~= nil then ` Ele brilha com a aura {aura.displayName}!` else ""
+	Remotes.push(player, `{definition.displayName} foi aspirado para um frasco.{auraNote}`)
 end
 
 local function buyCharge(player: Player, chargeId: any)
 	if not shopLimiter:allow(player, os.clock()) then
+		Remotes.push(player, "Calma! Espere um instante.")
 		return
 	end
 	if type(chargeId) ~= "string" then
@@ -298,10 +330,15 @@ local function buyCharge(player: Player, chargeId: any)
 	Remotes.push(player, `Carga carregada: {charge.displayName}.`)
 end
 
+function BattleService.fightWild(player: Player, encounterId: string, slimeId: string, at: Vector3)
+	startEncounter(player, encounterId, { slimeId = slimeId, position = at })
+end
+
 function BattleService.start()
 	Remotes.setPendingProvider(function(player)
 		return pending[player]
 	end)
+	WorldService.setWildHandler(BattleService.fightWild)
 
 	DataService.onPlayerReleasing(function(player)
 		pending[player] = nil

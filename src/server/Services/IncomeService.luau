@@ -12,6 +12,19 @@ local Income = require(Shared:WaitForChild("Income")) :: any
 
 local IncomeService = {}
 
+local function tick(player: Player, profile: any)
+	local data = profile.Data
+	local rate = Income.perSecond(data.inventory, Config.slimesById, Config.mutationsById)
+	local whole, remainder =
+		Income.grant(data.coinRemainder or 0, rate, Constants.INCOME_TICK_SECONDS)
+	data.coinRemainder = remainder
+	data.lastSeen = os.time()
+	if whole > 0 then
+		data.coins += whole
+		Remotes.pushCoins(player)
+	end
+end
+
 function IncomeService.start()
 	task.spawn(function()
 		while true do
@@ -20,16 +33,10 @@ function IncomeService.start()
 				local player = entry.player
 				local profile = entry.profile
 				if player.Parent ~= nil and profile:IsActive() then
-					local data = profile.Data
-					local rate =
-						Income.perSecond(data.inventory, Config.slimesById, Config.mutationsById)
-					local whole, remainder =
-						Income.grant(data.coinRemainder or 0, rate, Constants.INCOME_TICK_SECONDS)
-					data.coinRemainder = remainder
-					data.lastSeen = os.time()
-					if whole > 0 then
-						data.coins += whole
-						Remotes.push(player, nil)
+					-- Um perfil estranho não pode parar a renda do servidor inteiro.
+					local ok, err = pcall(tick, player, profile)
+					if not ok then
+						warn(`[Slime Mutation Lab] Renda falhou para {player.UserId}: {err}`)
 					end
 				end
 			end

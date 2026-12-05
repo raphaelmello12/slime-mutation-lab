@@ -126,7 +126,8 @@ local function hatch(player: Player, eggId: any)
 		level = 1,
 		obtainedAt = os.time(),
 		auraId = "",
-		inFlask = false,
+		-- Todo slime do laboratório vive num frasco, então o chocado também pode ir à prateleira.
+		inFlask = true,
 	})
 	data.stats.hatches += 1
 	Remotes.push(player, describe(result))

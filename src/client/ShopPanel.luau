@@ -1,0 +1,162 @@
+--!strict
+
+-- Painel Loja: cargas (moeda), pacotes (Robux, ids placeholder), pistola e prateleira.
+
+local Ui = require(script.Parent:WaitForChild("Ui")) :: any
+
+local ShopPanel = {}
+
+local function section(body: Instance, title: string, order: number)
+	local label = Ui.label(body, title, 15, Ui.COLORS.muted)
+	label.Font = Enum.Font.GothamBold
+	label.LayoutOrder = order
+end
+
+local function chargeCard(body: Instance, charge: any, order: number, actions: any)
+	local card = Ui.card(body, tostring(charge.id), order)
+	local chargeId = tostring(charge.id)
+	local selected = actions.getSelectedCharge() == chargeId
+	local titleText = `{tostring(charge.displayName)} · você tem {charge.owned or 0}`
+	local title = Ui.label(card, titleText, 15)
+	title.Font = Enum.Font.GothamBold
+	title.LayoutOrder = 1
+
+	local multiplier = Ui.formatRate(tonumber(charge.multiplier) or 1)
+	local lines = { `Chance de captura x{multiplier}.` }
+	if type(charge.auraName) == "string" and charge.auraName ~= "" then
+		local auraName = charge.auraName
+		table.insert(lines, `Grava a aura {auraName} no slime capturado.`)
+		table.insert(lines, "A aura é só visual: não muda Poder nem renda.")
+	end
+	if chargeId == "carga_super" then
+		table.insert(lines, "Também cai do Guardião da Caverna.")
+	end
+	Ui.paragraph(card, table.concat(lines, " "), 13, Ui.COLORS.muted).LayoutOrder = 2
+
+	local row = Ui.row(card, 3, 32)
+	local half = UDim2.new(0.5, -3, 1, 0)
+	local selectText = if selected then "Na pistola" else "Usar na pistola"
+	local selectKind = if selected then "primary" else "normal"
+	Ui.button(row, selectText, selectKind, half, function()
+		actions.selectCharge(chargeId)
+	end)
+	local softCost = tonumber(charge.softCost) or 0
+	if softCost > 0 then
+		Ui.button(row, `Comprar 1 por {Ui.formatCoins(softCost)}`, "normal", half, function()
+			actions.buyCharge(chargeId)
+		end)
+	end
+end
+
+local function productCard(body: Instance, product: any, order: number, state: any, actions: any)
+	local card = Ui.card(body, tostring(product.id), order)
+	local title = Ui.label(card, tostring(product.displayName), 15)
+	title.Font = Enum.Font.GothamBold
+	title.LayoutOrder = 1
+	Ui.paragraph(card, tostring(product.description), 13, Ui.COLORS.muted).LayoutOrder = 2
+
+	local row = Ui.row(card, 3, 32)
+	local half = UDim2.new(0.5, -3, 1, 0)
+	local productId = tonumber(product.productId) or 0
+	Ui.button(row, "Comprar (Robux)", "premium", half, function()
+		actions.buyProduct(productId)
+	end)
+	if state.isStudio == true then
+		local productKey = tostring(product.id)
+		Ui.button(row, "Simular (Studio)", "normal", half, function()
+			actions.simulate(productKey)
+		end)
+	end
+end
+
+function ShopPanel.render(body: Instance, state: any, actions: any)
+	local order = 0
+	local function nextOrder(): number
+		order += 1
+		return order
+	end
+
+	section(body, "Cargas de Contenção", nextOrder())
+	if type(state.charges) == "table" then
+		for _, charge in state.charges do
+			if type(charge) == "table" then
+				chargeCard(body, charge, nextOrder(), actions)
+			end
+		end
+	end
+
+	section(body, "Pistola de Vácuo e prateleira", nextOrder())
+	local tools = Ui.card(body, "Ferramentas", nextOrder())
+	local gunLevel = tonumber(state.gunLevel) or 1
+	local gunMax = tonumber(state.gunMaxLevel) or gunLevel
+	local bonus = math.floor(((tonumber(state.gunBonus) or 1) - 1) * 100 + 0.5)
+	local gunLine = `Pistola nível {gunLevel}/{gunMax}: +{bonus}% na chance de captura.`
+	Ui.paragraph(tools, gunLine, 14).LayoutOrder = 1
+	local gunCost = tonumber(state.gunUpgradeCost) or 0
+	local gunRow = Ui.row(tools, 2, 32)
+	if gunCost > 0 then
+		local nextBonus = math.floor(((tonumber(state.gunNextBonus) or 1) - 1) * 100 + 0.5)
+		local text = `Melhorar (+{nextBonus}%) por {Ui.formatCoins(gunCost)}`
+		Ui.button(gunRow, text, "normal", UDim2.fromScale(1, 1), function()
+			actions.upgradeGun()
+		end)
+	else
+		Ui.button(gunRow, "Pistola no máximo", "disabled", UDim2.fromScale(1, 1), function() end)
+	end
+
+	local shelfLine = `Prateleira: {tostring(state.shelfSlots)}/{tostring(state.shelfMax)} frascos.`
+	Ui.paragraph(tools, shelfLine, 14).LayoutOrder = 3
+	local shelfCost = tonumber(state.shelfUpgradeCost) or 0
+	local shelfRow = Ui.row(tools, 4, 32)
+	if shelfCost > 0 then
+		local text = `Ampliar prateleira por {Ui.formatCoins(shelfCost)}`
+		Ui.button(shelfRow, text, "normal", UDim2.fromScale(1, 1), function()
+			actions.upgradeShelf()
+		end)
+	else
+		Ui.button(
+			shelfRow,
+			"Prateleira no máximo",
+			"disabled",
+			UDim2.fromScale(1, 1),
+			function() end
+		)
+	end
+
+	section(body, "Pacotes (Robux)", nextOrder())
+	local note = Ui.card(body, "Aviso", nextOrder())
+	local boost = tonumber(state.luckBoostSeconds) or 0
+	if boost > 0 then
+		local luck = Ui.formatRate(tonumber(state.luck) or 1)
+		local text = `Sorte ativa: x{luck} por mais {Ui.formatDuration(boost)}.`
+		Ui.paragraph(note, text, 14, Ui.COLORS.accent).LayoutOrder = 1
+	end
+	Ui.paragraph(
+		note,
+		"Pacotes só aceleram: tudo também se consegue jogando, e a aura é só visual. "
+			.. "A sorte aumenta Épico ou melhor, mutações, drops e captura; as chances "
+			.. "mostradas nos Ovos já incluem a sorte ativa.",
+		12,
+		Ui.COLORS.muted
+	).LayoutOrder =
+		2
+	if state.isStudio == true then
+		Ui.paragraph(
+			note,
+			'Studio: os productId são placeholders (1001-1003), então "Comprar" não abre '
+				.. 'uma compra real. Use "Simular" para testar o mesmo crédito do servidor.',
+			12,
+			Ui.COLORS.warn
+		).LayoutOrder =
+			3
+	end
+	if type(state.products) == "table" then
+		for _, product in state.products do
+			if type(product) == "table" then
+				productCard(body, product, nextOrder(), state, actions)
+			end
+		end
+	end
+end
+
+return ShopPanel

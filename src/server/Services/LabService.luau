@@ -1,23 +1,32 @@
 --!strict
 
--- Pistola de Vácuo (Tool) e prateleira de frascos. O cliente não escolhe o nível.
+-- Pistola de Vácuo (Tool), prateleira de frascos, time e liberar.
+-- O cliente só manda slot e uid; nível, custo e regras ficam aqui.
 
-local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local DataService = require(script.Parent.DataService)
+local RateLimiter = require(script.Parent.RateLimiter)
 local Remotes = require(script.Parent.Parent.Remotes)
-local Shelf = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Shelf"))
-local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config")) :: any
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared:WaitForChild("Config")) :: any
+local Constants = require(Shared:WaitForChild("Constants")) :: any
+local Shelf = require(Shared:WaitForChild("Shelf")) :: any
+local Team = require(Shared:WaitForChild("Team")) :: any
+local Inventory = require(Shared:WaitForChild("Inventory")) :: any
 
 local GUN_NAME = "Pistola de Vácuo"
+local MAX_UID_LENGTH = 80
 
 local LabService = {}
+
+local labLimiter = RateLimiter.new(Constants.LAB_RATE_LIMIT, Constants.LAB_RATE_WINDOW_SECONDS)
 
 local function buildGun(): Tool
 	local tool = Instance.new("Tool")
 	tool.Name = GUN_NAME
-	tool.ToolTip = "Aspira um slime enfraquecido para um frasco. Use uma Carga de Contenção."
+	tool.ToolTip = "Aspira um slime enfraquecido para um frasco. Gasta uma Carga de Contenção."
 	tool.CanBeDropped = false
 	tool.RequiresHandle = true
 
@@ -45,143 +54,160 @@ local function buildGun(): Tool
 	return tool
 end
 
+-- StarterGear devolve a pistola a cada respawn. A mochila só recebe agora
+-- se o personagem já existe; antes do spawn o Roblox copia da StarterGear sozinho.
 local function giveGun(player: Player)
-	local function place(container: Instance?)
-		if container == nil or container:FindFirstChild(GUN_NAME) ~= nil then
-			return
-		end
-		buildGun().Parent = container
+	local gear = player:FindFirstChild("StarterGear")
+	if gear ~= nil and gear:FindFirstChild(GUN_NAME) == nil then
+		buildGun().Parent = gear
 	end
-	place(player:FindFirstChild("Backpack"))
-	place(player:FindFirstChild("StarterGear"))
-end
-
-local function ensureShelf(data: any)
-	if type(data.shelf) ~= "table" then
-		data.shelf = {}
-	end
-	local slots = data.shelfSlots
-	if type(slots) ~= "number" then
-		slots = Config.Showcase.baseSlots
-		data.shelfSlots = slots
-	end
-	while #data.shelf < slots do
-		table.insert(data.shelf, "")
-	end
-end
-
-local function onCharacter(player: Player)
-	local backpack = player:WaitForChild("Backpack", 10)
-	if backpack == nil then
+	local character = player.Character
+	local backpack = player:FindFirstChild("Backpack")
+	if character == nil or backpack == nil then
 		return
 	end
-	giveGun(player)
+	if backpack:FindFirstChild(GUN_NAME) == nil and character:FindFirstChild(GUN_NAME) == nil then
+		buildGun().Parent = backpack
+	end
+end
+
+local function activeData(player: Player): any?
+	if not labLimiter:allow(player, os.clock()) then
+		Remotes.push(player, "Calma! Espere um instante.")
+		return nil
+	end
+	local profile = DataService.getProfile(player)
+	if profile == nil or not profile:IsActive() then
+		return nil
+	end
+	return profile.Data
+end
+
+local function displayName(slime: any): string
+	local definition = if slime ~= nil then Config.slimesById[slime.slimeId] else nil
+	return if definition ~= nil then definition.displayName else "Slime"
+end
+
+local function upgradeGun(player: Player)
+	local data = activeData(player)
+	if data == nil then
+		return
+	end
+	local level = if type(data.gunLevel) == "number" then data.gunLevel else Config.Gun.startLevel
+	if level >= Config.Gun.maxLevel then
+		Remotes.push(player, "A pistola já está no nível máximo.")
+		return
+	end
+	local cost = Shelf.gunUpgradeCost(level, Config.Gun)
+	if data.coins < cost then
+		Remotes.push(player, "Moedas insuficientes para melhorar a pistola.")
+		return
+	end
+	data.coins -= cost
+	data.gunLevel = level + 1
+	Remotes.push(player, `Pistola de Vácuo nível {data.gunLevel}.`)
+end
+
+local function upgradeShelf(player: Player)
+	local data = activeData(player)
+	if data == nil then
+		return
+	end
+	if data.shelfSlots >= Config.Showcase.maxSlots then
+		Remotes.push(player, "A prateleira já está no máximo.")
+		return
+	end
+	local cost = Shelf.upgradeCost(data.shelfSlots, Config.Showcase)
+	if data.coins < cost then
+		Remotes.push(player, "Moedas insuficientes para ampliar a prateleira.")
+		return
+	end
+	data.coins -= cost
+	data.shelfSlots += 1
+	table.insert(data.shelf, "")
+	Remotes.push(player, `Prateleira com {data.shelfSlots} frascos.`)
+end
+
+local SHELF_DENIAL: { [string]: string } = {
+	bad_slot = "Esse lugar da prateleira não existe.",
+	missing = "Esse slime não está no laboratório.",
+	not_in_flask = "Só slimes num frasco podem ir para a prateleira.",
+	duplicate = "Esse frasco já está exposto.",
+}
+
+local function setShelf(player: Player, slotIndex: any, uid: any)
+	if type(slotIndex) ~= "number" or type(uid) ~= "string" or #uid > MAX_UID_LENGTH then
+		return
+	end
+	local data = activeData(player)
+	if data == nil then
+		return
+	end
+	local denial = Shelf.deny(data, slotIndex, uid)
+	if denial ~= nil then
+		Remotes.push(player, SHELF_DENIAL[denial] or "Não foi possível mexer na prateleira.")
+		return
+	end
+	data.shelf[slotIndex] = uid
+	Remotes.push(player, if uid == "" then "Frasco guardado." else "Frasco exposto na prateleira.")
+end
+
+local function setTeam(player: Player, uid: any)
+	if type(uid) ~= "string" or #uid > MAX_UID_LENGTH then
+		return
+	end
+	local data = activeData(player)
+	if data == nil then
+		return
+	end
+	local size = Config.Combat.teamSize
+	local denial, added = Team.toggle(data, uid, size)
+	if denial == "full" then
+		Remotes.push(player, `O time já tem {size} slimes. Tire um antes.`)
+		return
+	end
+	if denial ~= nil then
+		Remotes.push(player, "Esse slime não está no laboratório.")
+		return
+	end
+	local slime = data.inventory[Inventory.indexOf(data.inventory, uid) or 0]
+	local name = displayName(slime)
+	Remotes.push(player, if added then `{name} entrou no time.` else `{name} saiu do time.`)
+end
+
+local function releaseSlime(player: Player, uid: any)
+	if type(uid) ~= "string" or #uid > MAX_UID_LENGTH then
+		return
+	end
+	local data = activeData(player)
+	if data == nil then
+		return
+	end
+	local denial, removed = Inventory.release(data, uid)
+	if denial == "last_slime" then
+		Remotes.push(player, "Você precisa manter pelo menos um slime.")
+		return
+	end
+	if denial ~= nil then
+		Remotes.push(player, "Esse slime não está no laboratório.")
+		return
+	end
+	Remotes.push(player, `{displayName(removed)} foi liberado na natureza.`)
 end
 
 function LabService.start()
-	local function arm(player: Player)
-		player.CharacterAdded:Connect(function()
-			onCharacter(player)
-		end)
-		if player.Character ~= nil then
-			task.spawn(onCharacter, player)
-		end
-	end
-
-	Players.PlayerAdded:Connect(arm)
-	for _, player in Players:GetPlayers() do
-		arm(player)
-	end
-
 	DataService.onPlayerReady(function(player)
-		local profile = DataService.getProfile(player)
-		if profile ~= nil then
-			ensureShelf(profile.Data)
-		end
 		giveGun(player)
 	end)
-
-	Remotes.event("UpgradeGun").OnServerEvent:Connect(function(player: Player)
-		local profile = DataService.getProfile(player)
-		if profile == nil or not profile:IsActive() then
-			return
-		end
-		local data = profile.Data
-		local level = if type(data.gunLevel) == "number"
-			then data.gunLevel
-			else Config.Gun.startLevel
-		if level >= Config.Gun.maxLevel then
-			Remotes.push(player, "A pistola já está no nível máximo.")
-			return
-		end
-		local cost = Shelf.gunUpgradeCost(level, Config.Gun)
-		if data.coins < cost then
-			Remotes.push(player, "Moedas insuficientes para melhorar a pistola.")
-			return
-		end
-		data.coins -= cost
-		data.gunLevel = level + 1
-		Remotes.push(player, `Pistola de Vácuo nível {data.gunLevel}.`)
+	DataService.onPlayerReleasing(function(player)
+		labLimiter:forget(player)
 	end)
 
-	Remotes.event("UpgradeShelf").OnServerEvent:Connect(function(player: Player)
-		local profile = DataService.getProfile(player)
-		if profile == nil or not profile:IsActive() then
-			return
-		end
-		local data = profile.Data
-		ensureShelf(data)
-		if data.shelfSlots >= Config.Showcase.maxSlots then
-			Remotes.push(player, "A prateleira já está no máximo.")
-			return
-		end
-		local cost = Shelf.upgradeCost(data.shelfSlots, Config.Showcase)
-		if data.coins < cost then
-			Remotes.push(player, "Moedas insuficientes para ampliar a prateleira.")
-			return
-		end
-		data.coins -= cost
-		data.shelfSlots += 1
-		table.insert(data.shelf, "")
-		Remotes.push(player, `Prateleira com {data.shelfSlots} frascos.`)
-	end)
-
-	Remotes.event("SetShelf").OnServerEvent
-		:Connect(function(player: Player, slotIndex: any, uid: any)
-			if type(slotIndex) ~= "number" or type(uid) ~= "string" or #uid > 80 then
-				return
-			end
-			local profile = DataService.getProfile(player)
-			if profile == nil or not profile:IsActive() then
-				return
-			end
-			local data = profile.Data
-			ensureShelf(data)
-			local denial = Shelf.deny(data, slotIndex, uid)
-			if denial == "bad_slot" then
-				Remotes.push(player, "Esse lugar da prateleira não existe.")
-				return
-			end
-			if denial == "missing" then
-				Remotes.push(player, "Esse slime não está no laboratório.")
-				return
-			end
-			if denial == "not_in_flask" then
-				Remotes.push(player, "Só slimes num frasco podem ir para a prateleira.")
-				return
-			end
-			if denial == "duplicate" then
-				Remotes.push(player, "Esse frasco já está exposto.")
-				return
-			end
-			data.shelf[slotIndex] = uid
-			Remotes.push(
-				player,
-				if uid == ""
-					then "Frasco retirado da prateleira."
-					else "Frasco colocado na prateleira."
-			)
-		end)
+	Remotes.event("UpgradeGun").OnServerEvent:Connect(upgradeGun)
+	Remotes.event("UpgradeShelf").OnServerEvent:Connect(upgradeShelf)
+	Remotes.event("SetShelf").OnServerEvent:Connect(setShelf)
+	Remotes.event("SetTeam").OnServerEvent:Connect(setTeam)
+	Remotes.event("ReleaseSlime").OnServerEvent:Connect(releaseSlime)
 end
 
 return LabService

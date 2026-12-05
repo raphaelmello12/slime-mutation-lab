@@ -234,7 +234,22 @@ function ValidateConfig.collect(config: any): { string }
 	end
 
 	if type(config.DevProducts) == "table" then
+		local productIds: { [number]: boolean } = {}
 		for _, product in config.DevProducts do
+			if not isPositiveNumber(product.productId) then
+				problem(problems, `Produto "{product.id}" precisa de productId > 0`)
+			elseif productIds[product.productId] then
+				problem(problems, `Produto "{product.id}" repete o productId {product.productId}`)
+			else
+				productIds[product.productId] = true
+			end
+			if
+				type(product.luckBonus) == "number"
+				and product.luckBonus > 0
+				and not isPositiveNumber(product.durationSeconds)
+			then
+				problem(problems, `Produto "{product.id}" dá sorte sem durationSeconds`)
+			end
 			for _, grant in product.grants do
 				if config.chargesById[grant.chargeId] == nil then
 					problem(problems, `Produto "{product.id}" entrega carga desconhecida`)

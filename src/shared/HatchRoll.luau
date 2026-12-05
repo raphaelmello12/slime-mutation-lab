@@ -115,6 +115,41 @@ function HatchRoll.prepare(
 	}
 end
 
+export type SlimeOdds = {
+	id: string,
+	probability: number,
+}
+
+export type RarityOdds = {
+	id: string,
+	probability: number,
+	slimes: { SlimeOdds },
+}
+
+-- Chance exibida na loja: raridade com a sorte atual e slime dentro da raridade.
+-- Não inclui pity (a pity só garante o piso, nunca baixa a chance mostrada).
+function HatchRoll.odds(prepared: PreparedEgg, luck: number): { RarityOdds }
+	local result: { RarityOdds } = {}
+	for _, rarity in RNG.probabilities(prepared.rarityEntries, luck) do
+		local slimes: { SlimeOdds } = {}
+		local pool = prepared.slimePools[rarity.id]
+		if pool ~= nil then
+			for _, slime in RNG.probabilities(pool, 1) do
+				table.insert(slimes, {
+					id = slime.id,
+					probability = rarity.probability * slime.probability,
+				})
+			end
+		end
+		table.insert(result, {
+			id = rarity.id,
+			probability = rarity.probability,
+			slimes = slimes,
+		})
+	end
+	return result
+end
+
 local function entriesAtLeast(entries: { WeightedEntry }, minOrder: number): { WeightedEntry }
 	local eligible: { WeightedEntry } = {}
 	for _, entry in entries do

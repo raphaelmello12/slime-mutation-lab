@@ -398,6 +398,9 @@ end)
 local extra = require("./extra_tests")
 extra(test, eq, close, config)
 
+local mvp = require("./mvp_tests")
+mvp(test, eq, close, config)
+
 test("simulação de 200000 chocas", function()
 	local report = Odds.simulate(200000, 2)
 	print(table.concat(report.lines, "\n"))
