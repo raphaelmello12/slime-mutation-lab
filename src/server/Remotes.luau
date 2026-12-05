@@ -15,8 +15,11 @@ local Income = require(Shared:WaitForChild("Income")) :: any
 local Team = require(Shared:WaitForChild("Team")) :: any
 local CosmeticRules = require(Shared:WaitForChild("CosmeticRules")) :: any
 local Passes = require(Shared:WaitForChild("Passes")) :: any
+local Rewards = require(Shared:WaitForChild("Rewards")) :: any
 
 local Remotes = {}
+
+local groupRewardText = Rewards.describe(Config, Config.Monetization.group.reward)
 
 local stateEvent: RemoteEvent? = nil
 local battleEvent: RemoteEvent? = nil
@@ -128,6 +131,9 @@ function Remotes.push(player: Player, message: string?)
 			luckBoostSeconds = Luck.boostSeconds(player),
 			flaskMult = EventService.flaskMult(),
 			breedingMods = EventService.breedingMods(),
+			serverLuckSeconds = Luck.serverSeconds(),
+			serverLuckBy = ReplicatedStorage:GetAttribute("SorteServidorDe") or "",
+			groupRewardText = groupRewardText,
 		}),
 	})
 end
@@ -147,7 +153,8 @@ function Remotes.pushCoins(player: Player)
 	event:FireClient(player, {
 		coinsOnly = true,
 		coins = data.coins,
-		incomePerSecond = Income.shelfPerSecond(data, Config, EventService.flaskMult()),
+		incomePerSecond = Income.shelfPerSecond(data, Config, EventService.flaskMult())
+			* Passes.coinMultiplier(data, Config),
 		luckBoostSeconds = Luck.boostSeconds(player),
 	})
 end
@@ -194,12 +201,17 @@ function Remotes.start()
 	ensureEvent(folder, "Incubator")
 	ensureEvent(folder, "TradeAction")
 	tradeEvent = ensureEvent(folder, "TradeState")
-	-- Só existe no Studio: credita um produto sem Robux para testar a loja.
-	local simulate = folder:FindFirstChild("SimulatePurchase")
-	if RunService:IsStudio() then
-		ensureEvent(folder, "SimulatePurchase")
-	elseif simulate ~= nil then
-		simulate:Destroy()
+	-- Rodada 6.
+	ensureEvent(folder, "Rewards")
+	ensureEvent(folder, "Train")
+	-- Só existem no Studio: creditam produto/gamepass sem Robux para testar a loja.
+	for _, name in { "SimulatePurchase", "SimulatePass" } do
+		local simulate = folder:FindFirstChild(name)
+		if RunService:IsStudio() then
+			ensureEvent(folder, name)
+		elseif simulate ~= nil then
+			simulate:Destroy()
+		end
 	end
 	stateEvent = ensureEvent(folder, "State")
 end

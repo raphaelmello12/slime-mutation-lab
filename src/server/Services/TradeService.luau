@@ -26,12 +26,14 @@ local RateLimiter = require(script.Parent.RateLimiter)
 local TextFilter = require(script.Parent.TextFilter)
 local WorldService = require(script.Parent.WorldService)
 local Remotes = require(script.Parent.Parent.Remotes)
+local Progress = require(script.Parent.Progress)
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config")) :: any
 local Trade = require(Shared:WaitForChild("Trade")) :: any
 local Nickname = require(Shared:WaitForChild("Nickname")) :: any
 local CosmeticRules = require(Shared:WaitForChild("CosmeticRules")) :: any
+local Potential = require(Shared:WaitForChild("Potential")) :: any
 local WorldLayout = require(Shared:WaitForChild("WorldLayout")) :: any
 
 local TradeService = {}
@@ -126,6 +128,11 @@ local function slimeRow(data: any, slime: any, now: number): any
 		mutant = definition ~= nil and definition.mutant == true,
 		lockLeft = Trade.lockLeft(slime, now),
 		visual = CosmeticRules.visual(slime, data, Config),
+		-- Rodada 6: IVs reais (lidos do perfil no servidor, nunca do cliente).
+		ivs = Potential.of(slime),
+		grade = Potential.grade(Config, Potential.of(slime)),
+		gradeColor = Config.Potential.gradeColors[Potential.grade(Config, Potential.of(slime))]
+			or { 255, 255, 255 },
 	}
 end
 
@@ -298,6 +305,9 @@ local function tryExecute(session: Session, version: number)
 		end)
 	end
 	saveGlobalLog(record)
+	for _, who in { playerA, playerB } do
+		Progress.record(who, "trade", {})
+	end
 	closeSession(session, "Troca concluída!")
 	Remotes.push(playerA, `Troca com {playerB.DisplayName} concluída!`)
 	Remotes.push(playerB, `Troca com {playerA.DisplayName} concluída!`)

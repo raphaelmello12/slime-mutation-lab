@@ -17,6 +17,7 @@ local Receipts = require("../src/shared/Receipts")
 local ProfileData = require("../src/shared/ProfileData")
 local Fusion = require("../src/shared/Fusion")
 local Breeding = require("../src/shared/Breeding")
+local TrainerRules = require("../src/shared/TrainerRules")
 
 local function slime(uid: string, slimeId: string, extra: any?): any
 	local s = {
@@ -655,5 +656,47 @@ return function(test: any, eq: any, close: any, config: any)
 		local denial, child = Breeding.collect(breed, config, 10 ^ 9, fixed(0.99), "c1")
 		eq(denial, nil, "coletou")
 		eq(child.ivs.hp, 100, "herança passou de 90 e chegou a 100")
+	end)
+	test("treinadores: corrente de insígnias, revanche e recompensa", function()
+		local first = config.Trainers[1]
+		local second
+		for _, trainer in config.Trainers do
+			if trainer.requires == first.id then
+				second = trainer
+			end
+		end
+		local data: any = { coins = 0, charges = {}, inventory = {}, maxSlots = 25 }
+		eq(TrainerRules.deny(data, config, "nao_existe", 0), "unknown", "desconhecido")
+		eq(TrainerRules.deny(data, config, second.id, 0), "locked", "falta a insígnia anterior")
+		eq(TrainerRules.deny(data, config, first.id, 0), nil, "primeiro liberado")
+		TrainerRules.started(data, first.id, 100)
+		local isFirst, _, coins = TrainerRules.win(data, config, first, 100)
+		eq(isFirst, true, "primeira vitória")
+		eq(coins, first.firstReward.coins or 0, "prêmio da 1ª vitória")
+		eq(TrainerRules.beaten(data, first.id), true, "vencido")
+		eq(TrainerRules.deny(data, config, second.id, 100), nil, "segundo liberado")
+		local denial, wait = TrainerRules.deny(data, config, first.id, 100)
+		eq(denial, "cooldown", "revanche espera")
+		eq(wait, first.rematchCooldown, "tempo de revanche")
+		local again = TrainerRules.win(data, config, first, 100 + first.rematchCooldown)
+		eq(again, false, "revanche não é primeira")
+		local rows = TrainerRules.rows(data, config, 100)
+		eq(#rows, #config.Trainers, "uma linha por treinador")
+		eq(rows[1].beaten, true, "linha marca vencido")
+	end)
+
+	test("missões: linhas do painel com progresso e login", function()
+		local now = 20000 * 86400 + 3600
+		local data: any = { coins = 0, charges = {} }
+		Quests.ensure(data, config, now, fixed(0.1))
+		local rows = Quests.rows(data, config, now)
+		eq(#rows.daily.list, config.Missions.dailyCount, "diárias")
+		eq(#rows.weekly.list, config.Missions.weeklyCount, "semanais")
+		eq(rows.daily.secondsLeft, 86400 - 3600, "reset 00:00 UTC")
+		eq(rows.daily.rerollCost, 0, "1º reroll grátis")
+		eq(#rows.login.days, 7, "trilha de 7 dias")
+		eq(rows.login.claimedToday, false, "login ainda não dado")
+		Quests.login(data, config, now)
+		eq(Quests.rows(data, config, now).login.claimedToday, true, "login dado")
 	end)
 end

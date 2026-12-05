@@ -540,6 +540,16 @@ function Battle.enemyHpFraction(sim: any): number
 	return math.clamp(unit.hp / unit.maxHp, 0, 1)
 end
 
+-- HP somado de um lado (time do treinador), de 0 a 1.
+function Battle.teamHpFraction(units: { any }): number
+	local hp, maxHp = 0, 0
+	for _, unit in units do
+		hp += math.max(0, unit.hp)
+		maxHp += unit.maxHp
+	end
+	return if maxHp > 0 then math.clamp(hp / maxHp, 0, 1) else 0
+end
+
 -- Cópia leve para a UI.
 function Battle.view(sim: any): any
 	local function side(units: { any }): { any }

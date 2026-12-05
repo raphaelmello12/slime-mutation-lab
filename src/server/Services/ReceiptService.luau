@@ -1,7 +1,7 @@
 --!strict
 
 -- MarketplaceService.ProcessReceipt dos Developer Products de Config/DevProducts.
--- Os productId (1001, 1002, 1003) são placeholders: troque pelos do Creator Dashboard.
+-- productId 0 = placeholder (ainda não criado no Creator Hub; ver NOTES-RODADA-6.md).
 --
 -- Fluxo idempotente:
 -- 1. Espera o perfil do jogador (sessão do ProfileStore) neste servidor.
@@ -17,7 +17,9 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local Analytics = require(script.Parent.Analytics)
 local DataService = require(script.Parent.DataService)
+local Luck = require(script.Parent.Luck)
 local RateLimiter = require(script.Parent.RateLimiter)
 local Remotes = require(script.Parent.Parent.Remotes)
 
@@ -38,15 +40,51 @@ local simulateLimiter = RateLimiter.new(2, 2)
 -- Chamado DEPOIS do recibo confirmado (salvo) quando o produto dá crédito de
 -- fusão: o FusionService roda a fusão pendente. Ligado no init do servidor.
 local fusionHandler: ((Player) -> ())? = nil
+local trainingHandler: ((Player) -> ())? = nil
 
 function ReceiptService.setFusionHandler(handler: (Player) -> ())
 	fusionHandler = handler
 end
 
+-- Rodada 6: Treino Turbo pendente roda depois do recibo salvo.
+function ReceiptService.setTrainingHandler(handler: (Player) -> ())
+	trainingHandler = handler
+end
+
+-- Sorte do Servidor: liga para todos e anuncia o nome de quem comprou.
+local function startServerLuck(player: Player)
+	local seconds = Luck.startServerBoost(player.DisplayName)
+	local minutes = math.ceil(seconds / 60)
+	for _, other in Players:GetPlayers() do
+		Remotes.push(
+			other,
+			`🍀 {player.DisplayName} ativou a Sorte do Servidor! Sorte x{Config.Monetization.serverLuck.multiplier} para todos por {minutes} min.`
+		)
+	end
+end
+
 local function afterConfirmed(player: Player, product: any?)
-	local handler = fusionHandler
-	if handler ~= nil and product ~= nil and type(product.fusionCredit) == "string" then
-		task.defer(handler, player)
+	if product == nil then
+		return
+	end
+	local fusion = fusionHandler
+	if fusion ~= nil and type(product.fusionCredit) == "string" then
+		task.defer(fusion, player)
+	end
+	local training = trainingHandler
+	if training ~= nil and product.trainingCredit == true then
+		task.defer(training, player)
+	end
+	if product.serverLuck == true then
+		startServerLuck(player)
+	end
+	-- Analytics: compra (IAP) e moedas que entraram por ela.
+	local profile = DataService.getProfile(player)
+	if profile ~= nil then
+		Analytics.event(player, "compra_robux", product.robuxLabel or 0, product.id)
+		if type(product.coins) == "number" and product.coins > 0 then
+			Analytics.coinsSource(player, product.coins, profile.Data.coins, "IAP", product.id)
+		end
 	end
 end
 
@@ -156,14 +194,16 @@ local function simulatePurchase(player: Player, productKey: any)
 		return
 	end
 	local purchaseId = `studio-{HttpService:GenerateGUID(false)}`
-	local outcome = Receipts.apply(
-		profile.Data,
-		purchaseId,
-		product.productId,
-		Config.DevProducts,
-		os.time(),
-		OPTIONS
-	)
+	-- applyProduct: funciona mesmo com productId 0 (placeholder antes do Creator Hub).
+	if
+		product.onceOnly == true
+		and type(profile.Data.onceProducts) == "table"
+		and profile.Data.onceProducts[product.id] == true
+	then
+		Remotes.push(player, "[Studio] Oferta única já comprada nesta conta.")
+		return
+	end
+	local outcome = Receipts.applyProduct(profile.Data, purchaseId, product, os.time(), OPTIONS)
 	if outcome == "granted" then
 		Remotes.push(player, `[Studio] {grantedMessage(product)}`)
 		afterConfirmed(player, product)

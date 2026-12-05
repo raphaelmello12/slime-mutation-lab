@@ -26,7 +26,6 @@ local Capture = require("../src/shared/Capture")
 local Drops = require("../src/shared/Drops")
 local Fusion = require("../src/shared/Fusion")
 local HatchRoll = require("../src/shared/HatchRoll")
-local Income = require("../src/shared/Income")
 local Spawning = require("../src/shared/Spawning")
 local RNG = require("../src/shared/RNG")
 
@@ -375,8 +374,8 @@ local function runOnce(
 		end
 		coins -= breeding.cost
 		breeds += 1
-		local chance = if have >= 2 then 1 else 0.5
-		if rng() < chance then
+		local copyChance = if have >= 2 then 1 else 0.5
+		if rng() < copyChance then
 			addCopy()
 		end
 		return true

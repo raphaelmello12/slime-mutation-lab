@@ -11,6 +11,8 @@ local DataService = require(script.Parent.DataService)
 local RateLimiter = require(script.Parent.RateLimiter)
 local Luck = require(script.Parent.Luck)
 local Remotes = require(script.Parent.Parent.Remotes)
+local Progress = require(script.Parent.Progress)
+local Economy = require(script.Parent.Economy)
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config")) :: any
@@ -112,6 +114,7 @@ local function hatch(player: Player, eggId: any)
 		data.eggTokens[egg.id] = tokens - 1
 	else
 		data.coins -= egg.cost
+		Economy.spent(player, data, egg.cost, egg.id, "Shop")
 	end
 	local result = HatchRoll.roll(
 		prepared,
@@ -139,6 +142,10 @@ local function hatch(player: Player, eggId: any)
 		tradeLockedUntil = os.time() + (Config.Trading.lockSeconds or 0),
 	})
 	data.stats.hatches += 1
+	Progress.record(player, "hatch", {
+		slimeId = result.slimeId,
+		ivs = data.inventory[#data.inventory].ivs,
+	})
 	Remotes.push(player, describe(result))
 end
 

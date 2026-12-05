@@ -267,7 +267,8 @@ function Fusion.apply(
 	return a
 end
 
--- Atributos antes/depois (para a tela de confirmação).
+-- Atributos antes/depois (para a tela de confirmação). Rodada 6: usa os IVs do
+-- slime (a fusão mantém o MAIOR IV de cada atributo entre os dois).
 function Fusion.preview(config: any, slime: any): any
 	local definition = config.slimesById[slime.slimeId]
 	if definition == nil then
@@ -276,6 +277,7 @@ function Fusion.preview(config: any, slime: any): any
 	local stars = Fusion.starsOf(slime)
 	local level = if type(slime.level) == "number" then slime.level else 1
 	local mutations = if type(slime.mutations) == "table" then slime.mutations else {}
+	local ivs = if type(slime.ivs) == "table" then slime.ivs else nil
 	local function snapshot(count: number): any
 		local stats = Power.effectiveStats(
 			definition.baseStats,
@@ -283,14 +285,19 @@ function Fusion.preview(config: any, slime: any): any
 			definition.rarityId,
 			mutations,
 			config,
-			count
+			count,
+			ivs
 		)
-		return {
+		local result: any = {
 			stars = count,
-			hp = math.floor(stats.hp + 0.5),
-			atk = math.floor(stats.atk + 0.5),
 			power = Power.value(stats, config.Combat.weights),
 		}
+		for key, value in stats do
+			if type(value) == "number" then
+				result[key] = math.floor(value + 0.5)
+			end
+		end
+		return result
 	end
 	return {
 		before = snapshot(stars),

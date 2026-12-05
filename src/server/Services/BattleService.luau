@@ -17,6 +17,8 @@ local Luck = require(script.Parent.Luck)
 local WorldService = require(script.Parent.WorldService)
 local EventService = require(script.Parent.EventService)
 local Remotes = require(script.Parent.Parent.Remotes)
+local Progress = require(script.Parent.Progress)
+local Economy = require(script.Parent.Economy)
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config")) :: any
@@ -71,6 +73,7 @@ type Session = {
 	throwsLeft: number,
 	at: Vector3,
 	ended: boolean,
+	trainer: any?,
 }
 
 local sessions: { [Player]: Session } = {}
@@ -100,11 +103,11 @@ local function addCharge(data: any, chargeId: string, amount: number)
 	data.charges[chargeId] = chargeCount(data, chargeId) + amount
 end
 
-local function applyDrop(data: any, entry: any): string
+local function applyDrop(player: Player, data: any, entry: any): string
 	local amount = if type(entry.amount) == "number" then entry.amount else 1
 	if entry.kind == "currency" then
-		data.coins += amount
-		return `Drop: {amount} moedas.`
+		local got = Economy.earn(player, data, amount, "drop_luta", true)
+		return `Drop: {got} moedas.`
 	end
 	if entry.kind == "charge" or entry.kind == "capsule" then
 		addCharge(data, entry.chargeId or entry.capsuleId, amount)
@@ -137,7 +140,7 @@ local function applyDrop(data: any, entry: any): string
 	if entry.kind == "cosmetic" then
 		local added = CosmeticRules.grant(data, { entry.cosmeticId })
 		if added == 0 then
-			data.coins += 50
+			Economy.earn(player, data, 50, "cosmetico_repetido", false)
 			return `Drop: {entry.displayName} (repetido, virou 50 moedas).`
 		end
 		return `Drop: {entry.displayName}! Equipe na Bolsa.`
@@ -174,7 +177,7 @@ local function rollDrop(player: Player, data: any, encounter: any, seed: number)
 	local dropEntry, nextPity =
 		Drops.roll(encounter.drops, Luck.multiplier(player), dropRng, data.dropPity, true)
 	data.dropPity = nextPity
-	return if dropEntry ~= nil then applyDrop(data, dropEntry) else ""
+	return if dropEntry ~= nil then applyDrop(player, data, dropEntry) else ""
 end
 
 local function activeData(player: Player): any?
@@ -211,7 +214,9 @@ end
 -- Payload leve da luta para a UI (não manda o snapshot inteiro a cada rodada).
 local function battlePayload(player: Player, session: Session, note: string?): any
 	local data = activeData(player)
-	local enemyHp = Battle.enemyHpFraction(session.sim)
+	local enemyHp = if session.kind == "trainer"
+		then Battle.teamHpFraction(session.sim.enemies)
+		else Battle.enemyHpFraction(session.sim)
 	local stunned = session.status == "stunned"
 	local definition = Config.slimesById[session.slimeId]
 	local rarity = Config.raritiesById[session.rarityId]
@@ -226,7 +231,7 @@ local function battlePayload(player: Player, session: Session, note: string?): a
 		note = note or "",
 		view = Battle.view(session.sim),
 		enemy = {
-			name = if session.kind == "boss"
+			name = if session.kind == "boss" or session.kind == "trainer"
 				then session.encounter.displayName
 				else (if definition ~= nil then definition.displayName else session.slimeId),
 			rarityName = if rarity ~= nil then rarity.displayName else "",
@@ -324,13 +329,37 @@ local function finishLost(player: Player, session: Session, reason: string)
 	Remotes.push(player, reason)
 end
 
+-- Rodada 6: vitória contra Treinador de Elemento (insígnia e prêmio no TrainerService).
+local trainerHandler: ((Player, any) -> string)? = nil
+
+function BattleService.setTrainerHandler(handler: (Player, any) -> string)
+	trainerHandler = handler
+end
+
 local function onWin(player: Player, session: Session)
 	local data = activeData(player)
 	if data == nil then
 		finishLost(player, session, "Dados indisponíveis.")
 		return
 	end
+	if session.kind == "trainer" then
+		endSession(player, session)
+		Progress.record(
+			player,
+			"battle_win",
+			{ kind = "trainer", encounterId = session.encounter.id }
+		)
+		local handler = trainerHandler
+		local note = if handler ~= nil then handler(player, session.trainer) else ""
+		Remotes.push(player, note)
+		return
+	end
 	local dropNote = rollDrop(player, data, session.encounter, session.id * 7919)
+	Progress.record(
+		player,
+		"battle_win",
+		{ kind = session.kind, encounterId = session.encounter.id }
+	)
 	if session.kind == "boss" then
 		if session.boss ~= nil then
 			WorldService.defeatBoss(session.boss)
@@ -372,7 +401,7 @@ local function runSession(player: Player, session: Session)
 			if outcome == "player" then
 				onWin(player, session)
 			elseif outcome == "enemy" then
-				local name = if session.kind == "boss"
+				local name = if session.kind == "boss" or session.kind == "trainer"
 					then session.encounter.displayName
 					else Config.slimesById[session.slimeId].displayName
 				finishLost(player, session, `Seu time perdeu para {name}. Treine e volte!`)
@@ -461,6 +490,7 @@ function BattleService.fightWild(player: Player, wild: any)
 	session.superRare = wild.superRare
 	session.level = wild.level
 	sessions[player] = session
+	Progress.record(player, "battle_start", { kind = "wild" })
 	WorldService.engageWild(wild, player.DisplayName)
 	player:SetAttribute("AlvoLuta", wild.body.Position)
 	local prefix = if wild.superRare then "SUPER RARO! " else ""
@@ -493,6 +523,48 @@ function BattleService.fightBoss(player: Player, boss: any)
 	)
 	pushBattle(player, session)
 	task.spawn(runSession, player, session)
+end
+
+-- Rodada 6: luta contra um Treinador de Elemento (time de slimes, sem captura).
+-- `at` é a posição do NPC (quem se afasta perde a luta).
+function BattleService.fightTrainer(player: Player, trainer: any, at: Vector3): boolean
+	local data = canFight(player)
+	if data == nil then
+		return false
+	end
+	local enemies = {}
+	for index, member in trainer.team do
+		local iv = member[4] or 50
+		local fighter = Battle.fighterFromSlime({
+			slimeId = member[1],
+			level = member[2],
+			stars = member[3],
+			mutations = {},
+			ivs = { hp = iv, atk = iv, def = iv, spAtk = iv, spDef = iv, spd = iv },
+		}, Config, `t{index}`)
+		fighter.side = "enemy"
+		fighter.capturable = false
+		table.insert(enemies, fighter)
+	end
+	local seed = Random.new():NextInteger(1, 2147483646)
+	local sim = Battle.newSim(partyOf(data), enemies, seed, Config)
+	local first = Config.slimesById[trainer.team[1][1]]
+	local session = newSession("trainer", {
+		id = trainer.id,
+		displayName = trainer.displayName,
+		level = trainer.team[1][2],
+		elementId = if first ~= nil then first.elementId else "Normal",
+		drops = {},
+	}, sim, at)
+	session.trainer = trainer
+	session.rarityId = if first ~= nil then first.rarityId else ""
+	sessions[player] = session
+	Progress.record(player, "battle_start", { kind = "trainer" })
+	player:SetAttribute("AlvoLuta", at)
+	Remotes.push(player, `{trainer.displayName}: "{trainer.greeting}"`)
+	pushBattle(player, session)
+	task.spawn(runSession, player, session)
+	return true
 end
 
 local function attemptCapture(player: Player, chargeId: any)
@@ -607,6 +679,14 @@ local function attemptCapture(player: Player, chargeId: any)
 		WorldService.removeWild(session.wild)
 	end
 	endSession(player, session)
+	local captured = data.inventory[#data.inventory]
+	Progress.record(player, "capture", {
+		slimeId = session.slimeId,
+		rarityId = session.rarityId,
+		auraId = auraId,
+		superRare = session.superRare,
+		ivs = captured.ivs,
+	})
 	local aura = Config.aurasById[auraId]
 	local auraNote = if aura ~= nil then ` Ele brilha com a aura {aura.displayName}!` else ""
 	local superNote = if session.superRare then " SUPER RARO capturado!" else ""
@@ -638,6 +718,7 @@ local function buyCharge(player: Player, chargeId: any)
 		return
 	end
 	data.coins -= charge.softCost
+	Economy.spent(player, data, charge.softCost, chargeId, "Shop")
 	addCharge(data, chargeId, 1)
 	Remotes.push(player, `Carga carregada: {charge.displayName}.`)
 end

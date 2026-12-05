@@ -23,8 +23,116 @@ local Nickname = require(Shared:WaitForChild("Nickname")) :: any
 local Breeding = require(Shared:WaitForChild("Breeding")) :: any
 local Trade = require(Shared:WaitForChild("Trade")) :: any
 local Passes = require(Shared:WaitForChild("Passes")) :: any
+local Potential = require(Shared:WaitForChild("Potential")) :: any
+local Quests = require(Shared:WaitForChild("Quests")) :: any
+local Dex = require(Shared:WaitForChild("Dex")) :: any
+local TrainerRules = require(Shared:WaitForChild("TrainerRules")) :: any
 
 local Snapshot = {}
+
+-- Rodada 6: Potencial (IV) de um slime: nota, IV e valor efetivo de cada atributo
+-- e o custo do próximo treino com moedas.
+local function potentialInfo(
+	config: any,
+	slime: any,
+	definition: any,
+	level: number,
+	mutations: { string },
+	stars: number
+): any
+	local ivs = Potential.of(slime)
+	local stats = Power.effectiveStats(
+		definition.baseStats,
+		level,
+		definition.rarityId,
+		mutations,
+		config,
+		stars,
+		ivs
+	)
+	local grade = Potential.grade(config, ivs)
+	local cap = Potential.trainCap(config)
+	local rows = {}
+	for _, stat in Potential.STATS do
+		table.insert(rows, {
+			id = stat,
+			name = config.Potential.names[stat],
+			short = config.Potential.short[stat],
+			iv = ivs[stat],
+			value = math.floor((stats[stat] or 0) + 0.5),
+			trainCost = if ivs[stat] < cap
+				then Potential.trainCost(config, definition.rarityId, ivs[stat])
+				else 0,
+		})
+	end
+	return {
+		grade = grade,
+		gradeColor = config.Potential.gradeColors[grade] or { 255, 255, 255 },
+		average = math.floor(Potential.average(ivs) + 0.5),
+		ivs = ivs,
+		stats = rows,
+	}
+end
+
+-- Regras e estado do treino (Estação de Treino).
+local function trainingInfo(data: any, config: any, now: number): any
+	local rules = config.Potential.training
+	local turbo = config.devProductsById.treino_turbo
+	local state = if type(data.training) == "table" then data.training else {}
+	return {
+		cap = rules.trainCap,
+		coinGain = rules.coins.gain,
+		robuxGain = rules.robux.gain,
+		dailySessions = rules.coins.dailySessions,
+		sessionsLeft = math.max(0, rules.coins.dailySessions - Potential.sessionsToday(data, now)),
+		cooldownLeft = if type(state.readyAt) == "number"
+			then math.max(0, state.readyAt - now)
+			else 0,
+		cooldownSeconds = rules.coins.cooldownSeconds,
+		credits = if type(data.trainingCredits) == "number" then data.trainingCredits else 0,
+		turboProductId = if turbo ~= nil then turbo.productId else 0,
+		turboRobux = if turbo ~= nil then turbo.robuxLabel or 0 else 0,
+		bonusAtMax = config.Potential.bonusAtMax,
+	}
+end
+
+local function badgeRows(data: any, config: any): { any }
+	local rows = {}
+	local owned = if type(data.badges) == "table" then data.badges else {}
+	for _, badge in config.Badges do
+		table.insert(rows, {
+			id = badge.id,
+			name = badge.displayName,
+			description = badge.description or "",
+			earnedAt = if type(owned[badge.id]) == "number" then owned[badge.id] else 0,
+		})
+	end
+	for _, trainer in config.Trainers do
+		table.insert(rows, {
+			id = trainer.id,
+			name = `Insígnia {trainer.badgeName}`,
+			description = `Vença {trainer.displayName} ({trainer.title}).`,
+			earnedAt = if type(owned[trainer.id]) == "number" then owned[trainer.id] else 0,
+			trainer = true,
+		})
+	end
+	return rows
+end
+
+local function passRows(data: any, config: any): { any }
+	local rows = {}
+	for _, pass in Passes.list(config) do
+		table.insert(rows, {
+			id = pass.id,
+			displayName = pass.displayName,
+			description = pass.description,
+			robuxLabel = pass.robuxLabel or 0,
+			gamePassId = pass.gamePassId or 0,
+			owned = Passes.owns(data, pass.id),
+		})
+	end
+	return rows
+end
 
 local preparedByEgg: { [string]: any } = {}
 
@@ -496,9 +604,18 @@ function Snapshot.build(data: any, config: any, luck: number, _pending: any, ext
 		local level = if type(slime.level) == "number" then slime.level else 1
 		local poder = 0
 		local stars = Fusion.starsOf(slime)
+		local potential = nil
 		if definition ~= nil then
-			poder =
-				Power.of(definition.baseStats, level, definition.rarityId, mutations, config, stars)
+			poder = Power.of(
+				definition.baseStats,
+				level,
+				definition.rarityId,
+				mutations,
+				config,
+				stars,
+				Potential.of(slime)
+			)
+			potential = potentialInfo(config, slime, definition, level, mutations, stars)
 		end
 		local row = {
 			uid = slime.uid,
@@ -548,6 +665,10 @@ function Snapshot.build(data: any, config: any, luck: number, _pending: any, ext
 				else 0,
 			incubating = Breeding.isIncubating(data, slime.uid),
 			flaskPerMinute = Income.flaskPerMinute(slime, config),
+			-- Rodada 6.
+			potential = potential,
+			grade = if potential ~= nil then potential.grade else "",
+			gradeColor = if potential ~= nil then potential.gradeColor else { 255, 255, 255 },
 		}
 		table.insert(inventory, row)
 		byUid[slime.uid] = row
@@ -648,6 +769,12 @@ function Snapshot.build(data: any, config: any, luck: number, _pending: any, ext
 			kind = if type(product.cosmeticIds) == "table" and #product.cosmeticIds > 0
 				then "cosmetico"
 				else "geral",
+			-- Rodada 6.
+			category = product.category or "",
+			robuxLabel = product.robuxLabel or 0,
+			onceOwned = product.onceOnly == true
+				and type(data.onceProducts) == "table"
+				and data.onceProducts[product.id] == true,
 		})
 	end
 
@@ -689,7 +816,8 @@ function Snapshot.build(data: any, config: any, luck: number, _pending: any, ext
 		luck = luck,
 		luckBoostSeconds = extra.luckBoostSeconds or 0,
 		isStudio = extra.isStudio == true,
-		incomePerSecond = Income.shelfPerSecond(data, config, extraEarly.flaskMult or 1),
+		incomePerSecond = Income.shelfPerSecond(data, config, extraEarly.flaskMult or 1)
+			* Passes.coinMultiplier(data, config),
 		inventory = inventory,
 		team = teamUids,
 		teamExplicit = #explicitTeam > 0,
@@ -735,6 +863,36 @@ function Snapshot.build(data: any, config: any, luck: number, _pending: any, ext
 			minAccountAgeDays = config.Trading.minAccountAgeDays,
 			maxSlimes = config.Trading.maxSlimesPerSide,
 			log = tradeLogRows(data, config),
+		},
+		-- Rodada 6.
+		training = trainingInfo(data, config, now),
+		missions = Quests.rows(data, config, now),
+		dexRewards = Dex.rows(data, config),
+		trainers = TrainerRules.rows(data, config, now),
+		badges = badgeRows(data, config),
+		titles = if type(data.titles) == "table" then table.clone(data.titles) else {},
+		activeTitle = if type(data.activeTitle) == "string" then data.activeTitle else "",
+		passes = passRows(data, config),
+		vip = Passes.isVip(data, config),
+		coinMultiplier = Passes.coinMultiplier(data, config),
+		group = {
+			active = (config.Monetization.group.groupId or 0) > 0,
+			groupId = config.Monetization.group.groupId or 0,
+			claimed = data.groupRewardClaimed == true,
+			rewardText = extraEarly.groupRewardText or "",
+			luckBonus = config.Monetization.group.luckBonus or 0,
+		},
+		settings = if type(data.settings) == "table"
+			then table.clone(data.settings)
+			else { sound = true, music = true, lowGraphics = false },
+		serverLuckSeconds = extraEarly.serverLuckSeconds or 0,
+		serverLuckBy = extraEarly.serverLuckBy or "",
+		potentialRules = {
+			names = config.Potential.names,
+			short = config.Potential.short,
+			stats = Potential.STATS,
+			bonusAtMax = config.Potential.bonusAtMax,
+			grades = config.Potential.grades,
 		},
 		serverTime = now,
 	}

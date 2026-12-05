@@ -14,6 +14,8 @@ local WorldService = require(script.Parent.WorldService)
 local EventService = require(script.Parent.EventService)
 local RateLimiter = require(script.Parent.RateLimiter)
 local Remotes = require(script.Parent.Parent.Remotes)
+local Progress = require(script.Parent.Progress)
+local Economy = require(script.Parent.Economy)
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config")) :: any
@@ -71,6 +73,7 @@ local function start(player: Player, data: any, uidA: any, uidB: any)
 		return
 	end
 	local plan = Breeding.start(data, Config, uidA, uidB, now)
+	Economy.spent(player, data, plan.cost, "incubadora", "Gameplay")
 	local note = if plan.mutantId ~= nil then " Esse par pode gerar um MUTANTE!" else ""
 	Remotes.push(
 		player,
@@ -88,6 +91,11 @@ local function collect(player: Player, data: any)
 	end
 	notified[player] = nil
 	local definition = Config.slimesById[child.slimeId]
+	Progress.record(player, "mutation", {
+		slimeId = child.slimeId,
+		mutant = definition.mutant == true,
+		ivs = child.ivs,
+	})
 	local aura = Config.aurasById[child.auraId]
 	local auraNote = if aura ~= nil then ` Ele nasceu com a aura {aura.displayName}!` else ""
 	if definition.mutant == true then

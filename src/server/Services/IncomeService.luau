@@ -5,24 +5,29 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local DataService = require(script.Parent.DataService)
 local Remotes = require(script.Parent.Parent.Remotes)
 local EventService = require(script.Parent.EventService)
+local Economy = require(script.Parent.Economy)
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config")) :: any
 local Constants = require(Shared:WaitForChild("Constants")) :: any
 local Income = require(Shared:WaitForChild("Income")) :: any
+local Passes = require(Shared:WaitForChild("Passes")) :: any
 
 local IncomeService = {}
 
 local function tick(player: Player, profile: any)
 	local data = profile.Data
 	-- Rodada 5: só os frascos expostos na prateleira rendem (Config/Flasks).
+	-- Rodada 6: Moedas x2 e VIP multiplicam a renda.
 	local rate = Income.shelfPerSecond(data, Config, EventService.flaskMult())
+		* Passes.coinMultiplier(data, Config)
 	local whole, remainder =
 		Income.grant(data.coinRemainder or 0, rate, Constants.INCOME_TICK_SECONDS)
 	data.coinRemainder = remainder
 	data.lastSeen = os.time()
 	if whole > 0 then
 		data.coins += whole
+		Economy.earned(player, data, whole, "renda_frascos")
 		Remotes.pushCoins(player)
 	end
 end

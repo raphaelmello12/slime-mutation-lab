@@ -9,6 +9,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local DataService = require(script.Parent.DataService)
 local RateLimiter = require(script.Parent.RateLimiter)
 local Remotes = require(script.Parent.Parent.Remotes)
+local Economy = require(script.Parent.Economy)
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config")) :: any
@@ -61,6 +62,7 @@ local function buy(player: Player, cosmeticId: any)
 	end
 	CosmeticRules.buy(data, Config, cosmeticId)
 	local item = Config.cosmeticsById[cosmeticId]
+	Economy.spent(player, data, item.coins, cosmeticId, "Shop")
 	Remotes.push(
 		player,
 		`Comprado: {item.displayName}. Equipe num slime pela Bolsa ou pelo Ateliê.`

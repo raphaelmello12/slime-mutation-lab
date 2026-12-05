@@ -8,6 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local DataService = require(script.Parent.DataService)
 local RateLimiter = require(script.Parent.RateLimiter)
 local Remotes = require(script.Parent.Parent.Remotes)
+local Economy = require(script.Parent.Economy)
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config")) :: any
@@ -283,6 +284,7 @@ local function upgradeGun(player: Player)
 		return
 	end
 	data.coins -= cost
+	Economy.spent(player, data, cost, "pistola", "Shop")
 	data.gunLevel = level + 1
 	Remotes.push(player, `Pistola de Vácuo nível {data.gunLevel}.`)
 end
@@ -302,6 +304,7 @@ local function upgradeShelf(player: Player)
 		return
 	end
 	data.coins -= cost
+	Economy.spent(player, data, cost, "prateleira", "Shop")
 	data.shelfSlots += 1
 	table.insert(data.shelf, "")
 	Remotes.push(player, `Prateleira com {data.shelfSlots} frascos.`)
@@ -394,8 +397,8 @@ local function collectFlasks(player: Player)
 		return
 	end
 	data.flaskPending = 0
-	data.coins += pending
-	Remotes.push(player, `Você coletou {pending} moedas dos frascos!`)
+	local got = Economy.earn(player, data, pending, "coleta_frascos", true)
+	Remotes.push(player, `Você coletou {got} moedas dos frascos!`)
 end
 
 function LabService.start()

@@ -13,6 +13,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local DataService = require(script.Parent.DataService)
 local RateLimiter = require(script.Parent.RateLimiter)
 local Remotes = require(script.Parent.Parent.Remotes)
+local Progress = require(script.Parent.Progress)
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config")) :: any
@@ -47,6 +48,7 @@ local function hatchFirst(player: Player, elementId: any)
 	local slime =
 		Onboarding.complete(data, Config, elementId, HttpService:GenerateGUID(false), os.time())
 	local definition = Config.slimesById[slime.slimeId]
+	Progress.record(player, "tutorial", { step = "Escolheu o elemento" })
 	local zone = Config.biomesById[Config.Tutorial.firstZoneId]
 	Remotes.push(
 		player,

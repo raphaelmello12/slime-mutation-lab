@@ -25,10 +25,16 @@ local WorldLayout = {
 		fusionBench = { -14, 0, 12 },
 		-- Incubadora de Mutação (rodada 5), no canto do fundo à direita.
 		mutationLab = { 16, 0, -13 },
+		-- Estação de Treino de IV (rodada 6), no fundo à esquerda do centro.
+		trainingStation = { -7, 0, -13 },
+		-- Sala VIP (rodada 6): fora do laboratório, entre a porta e a Praça de Trocas.
+		vipRoom = { -20, 0, 32 },
 		-- Porta na parede da frente (+Z). O tutorial tranca aqui.
 		doorWidth = 10,
 		doorHeight = 9,
 	},
+	-- Placares globais (rodada 6): à direita de quem sai do laboratório, de frente para a porta.
+	leaderboards = { center = { 24, 0, 30 }, spacing = 13 },
 	plaza = {
 		center = { 0, 0, 52 },
 		radius = 14,

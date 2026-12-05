@@ -243,12 +243,12 @@ function ValidateConfig.collect(config: any): { string }
 			local id = product.productId
 			if type(id) ~= "number" or id < 0 or id ~= math.floor(id) then
 				problem(problems, `Produto "{product.id}" precisa de productId inteiro >= 0`)
-			elseif id == 0 then
-				-- Placeholder: não conta como repetido.
-			elseif productIds[product.productId] then
-				problem(problems, `Produto "{product.id}" repete o productId {product.productId}`)
-			else
-				productIds[product.productId] = true
+			elseif id > 0 then
+				-- 0 = placeholder: não conta como repetido.
+				if productIds[id] then
+					problem(problems, `Produto "{product.id}" repete o productId {id}`)
+				end
+				productIds[id] = true
 			end
 			if
 				type(product.luckBonus) == "number"

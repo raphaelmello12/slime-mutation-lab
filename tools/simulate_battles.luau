@@ -124,4 +124,57 @@ for _, encounter in config.Encounters do
 end
 record("trio_boss", "Trio comum vs Rei Magma", trio, boss("boss_vulcao"))
 
+-- Rodada 6: Treinadores de Elemento (time igual ao do BattleService.fightTrainer).
+local function trainer(id: string): () -> { any }
+	return function()
+		local list = {}
+		for index, member in config.trainersById[id].team do
+			local iv = member[4] or 50
+			local fighter = Battle.fighterFromSlime({
+				uid = `t{index}`,
+				slimeId = member[1],
+				mutations = {},
+				level = member[2],
+				stars = member[3],
+				ivs = { hp = iv, atk = iv, def = iv, spAtk = iv, spDef = iv, spd = iv },
+			}, config, `t{index}`)
+			fighter.side = "enemy"
+			table.insert(list, fighter)
+		end
+		return list
+	end
+end
+local strong = function()
+	return team({
+		mine(
+			"slime_fogo_04",
+			3,
+			1,
+			{ hp = 60, atk = 60, def = 60, spAtk = 60, spDef = 60, spd = 60 }
+		),
+		mine("slime_pedra_04", 3),
+		mine("slime_eletrico_04", 2),
+	})
+end
+local counter = function()
+	return team({
+		mine("slime_agua_04", 3),
+		mine("slime_planta_04", 3),
+		mine("slime_terra_04", 2),
+	})
+end
+print("")
+print("Treinadores de Elemento (trio comum / time médio / time forte: 3 Épicos 2-3★)")
+for _, entry in config.Trainers do
+	record(`trio_{entry.id}`, `Trio comum vs {entry.displayName}`, trio, trainer(entry.id))
+	record(`mid_{entry.id}`, `Time médio vs {entry.displayName}`, mid, trainer(entry.id))
+	record(`strong_{entry.id}`, `Time forte vs {entry.displayName}`, strong, trainer(entry.id))
+	record(
+		`counter_{entry.id}`,
+		`Time forte alternativo (Água/Planta/Terra) vs {entry.displayName}`,
+		counter,
+		trainer(entry.id)
+	)
+end
+
 return results

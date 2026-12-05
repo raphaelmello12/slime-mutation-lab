@@ -18,6 +18,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local DataService = require(script.Parent.DataService)
 local RateLimiter = require(script.Parent.RateLimiter)
 local Remotes = require(script.Parent.Parent.Remotes)
+local Progress = require(script.Parent.Progress)
+local Economy = require(script.Parent.Economy)
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config")) :: any
@@ -58,8 +60,15 @@ local function nameOf(slime: any): string
 end
 
 local function finish(player: Player, data: any, uidA: string, uidB: string, method: string)
+	local coinsBefore = data.coins
 	local result = Fusion.apply(data, Config, uidA, uidB, method, os.time())
 	data.pendingFusion = nil
+	Economy.spent(player, data, coinsBefore - data.coins, "fusao", "Gameplay")
+	Progress.record(
+		player,
+		"fusion",
+		{ slimeId = result.slimeId, stars = result.stars, ivs = result.ivs }
+	)
 	local paid = if method == "coins" then "com moedas" else "com crédito Robux"
 	Remotes.push(
 		player,

@@ -261,4 +261,48 @@ function Quests.login(data: any, config: any, now: number): (number?, any, strin
 	return streak, reward, text, coins
 end
 
+-- Linhas para o painel Missões: grupos com progresso e a trilha de login.
+function Quests.rows(data: any, config: any, now: number): any
+	local groups = {}
+	for _, group in Quests.GROUPS do
+		local state = if type(data.missions) == "table" then data.missions[group] else nil
+		local list = {}
+		if type(state) == "table" and state.period == Quests.periodOf(group, now) then
+			for _, entry in state.list or {} do
+				local mission = Quests.definition(config, group, entry.id)
+				if mission ~= nil then
+					table.insert(list, {
+						id = entry.id,
+						text = mission.text,
+						progress = math.min(entry.progress or 0, mission.goal),
+						goal = mission.goal,
+						done = (entry.progress or 0) >= mission.goal,
+						claimed = entry.claimed == true,
+						rewardText = Rewards.describe(config, mission.reward),
+					})
+				end
+			end
+		end
+		groups[group] = {
+			list = list,
+			secondsLeft = Quests.secondsLeft(group, now),
+			rerollCost = Quests.rerollCost(data, config, group),
+		}
+	end
+	local login = if type(data.login) == "table" then data.login else {}
+	local days = {}
+	for index, reward in config.Missions.login or {} do
+		table.insert(days, { day = index, rewardText = Rewards.describe(config, reward) })
+	end
+	return {
+		daily = groups.daily,
+		weekly = groups.weekly,
+		login = {
+			streak = login.streak or 0,
+			claimedToday = login.lastDay == Quests.dayOf(now),
+			days = days,
+		},
+	}
+end
+
 return Quests
