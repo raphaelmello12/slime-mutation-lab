@@ -71,3 +71,6 @@ Hud.mount({
 		then simulatePass
 		else nil,
 })
+
+-- Rodada 8: trajes do personagem de todos os jogadores (atributo "Traje").
+require(script:WaitForChild("OutfitVisual")).start()
