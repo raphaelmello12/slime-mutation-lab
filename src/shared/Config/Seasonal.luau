@@ -91,6 +91,8 @@ local Seasonal = {
 				{ id = "cachecol_natal", kind = "cosmetic", cost = 60 },
 				{ id = "chifre_rena", kind = "cosmetic", cost = 120 },
 				{ id = "sueter_natal", kind = "cosmetic", cost = 150 },
+				-- Rodada 8 (regra de ouro): o cosmético do Passe de Natal também sai jogando.
+				{ id = "manto_noel", kind = "cosmetic", cost = 600 },
 				{ id = "ovo_natal", kind = "egg", cost = 80, displayName = "Ovo de Natal" },
 				{ id = "arvore_lab", kind = "decor", cost = 100, displayName = "Árvore de Natal" },
 				{ id = "guirlanda_lab", kind = "decor", cost = 40, displayName = "Guirlanda" },

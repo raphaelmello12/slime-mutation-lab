@@ -132,8 +132,12 @@ function FreePaths.free(config: any): Sets
 			sets.auras[charge.auraId] = true
 		end
 	end
-	-- Cosméticos com caminho grátis declarado.
-	for _, item in config.Cosmetics do
+	-- Cosméticos com caminho grátis declarado (rodada 8: + trajes e skins).
+	local everyCosmetic = table.clone(config.Cosmetics)
+	for _, item in config.Outfits or {} do
+		table.insert(everyCosmetic, item)
+	end
+	for _, item in everyCosmetic do
 		if
 			(type(item.coins) == "number" and item.coins > 0)
 			or type(item.freeSource) == "table"
@@ -199,13 +203,26 @@ function FreePaths.paid(config: any): Sets
 			sets.auras[charge.auraId] = true
 		end
 	end
-	-- Cosméticos com preço em Robux.
-	for _, item in config.Cosmetics do
-		if type(item.productKey) == "string" and item.productKey ~= "" then
-			sets.cosmetics[item.id] = true
+	-- Cosméticos com preço em Robux (rodada 8: + trajes e skins).
+	for _, list in { config.Cosmetics, config.Outfits or {} } do
+		for _, item in list do
+			if type(item.productKey) == "string" and item.productKey ~= "" then
+				sets.cosmetics[item.id] = true
+			end
 		end
 	end
 	return sets
+end
+
+-- Rodada 8: só os cosméticos (slime, traje, skin, pacotes, passes).
+function FreePaths.cosmeticViolations(config: any): { string }
+	local list = {}
+	for _, problem in FreePaths.violations(config) do
+		if string.sub(problem, 1, 10) == "cosmetics:" then
+			table.insert(list, problem)
+		end
+	end
+	return list
 end
 
 -- Lista legível do que é pago e NÃO tem caminho grátis (vazia = ok).

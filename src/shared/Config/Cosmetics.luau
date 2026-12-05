@@ -6,6 +6,8 @@
 -- Preço:
 --   coins > 0          → compra com moedas do jogo na loja.
 --   productKey ~= ""   → Developer Product (Robux) em DevProducts.luau (id placeholder).
+--                        Rodada 8 (regra de ouro): todo item de Robux também tem
+--                        `coins` > 0 (sai de graça jogando, só que mais caro).
 --   source "chefe"     → só cai de chefe (não se vende).
 --   source "drop"      → só cai de luta comum (não se vende).
 --
@@ -174,6 +176,7 @@ local Cosmetics: { CosmeticDef } = {
 		slot = "cabeca",
 		source = "robux",
 		productKey = "cosm_coroa_dourada",
+		coins = 40000,
 		robuxLabel = 99,
 		description = "Coroa de ouro com joias.",
 		parts = join({
@@ -187,6 +190,7 @@ local Cosmetics: { CosmeticDef } = {
 		slot = "cabeca",
 		source = "robux",
 		productKey = "cosm_chapeu_mago",
+		coins = 25000,
 		robuxLabel = 79,
 		description = "Chapéu pontudo com estrela.",
 		parts = {
@@ -253,6 +257,7 @@ local Cosmetics: { CosmeticDef } = {
 		slot = "rosto",
 		source = "robux",
 		productKey = "cosm_oculos_estrela",
+		coins = 15000,
 		robuxLabel = 49,
 		description = "Óculos de estrela que brilham.",
 		parts = {
@@ -313,6 +318,7 @@ local Cosmetics: { CosmeticDef } = {
 		slot = "costas",
 		source = "robux",
 		productKey = "cosm_asas_anjo",
+		coins = 40000,
 		robuxLabel = 99,
 		description = "Asas brancas e macias.",
 		parts = {
@@ -365,6 +371,7 @@ local Cosmetics: { CosmeticDef } = {
 		slot = "rastro",
 		source = "robux",
 		productKey = "cosm_rastro_arcoiris",
+		coins = 50000,
 		robuxLabel = 129,
 		description = "Um arco-íris por onde passa.",
 		trail = {
@@ -544,7 +551,9 @@ table.insert(
 		displayName = "Faixa VIP",
 		slot = "cabeca",
 		source = "recompensa",
-		description = "Para quem tem o passe VIP.",
+		-- Rodada 8 (regra de ouro): também sai com moedas no Ateliê.
+		coins = 30000,
+		description = "Passe VIP ou 30.000 moedas no Ateliê.",
 		parts = {
 			part("VCylinder", { 1.0, 0.1, 1.0 }, { 0, 0.32, 0 }, GOLD, "Neon"),
 			part("Ball", { 0.2 }, { 0, 0.36, -0.5 }, { 255, 80, 120 }, "Neon"),
@@ -689,7 +698,8 @@ local NATAL: { CosmeticDef } = {
 		displayName = "Manto Natalino",
 		slot = "costas",
 		source = "recompensa",
-		description = "Exclusivo do Passe de Natal.",
+		-- Rodada 8 (regra de ouro): também na Loja de Natal (Flocos).
+		description = "Passe de Natal ou Loja de Natal (Flocos).",
 		parts = {
 			part("Block", { 0.9, 0.7, 0.06 }, { 0, 0.02, 0.6 }, RED, "Fabric", { -12, 0, 0 }),
 			part("Block", { 0.94, 0.1, 0.08 }, { 0, -0.34, 0.66 }, SNOW, "Fabric", { -12, 0, 0 }),

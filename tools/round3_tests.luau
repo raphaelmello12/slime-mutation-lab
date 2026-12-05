@@ -331,7 +331,8 @@ return function(test, eq, close, config)
 		data.coins = 1000
 		table.insert(data.inventory, slime("a"))
 		table.insert(data.inventory, slime("b"))
-		eq(CosmeticRules.buyDeny(data, config, "coroa_dourada"), "not_for_coins", "robux")
+		-- Rodada 8 (regra de ouro): item de Robux também sai com moedas (caro).
+		eq(CosmeticRules.buyDeny(data, config, "coroa_dourada"), "not_enough_coins", "robux")
 		eq(CosmeticRules.buyDeny(data, config, "coroa_magma"), "not_for_coins", "chefe")
 		eq(CosmeticRules.buyDeny(data, config, "nada"), "unknown", "desconhecido")
 		eq(CosmeticRules.buyDeny(data, config, "cartola"), nil, "pode")
