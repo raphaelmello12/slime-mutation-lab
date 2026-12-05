@@ -426,6 +426,9 @@ local round6 = require("./round6_tests")
 round6(test, eq, close, config)
 local round7 = require("./round7_tests")
 round7(test, eq, close, config)
+-- Rodada 8, parte 2: catálogo de cosméticos.
+local round8Cosmetics = require("./round8_cosmetics_tests")
+round8Cosmetics(test, eq, close, config)
 local round8 = require("./round8_tests")
 round8(test, eq, close, config)
 
