@@ -277,6 +277,7 @@ function ValidateConfig.collect(config: any): { string }
 
 	ValidateConfig.round3(config, problems)
 	ValidateConfig.round4(config, problems)
+	ValidateConfig.round5(config, problems)
 
 	return problems
 end
@@ -553,6 +554,145 @@ function ValidateConfig.round4(config: any, problems: { string })
 		end
 		if previous < highest then
 			problem(problems, `A maior faixa de fusão ({previous}) não cobre {highest} moedas`)
+		end
+	end
+end
+
+-- Nomes, mutantes, incubadora, trocas, frascos e eventos (rodada 5).
+function ValidateConfig.round5(config: any, problems: { string })
+	local names: { [string]: string } = {}
+	for _, slime in config.AllSlimes or config.Slimes do
+		local name = if type(slime.displayName) == "string"
+			then string.lower(slime.displayName)
+			else ""
+		if names[name] ~= nil then
+			problem(problems, `Nome repetido "{slime.displayName}" ({names[name]} e {slime.id})`)
+		end
+		names[name] = slime.id
+		if string.find(slime.displayName or "", "%d") ~= nil then
+			problem(problems, `Slime "{slime.id}" ainda tem nome genérico com número`)
+		end
+	end
+
+	local pairOwners: { [string]: string } = {}
+	for _, mutant in config.Mutants or {} do
+		local id = tostring(mutant.id)
+		if mutant.mutant ~= true then
+			problem(problems, `Mutante "{id}" sem mutant = true`)
+		end
+		if config.raritiesById[mutant.rarityId] == nil then
+			problem(problems, `Mutante "{id}" com raridade desconhecida`)
+		end
+		local parents = mutant.parents
+		if type(parents) ~= "table" or #parents ~= 2 or parents[1] == parents[2] then
+			problem(problems, `Mutante "{id}" precisa de 2 elementos pais diferentes`)
+		else
+			for _, elementId in parents do
+				if config.elementsById[elementId] == nil then
+					problem(problems, `Mutante "{id}" com elemento pai desconhecido "{elementId}"`)
+				end
+			end
+			local a, b = parents[1], parents[2]
+			if a > b then
+				a, b = b, a
+			end
+			local key = `{a}|{b}`
+			if pairOwners[key] ~= nil then
+				problem(problems, `Par {key} com dois mutantes ({pairOwners[key]} e {id})`)
+			end
+			pairOwners[key] = id
+			if mutant.elementId ~= parents[1] or mutant.secondaryElementId ~= parents[2] then
+				problem(problems, `Mutante "{id}": elementId/secondaryElementId devem ser os pais`)
+			end
+		end
+		local stats = mutant.baseStats
+		if
+			type(stats) ~= "table"
+			or not isPositiveNumber(stats.hp)
+			or not isPositiveNumber(stats.atk)
+		then
+			problem(problems, `Mutante "{id}" com baseStats inválido`)
+		end
+	end
+
+	local breeding = config.Breeding
+	if type(breeding) == "table" and type(breeding.byRarity) == "table" then
+		for _, rarity in config.Rarities do
+			local entry = breeding.byRarity[rarity.id]
+			if
+				type(entry) ~= "table"
+				or not isPositiveNumber(entry.seconds)
+				or type(entry.cost) ~= "number"
+			then
+				problem(problems, `Incubadora sem números para a raridade {rarity.id}`)
+			end
+		end
+		local mutantChance = breeding.mutantChance
+		if type(mutantChance) ~= "number" or mutantChance < 0 or mutantChance > 1 then
+			problem(problems, "Breeding.mutantChance fora de [0, 1]")
+		end
+		for auraId in breeding.auraWeights or {} do
+			if config.aurasById[auraId] == nil then
+				problem(problems, `Breeding.auraWeights com aura desconhecida "{auraId}"`)
+			end
+		end
+		local product = config.devProductsById[breeding.skipProductKey or ""]
+		if product == nil or product.incubatorSkip ~= true then
+			problem(problems, "Breeding.skipProductKey sem produto com incubatorSkip")
+		end
+	end
+
+	local flasks = config.Flasks
+	if type(flasks) == "table" and type(flasks.perMinute) == "table" then
+		for _, rarity in config.Rarities do
+			if type(flasks.perMinute[rarity.id]) ~= "number" then
+				problem(problems, `Flasks.perMinute sem a raridade {rarity.id}`)
+			end
+		end
+	end
+
+	local trading = config.Trading
+	if type(trading) == "table" and trading.enabled ~= nil then
+		local fee = trading.feeRate
+		if type(fee) ~= "number" or fee < 0 or fee >= 1 then
+			problem(problems, "Trading.feeRate fora de [0, 1)")
+		end
+		if type(trading.lockSeconds) ~= "number" or trading.lockSeconds < 0 then
+			problem(problems, "Trading.lockSeconds inválido")
+		end
+	end
+
+	local events = config.WorldEvents
+	if type(events) == "table" and type(events.events) == "table" then
+		local seen: { [string]: boolean } = {}
+		for _, event in events.events do
+			local id = tostring(event.id)
+			if seen[id] then
+				problem(problems, `Evento repetido "{id}"`)
+			end
+			seen[id] = true
+			local range = event.durationSeconds
+			if
+				type(range) ~= "table"
+				or not isPositiveNumber(range[1])
+				or (range[2] or 0) < range[1]
+			then
+				problem(problems, `Evento "{id}" com durationSeconds inválido`)
+			end
+			local mods = event.modifiers or {}
+			for _, field in { "elementSpawnMult", "elementCaptureMult" } do
+				for elementId in mods[field] or {} do
+					if config.elementsById[elementId] == nil then
+						problem(problems, `Evento "{id}" com elemento desconhecido "{elementId}"`)
+					end
+				end
+			end
+			if
+				type(mods.bonusAura) == "table"
+				and config.aurasById[mods.bonusAura.auraId] == nil
+			then
+				problem(problems, `Evento "{id}" com aura desconhecida`)
+			end
 		end
 	end
 end

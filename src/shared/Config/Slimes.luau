@@ -1,7 +1,8 @@
 --!strict
 
--- 72 slimes placeholder, 4 por elemento. Nomes são gerados de propósito:
--- o designer troca displayName sem mudar o id.
+-- 72 slimes base, 4 por elemento. Rodada 5: cada espécie ganhou nome próprio em
+-- pt-BR (curto, ligado ao elemento e ao visual). O id nunca muda, só displayName.
+-- Os mutantes do Laboratório de Mutação ficam em Config/Mutants.
 -- baseIncome é moeda por segundo (rodada 4: ÷200 para a economia caber nos
 -- preços de ovo, fusão, carga e cosmético; ver NOTES-RODADA-4). baseStats entram no Poder e na batalha,
 -- antes do nível, da raridade e das mutações.
@@ -26,7 +27,7 @@ export type SlimeDef = {
 local Slimes: { SlimeDef } = {
 	{
 		id = "slime_normal_01",
-		displayName = "Normal 1",
+		displayName = "Gelatino",
 		elementId = "Normal",
 		rarityId = "Comum",
 		baseIncome = 0.005,
@@ -34,7 +35,7 @@ local Slimes: { SlimeDef } = {
 	},
 	{
 		id = "slime_normal_02",
-		displayName = "Normal 2",
+		displayName = "Bolotinha",
 		elementId = "Normal",
 		rarityId = "Incomum",
 		baseIncome = 0.02,
@@ -42,7 +43,7 @@ local Slimes: { SlimeDef } = {
 	},
 	{
 		id = "slime_normal_03",
-		displayName = "Normal 3",
+		displayName = "Pudinzinho",
 		elementId = "Normal",
 		rarityId = "Comum",
 		baseIncome = 0.005,
@@ -50,7 +51,7 @@ local Slimes: { SlimeDef } = {
 	},
 	{
 		id = "slime_normal_04",
-		displayName = "Normal 4",
+		displayName = "Manjarão",
 		elementId = "Normal",
 		rarityId = "Epico",
 		baseIncome = 0.2,
@@ -58,7 +59,7 @@ local Slimes: { SlimeDef } = {
 	},
 	{
 		id = "slime_fogo_01",
-		displayName = "Fogo 1",
+		displayName = "Brasinha",
 		elementId = "Fogo",
 		rarityId = "Comum",
 		baseIncome = 0.005,
@@ -66,7 +67,7 @@ local Slimes: { SlimeDef } = {
 	},
 	{
 		id = "slime_fogo_02",
-		displayName = "Fogo 2",
+		displayName = "Fagulho",
 		elementId = "Fogo",
 		rarityId = "Incomum",
 		baseIncome = 0.02,
@@ -74,7 +75,7 @@ local Slimes: { SlimeDef } = {
 	},
 	{
 		id = "slime_fogo_03",
-		displayName = "Fogo 3",
+		displayName = "Chamusco",
 		elementId = "Fogo",
 		rarityId = "Comum",
 		baseIncome = 0.005,
@@ -82,7 +83,7 @@ local Slimes: { SlimeDef } = {
 	},
 	{
 		id = "slime_fogo_04",
-		displayName = "Fogo 4",
+		displayName = "Magmolho",
 		elementId = "Fogo",
 		rarityId = "Epico",
 		baseIncome = 0.2,
@@ -90,7 +91,7 @@ local Slimes: { SlimeDef } = {
 	},
 	{
 		id = "slime_agua_01",
-		displayName = "Água 1",
+		displayName = "Gotícula",
 		elementId = "Agua",
 		rarityId = "Comum",
 		baseIncome = 0.005,
@@ -98,7 +99,7 @@ local Slimes: { SlimeDef } = {
 	},
 	{
 		id = "slime_agua_02",
-		displayName = "Água 2",
+		displayName = "Marolinha",
 		elementId = "Agua",
 		rarityId = "Incomum",
 		baseIncome = 0.02,
@@ -106,7 +107,7 @@ local Slimes: { SlimeDef } = {
 	},
 	{
 		id = "slime_agua_03",
-		displayName = "Água 3",
+		displayName = "Poçinha",
 		elementId = "Agua",
 		rarityId = "Comum",
 		baseIncome = 0.005,
@@ -114,7 +115,7 @@ local Slimes: { SlimeDef } = {
 	},
 	{
 		id = "slime_agua_04",
-		displayName = "Água 4",
+		displayName = "Marejão",
 		elementId = "Agua",
 		rarityId = "Epico",
 		baseIncome = 0.2,
@@ -122,7 +123,7 @@ local Slimes: { SlimeDef } = {
 	},
 	{
 		id = "slime_planta_01",
-		displayName = "Planta 1",
+		displayName = "Brotinho",
 		elementId = "Planta",
 		rarityId = "Comum",
 		baseIncome = 0.005,
@@ -130,7 +131,7 @@ local Slimes: { SlimeDef } = {
 	},
 	{
 		id = "slime_planta_02",
-		displayName = "Planta 2",
+		displayName = "Folhudo",
 		elementId = "Planta",
 		rarityId = "Incomum",
 		baseIncome = 0.02,
@@ -138,7 +139,7 @@ local Slimes: { SlimeDef } = {
 	},
 	{
 		id = "slime_planta_03",
-		displayName = "Planta 3",
+		displayName = "Ramelo",
 		elementId = "Planta",
 		rarityId = "Comum",
 		baseIncome = 0.005,
@@ -146,7 +147,7 @@ local Slimes: { SlimeDef } = {
 	},
 	{
 		id = "slime_planta_04",
-		displayName = "Planta 4",
+		displayName = "Florestão",
 		elementId = "Planta",
 		rarityId = "Epico",
 		baseIncome = 0.2,
@@ -154,7 +155,7 @@ local Slimes: { SlimeDef } = {
 	},
 	{
 		id = "slime_eletrico_01",
-		displayName = "Elétrico 1",
+		displayName = "Faiscote",
 		elementId = "Eletrico",
 		rarityId = "Comum",
 		baseIncome = 0.005,
@@ -162,7 +163,7 @@ local Slimes: { SlimeDef } = {
 	},
 	{
 		id = "slime_eletrico_02",
-		displayName = "Elétrico 2",
+		displayName = "Choquito",
 		elementId = "Eletrico",
 		rarityId = "Incomum",
 		baseIncome = 0.02,
@@ -170,7 +171,7 @@ local Slimes: { SlimeDef } = {
 	},
 	{
 		id = "slime_eletrico_03",
-		displayName = "Elétrico 3",
+		displayName = "Pilhinha",
 		elementId = "Eletrico",
 		rarityId = "Comum",
 		baseIncome = 0.005,
@@ -178,7 +179,7 @@ local Slimes: { SlimeDef } = {
 	},
 	{
 		id = "slime_eletrico_04",
-		displayName = "Elétrico 4",
+		displayName = "Trovejão",
 		elementId = "Eletrico",
 		rarityId = "Epico",
 		baseIncome = 0.2,
@@ -186,7 +187,7 @@ local Slimes: { SlimeDef } = {
 	},
 	{
 		id = "slime_gelo_01",
-		displayName = "Gelo 1",
+		displayName = "Friozinho",
 		elementId = "Gelo",
 		rarityId = "Comum",
 		baseIncome = 0.005,
@@ -194,7 +195,7 @@ local Slimes: { SlimeDef } = {
 	},
 	{
 		id = "slime_gelo_02",
-		displayName = "Gelo 2",
+		displayName = "Geadinha",
 		elementId = "Gelo",
 		rarityId = "Incomum",
 		baseIncome = 0.02,
@@ -202,7 +203,7 @@ local Slimes: { SlimeDef } = {
 	},
 	{
 		id = "slime_gelo_03",
-		displayName = "Gelo 3",
+		displayName = "Picolim",
 		elementId = "Gelo",
 		rarityId = "Comum",
 		baseIncome = 0.005,
@@ -210,7 +211,7 @@ local Slimes: { SlimeDef } = {
 	},
 	{
 		id = "slime_gelo_04",
-		displayName = "Gelo 4",
+		displayName = "Nevascão",
 		elementId = "Gelo",
 		rarityId = "Epico",
 		baseIncome = 0.2,
@@ -218,7 +219,7 @@ local Slimes: { SlimeDef } = {
 	},
 	{
 		id = "slime_lutador_01",
-		displayName = "Lutador 1",
+		displayName = "Soquinho",
 		elementId = "Lutador",
 		rarityId = "Comum",
 		baseIncome = 0.005,
@@ -226,7 +227,7 @@ local Slimes: { SlimeDef } = {
 	},
 	{
 		id = "slime_lutador_02",
-		displayName = "Lutador 2",
+		displayName = "Gingado",
 		elementId = "Lutador",
 		rarityId = "Incomum",
 		baseIncome = 0.02,
@@ -234,7 +235,7 @@ local Slimes: { SlimeDef } = {
 	},
 	{
 		id = "slime_lutador_03",
-		displayName = "Lutador 3",
+		displayName = "Capoeiro",
 		elementId = "Lutador",
 		rarityId = "Raro",
 		baseIncome = 0.06,
@@ -242,7 +243,7 @@ local Slimes: { SlimeDef } = {
 	},
 	{
 		id = "slime_lutador_04",
-		displayName = "Lutador 4",
+		displayName = "Punhão",
 		elementId = "Lutador",
 		rarityId = "Epico",
 		baseIncome = 0.2,
@@ -250,7 +251,7 @@ local Slimes: { SlimeDef } = {
 	},
 	{
 		id = "slime_veneno_01",
-		displayName = "Veneno 1",
+		displayName = "Lodinho",
 		elementId = "Veneno",
 		rarityId = "Comum",
 		baseIncome = 0.005,
@@ -258,7 +259,7 @@ local Slimes: { SlimeDef } = {
 	},
 	{
 		id = "slime_veneno_02",
-		displayName = "Veneno 2",
+		displayName = "Peçonhento",
 		elementId = "Veneno",
 		rarityId = "Incomum",
 		baseIncome = 0.02,
@@ -266,7 +267,7 @@ local Slimes: { SlimeDef } = {
 	},
 	{
 		id = "slime_veneno_03",
-		displayName = "Veneno 3",
+		displayName = "Acidelo",
 		elementId = "Veneno",
 		rarityId = "Raro",
 		baseIncome = 0.06,
@@ -274,7 +275,7 @@ local Slimes: { SlimeDef } = {
 	},
 	{
 		id = "slime_veneno_04",
-		displayName = "Veneno 4",
+		displayName = "Toxicão",
 		elementId = "Veneno",
 		rarityId = "Epico",
 		baseIncome = 0.2,
@@ -282,7 +283,7 @@ local Slimes: { SlimeDef } = {
 	},
 	{
 		id = "slime_terra_01",
-		displayName = "Terra 1",
+		displayName = "Torrãozinho",
 		elementId = "Terra",
 		rarityId = "Comum",
 		baseIncome = 0.005,
@@ -290,7 +291,7 @@ local Slimes: { SlimeDef } = {
 	},
 	{
 		id = "slime_terra_02",
-		displayName = "Terra 2",
+		displayName = "Barrolho",
 		elementId = "Terra",
 		rarityId = "Incomum",
 		baseIncome = 0.02,
@@ -298,7 +299,7 @@ local Slimes: { SlimeDef } = {
 	},
 	{
 		id = "slime_terra_03",
-		displayName = "Terra 3",
+		displayName = "Cascalhudo",
 		elementId = "Terra",
 		rarityId = "Raro",
 		baseIncome = 0.06,
@@ -306,7 +307,7 @@ local Slimes: { SlimeDef } = {
 	},
 	{
 		id = "slime_terra_04",
-		displayName = "Terra 4",
+		displayName = "Terremotão",
 		elementId = "Terra",
 		rarityId = "Epico",
 		baseIncome = 0.2,
@@ -314,7 +315,7 @@ local Slimes: { SlimeDef } = {
 	},
 	{
 		id = "slime_voador_01",
-		displayName = "Voador 1",
+		displayName = "Brisinha",
 		elementId = "Voador",
 		rarityId = "Comum",
 		baseIncome = 0.005,
@@ -322,7 +323,7 @@ local Slimes: { SlimeDef } = {
 	},
 	{
 		id = "slime_voador_02",
-		displayName = "Voador 2",
+		displayName = "Planadinho",
 		elementId = "Voador",
 		rarityId = "Incomum",
 		baseIncome = 0.02,
@@ -330,7 +331,7 @@ local Slimes: { SlimeDef } = {
 	},
 	{
 		id = "slime_voador_03",
-		displayName = "Voador 3",
+		displayName = "Ventarola",
 		elementId = "Voador",
 		rarityId = "Raro",
 		baseIncome = 0.06,
@@ -338,7 +339,7 @@ local Slimes: { SlimeDef } = {
 	},
 	{
 		id = "slime_voador_04",
-		displayName = "Voador 4",
+		displayName = "Ciclonão",
 		elementId = "Voador",
 		rarityId = "Lendario",
 		baseIncome = 0.7,
@@ -346,7 +347,7 @@ local Slimes: { SlimeDef } = {
 	},
 	{
 		id = "slime_psiquico_01",
-		displayName = "Psíquico 1",
+		displayName = "Cismadinho",
 		elementId = "Psiquico",
 		rarityId = "Comum",
 		baseIncome = 0.005,
@@ -354,7 +355,7 @@ local Slimes: { SlimeDef } = {
 	},
 	{
 		id = "slime_psiquico_02",
-		displayName = "Psíquico 2",
+		displayName = "Hipnolho",
 		elementId = "Psiquico",
 		rarityId = "Incomum",
 		baseIncome = 0.02,
@@ -362,7 +363,7 @@ local Slimes: { SlimeDef } = {
 	},
 	{
 		id = "slime_psiquico_03",
-		displayName = "Psíquico 3",
+		displayName = "Mirageiro",
 		elementId = "Psiquico",
 		rarityId = "Raro",
 		baseIncome = 0.06,
@@ -370,7 +371,7 @@ local Slimes: { SlimeDef } = {
 	},
 	{
 		id = "slime_psiquico_04",
-		displayName = "Psíquico 4",
+		displayName = "Oraculão",
 		elementId = "Psiquico",
 		rarityId = "Lendario",
 		baseIncome = 0.7,
@@ -378,7 +379,7 @@ local Slimes: { SlimeDef } = {
 	},
 	{
 		id = "slime_inseto_01",
-		displayName = "Inseto 1",
+		displayName = "Besourinho",
 		elementId = "Inseto",
 		rarityId = "Comum",
 		baseIncome = 0.005,
@@ -386,7 +387,7 @@ local Slimes: { SlimeDef } = {
 	},
 	{
 		id = "slime_inseto_02",
-		displayName = "Inseto 2",
+		displayName = "Zunzum",
 		elementId = "Inseto",
 		rarityId = "Incomum",
 		baseIncome = 0.02,
@@ -394,7 +395,7 @@ local Slimes: { SlimeDef } = {
 	},
 	{
 		id = "slime_inseto_03",
-		displayName = "Inseto 3",
+		displayName = "Casulento",
 		elementId = "Inseto",
 		rarityId = "Raro",
 		baseIncome = 0.06,
@@ -402,7 +403,7 @@ local Slimes: { SlimeDef } = {
 	},
 	{
 		id = "slime_inseto_04",
-		displayName = "Inseto 4",
+		displayName = "Escaravelhão",
 		elementId = "Inseto",
 		rarityId = "Lendario",
 		baseIncome = 0.7,
@@ -410,7 +411,7 @@ local Slimes: { SlimeDef } = {
 	},
 	{
 		id = "slime_pedra_01",
-		displayName = "Pedra 1",
+		displayName = "Pedrisco",
 		elementId = "Pedra",
 		rarityId = "Comum",
 		baseIncome = 0.005,
@@ -418,7 +419,7 @@ local Slimes: { SlimeDef } = {
 	},
 	{
 		id = "slime_pedra_02",
-		displayName = "Pedra 2",
+		displayName = "Seixinho",
 		elementId = "Pedra",
 		rarityId = "Incomum",
 		baseIncome = 0.02,
@@ -426,7 +427,7 @@ local Slimes: { SlimeDef } = {
 	},
 	{
 		id = "slime_pedra_03",
-		displayName = "Pedra 3",
+		displayName = "Rochedo",
 		elementId = "Pedra",
 		rarityId = "Raro",
 		baseIncome = 0.06,
@@ -434,7 +435,7 @@ local Slimes: { SlimeDef } = {
 	},
 	{
 		id = "slime_pedra_04",
-		displayName = "Pedra 4",
+		displayName = "Monolitão",
 		elementId = "Pedra",
 		rarityId = "Lendario",
 		baseIncome = 0.7,
@@ -442,7 +443,7 @@ local Slimes: { SlimeDef } = {
 	},
 	{
 		id = "slime_fantasma_01",
-		displayName = "Fantasma 1",
+		displayName = "Vultinho",
 		elementId = "Fantasma",
 		rarityId = "Comum",
 		baseIncome = 0.005,
@@ -450,7 +451,7 @@ local Slimes: { SlimeDef } = {
 	},
 	{
 		id = "slime_fantasma_02",
-		displayName = "Fantasma 2",
+		displayName = "Sussurrim",
 		elementId = "Fantasma",
 		rarityId = "Incomum",
 		baseIncome = 0.02,
@@ -458,7 +459,7 @@ local Slimes: { SlimeDef } = {
 	},
 	{
 		id = "slime_fantasma_03",
-		displayName = "Fantasma 3",
+		displayName = "Arrepiado",
 		elementId = "Fantasma",
 		rarityId = "Raro",
 		baseIncome = 0.06,
@@ -466,7 +467,7 @@ local Slimes: { SlimeDef } = {
 	},
 	{
 		id = "slime_fantasma_04",
-		displayName = "Fantasma 4",
+		displayName = "Espectrão",
 		elementId = "Fantasma",
 		rarityId = "Lendario",
 		baseIncome = 0.7,
@@ -474,7 +475,7 @@ local Slimes: { SlimeDef } = {
 	},
 	{
 		id = "slime_dragao_01",
-		displayName = "Dragão 1",
+		displayName = "Escaminha",
 		elementId = "Dragao",
 		rarityId = "Comum",
 		baseIncome = 0.005,
@@ -482,7 +483,7 @@ local Slimes: { SlimeDef } = {
 	},
 	{
 		id = "slime_dragao_02",
-		displayName = "Dragão 2",
+		displayName = "Garrinha",
 		elementId = "Dragao",
 		rarityId = "Incomum",
 		baseIncome = 0.02,
@@ -490,7 +491,7 @@ local Slimes: { SlimeDef } = {
 	},
 	{
 		id = "slime_dragao_03",
-		displayName = "Dragão 3",
+		displayName = "Chifrudo",
 		elementId = "Dragao",
 		rarityId = "Raro",
 		baseIncome = 0.06,
@@ -498,7 +499,7 @@ local Slimes: { SlimeDef } = {
 	},
 	{
 		id = "slime_dragao_04",
-		displayName = "Dragão 4",
+		displayName = "Ancestrálio",
 		elementId = "Dragao",
 		rarityId = "Lendario",
 		baseIncome = 0.7,
@@ -506,7 +507,7 @@ local Slimes: { SlimeDef } = {
 	},
 	{
 		id = "slime_sombrio_01",
-		displayName = "Sombrio 1",
+		displayName = "Breuzinho",
 		elementId = "Sombrio",
 		rarityId = "Comum",
 		baseIncome = 0.005,
@@ -514,7 +515,7 @@ local Slimes: { SlimeDef } = {
 	},
 	{
 		id = "slime_sombrio_02",
-		displayName = "Sombrio 2",
+		displayName = "Sombrelo",
 		elementId = "Sombrio",
 		rarityId = "Incomum",
 		baseIncome = 0.02,
@@ -522,7 +523,7 @@ local Slimes: { SlimeDef } = {
 	},
 	{
 		id = "slime_sombrio_03",
-		displayName = "Sombrio 3",
+		displayName = "Noturnelo",
 		elementId = "Sombrio",
 		rarityId = "Raro",
 		baseIncome = 0.06,
@@ -530,7 +531,7 @@ local Slimes: { SlimeDef } = {
 	},
 	{
 		id = "slime_sombrio_04",
-		displayName = "Sombrio 4",
+		displayName = "Eclipsão",
 		elementId = "Sombrio",
 		rarityId = "Mitico",
 		baseIncome = 4,
@@ -538,7 +539,7 @@ local Slimes: { SlimeDef } = {
 	},
 	{
 		id = "slime_metal_01",
-		displayName = "Metal 1",
+		displayName = "Parafusinho",
 		elementId = "Metal",
 		rarityId = "Comum",
 		baseIncome = 0.005,
@@ -546,7 +547,7 @@ local Slimes: { SlimeDef } = {
 	},
 	{
 		id = "slime_metal_02",
-		displayName = "Metal 2",
+		displayName = "Latinha",
 		elementId = "Metal",
 		rarityId = "Incomum",
 		baseIncome = 0.02,
@@ -554,7 +555,7 @@ local Slimes: { SlimeDef } = {
 	},
 	{
 		id = "slime_metal_03",
-		displayName = "Metal 3",
+		displayName = "Engrenado",
 		elementId = "Metal",
 		rarityId = "Raro",
 		baseIncome = 0.06,
@@ -562,7 +563,7 @@ local Slimes: { SlimeDef } = {
 	},
 	{
 		id = "slime_metal_04",
-		displayName = "Metal 4",
+		displayName = "Titanão",
 		elementId = "Metal",
 		rarityId = "Mitico",
 		baseIncome = 4,
@@ -570,7 +571,7 @@ local Slimes: { SlimeDef } = {
 	},
 	{
 		id = "slime_fada_01",
-		displayName = "Fada 1",
+		displayName = "Purpurinha",
 		elementId = "Fada",
 		rarityId = "Comum",
 		baseIncome = 0.005,
@@ -578,7 +579,7 @@ local Slimes: { SlimeDef } = {
 	},
 	{
 		id = "slime_fada_02",
-		displayName = "Fada 2",
+		displayName = "Encantim",
 		elementId = "Fada",
 		rarityId = "Incomum",
 		baseIncome = 0.02,
@@ -586,7 +587,7 @@ local Slimes: { SlimeDef } = {
 	},
 	{
 		id = "slime_fada_03",
-		displayName = "Fada 3",
+		displayName = "Orvalhinha",
 		elementId = "Fada",
 		rarityId = "Raro",
 		baseIncome = 0.06,
@@ -594,7 +595,7 @@ local Slimes: { SlimeDef } = {
 	},
 	{
 		id = "slime_fada_04",
-		displayName = "Fada 4",
+		displayName = "Celestina",
 		elementId = "Fada",
 		rarityId = "Mitico",
 		baseIncome = 4,

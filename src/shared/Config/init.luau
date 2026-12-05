@@ -27,4 +27,10 @@ return Index.build({
 	Fusion = require(script.Fusion),
 	Pacing = require(script.Pacing),
 	SlimeLooks = require(script.SlimeLooks),
+	Mutants = require(script.Mutants),
+	Breeding = require(script.Breeding),
+	Trading = require(script.Trading),
+	Flasks = require(script.Flasks),
+	WorldEvents = require(script.WorldEvents),
+	Nicknames = require(script.Nicknames),
 })

@@ -1342,6 +1342,30 @@ for prefix, rows in ROWS do
 	end
 end
 
+-- Mutantes (rodada 5): espécie própria; Épico/Lendário ganham as peças grand.
+-- O SlimeModel ainda soma `hybridParts` peças do kit do segundo elemento.
+local MUTANT_ROWS: { [string]: { any } } = {
+	mut_vaporelo = { { "nenhum", "espiral", "sonolento", "aberta", "bochechas" }, false },
+	mut_pimentinho = { { "crista", "ponta", "bravo", "presa", "pintas" }, false },
+	mut_aguape = { { "orelhas_coelho", "curta", "feliz", "sorriso", "manchas" }, false },
+	mut_geladinho = { { "nenhum", "curta", "brilhante", "gato", "bochechas" }, false },
+	mut_lamacudo = { { "orelhas_gato", "curta", "sonolento", "sorrisao", "manchas" }, false },
+	mut_grilofolha = { { "antenas", "ponta", "redondo", "zigzag", "listras" }, false },
+	mut_cogumelento = { { "chifres", "nenhuma", "ciclope", "aberta", "pintas" }, false },
+	mut_granizo = { { "cristal", "nenhuma", "fenda", "nenhuma", "sardas" }, false },
+	mut_enguicho = { { "antenas", "raio", "feliz", "sorrisao", "listras" }, true },
+	mut_vulcanito = { { "chifres_curvos", "ponta", "bravo", "presa", "dorsal" }, true },
+	mut_parafusca = { { "chifre", "raio", "visor", "zigzag", "listras" }, true },
+	mut_sonhim = { { "orelhas_coelho", "espiral", "brilhante", "sorriso", "bochechas" }, true },
+	mut_trovoante = { { "crista", "raio", "fenda", "aberta", "dorsal" }, true },
+	mut_punhaco = { { "chifre", "curta", "bravo", "presa", "barriga" }, true },
+	mut_assombreu = { { "chifres_curvos", "raposa", "ciclope", "sorrisao", "listras" }, true },
+	mut_fornalhudo = { { "cristal", "ferrao", "brilhante", "presa", "dorsal" }, true },
+}
+for id, entry in MUTANT_ROWS do
+	species[id] = speciesLook(entry[1], entry[2])
+end
+
 -- Estrelas ----------------------------------------------------------------------
 -- Cada degrau vale para quem tem pelo menos aquelas estrelas (5★ soma o de 3★).
 -- sizeBonus soma no tamanho do corpo; grand liga as peças `grand` do kit.
@@ -1602,6 +1626,8 @@ local SlimeLooks = {
 	variants = variants,
 	categories = CATEGORIES,
 	species = species,
+	-- Peças do kit do 2º elemento somadas num mutante (só visual).
+	hybridParts = 3,
 	-- Slime sem espécie conhecida e chefes.
 	defaultSpecies = speciesLook({ "nenhum", "nenhuma", "redondo", "sorriso", "nenhum" }, false),
 	bossSpecies = speciesLook({ "nenhum", "nenhuma", "bravo", "presa", "nenhum" }, true),

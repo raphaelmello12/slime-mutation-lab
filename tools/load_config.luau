@@ -25,4 +25,10 @@ return Index.build({
 	Fusion = require("../src/shared/Config/Fusion"),
 	Pacing = require("../src/shared/Config/Pacing"),
 	SlimeLooks = require("../src/shared/Config/SlimeLooks"),
+	Mutants = require("../src/shared/Config/Mutants"),
+	Breeding = require("../src/shared/Config/Breeding"),
+	Trading = require("../src/shared/Config/Trading"),
+	Flasks = require("../src/shared/Config/Flasks"),
+	WorldEvents = require("../src/shared/Config/WorldEvents"),
+	Nicknames = require("../src/shared/Config/Nicknames"),
 })

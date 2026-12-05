@@ -340,7 +340,7 @@ local Encounters: { EncounterDef } = {
 			charge("caverna_carga_mestra", 5, "carga_mestra", "Carga de Contenção Mestra", 2),
 			{
 				id = "caverna_exclusivo",
-				displayName = "Fada 4 (slime exclusivo)",
+				displayName = "Celestina (slime exclusivo)",
 				kind = "slime",
 				weight = 10,
 				luckExponent = 3,

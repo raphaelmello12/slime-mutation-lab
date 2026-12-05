@@ -29,6 +29,8 @@ export type Options = {
 	welded: boolean?,
 	-- Aparência (Config/SlimeLooks). Sem isso, slime liso.
 	elementId: string?,
+	-- Mutante (rodada 5): segundo elemento, só visual.
+	secondaryElementId: string?,
 	slimeId: string?,
 	stars: number?,
 	mutationId: string?,
@@ -418,6 +420,23 @@ function SlimeModel.build(options: Options): Model
 			end
 		end
 		addList(kit.parts, ctx, "Detalhe")
+		-- Mutante: algumas peças do kit do segundo elemento (rodada 5).
+		local secondKit = if options.secondaryElementId ~= nil
+				and type(looks.elements) == "table"
+			then looks.elements[options.secondaryElementId]
+			else nil
+		if type(secondKit) == "table" and type(secondKit.parts) == "table" then
+			local limit = tonumber(looks.hybridParts) or 3
+			local some = {}
+			for index, spec in secondKit.parts do
+				if index > limit then
+					break
+				end
+				table.insert(some, spec)
+			end
+			addList(some, ctx, "Hibrido")
+			model:SetAttribute("Elemento2", options.secondaryElementId)
+		end
 		local grand = species.grand == true or options.boss == true
 		for _, tier in tiers do
 			if tier.grand == true then

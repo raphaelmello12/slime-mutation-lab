@@ -21,6 +21,14 @@ function Index.byId(list: { any }, label: string): { [string]: any }
 	return map
 end
 
+-- Chave sem ordem para um par de elementos ("Agua|Fogo" == "Fogo|Agua").
+function Index.pairKey(a: string, b: string): string
+	if a > b then
+		a, b = b, a
+	end
+	return `{a}|{b}`
+end
+
 function Index.build(parts: {
 	Rarities: { any },
 	Mutations: { any },
@@ -44,6 +52,12 @@ function Index.build(parts: {
 	Fusion: any?,
 	Pacing: any?,
 	SlimeLooks: any?,
+	Mutants: { any }?,
+	Breeding: any?,
+	Trading: any?,
+	Flasks: any?,
+	WorldEvents: any?,
+	Nicknames: any?,
 }): any
 	-- Os quatro últimos são opcionais para os testes montarem configs parciais.
 	local hunting = parts.Hunting or { biomes = {} }
@@ -64,7 +78,27 @@ function Index.build(parts: {
 		end
 		kit[skill.kind] = skill
 	end
+	-- Rodada 5: mutantes entram em slimesById/AllSlimes, mas NÃO em `Slimes`
+	-- (ovos, biomas e super raros continuam iterando só os 72 base).
+	local mutants = parts.Mutants or {}
+	local allSlimes: { any } = table.clone(parts.Slimes)
+	local mutantsByPair: { [string]: any } = {}
+	for _, mutant in mutants do
+		table.insert(allSlimes, mutant)
+		local parents = mutant.parents
+		if type(parents) == "table" and #parents == 2 then
+			mutantsByPair[Index.pairKey(parents[1], parents[2])] = mutant
+		end
+	end
 	return {
+		Mutants = mutants,
+		AllSlimes = allSlimes,
+		mutantsByPair = mutantsByPair,
+		Breeding = parts.Breeding or {},
+		Trading = parts.Trading or {},
+		Flasks = parts.Flasks or {},
+		WorldEvents = parts.WorldEvents or { events = {} },
+		Nicknames = parts.Nicknames or { maxLength = 20, cooldownSeconds = 10 },
 		Rarities = parts.Rarities,
 		Mutations = parts.Mutations,
 		Elements = parts.Elements,
@@ -96,7 +130,7 @@ function Index.build(parts: {
 		mutationsById = Index.byId(parts.Mutations, "Mutação"),
 		elementsById = Index.byId(parts.Elements, "Elemento"),
 		zonesById = Index.byId(parts.Zones, "Zona"),
-		slimesById = Index.byId(parts.Slimes, "Slime"),
+		slimesById = Index.byId(allSlimes, "Slime"),
 		eggsById = Index.byId(parts.Eggs, "Ovo"),
 		aurasById = Index.byId(parts.Auras, "Aura"),
 		chargesById = Index.byId(parts.Charges, "Carga"),

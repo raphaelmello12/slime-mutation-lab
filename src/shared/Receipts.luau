@@ -72,6 +72,21 @@ function Receipts.grant(data: any, product: any, now: number, boostCapSeconds: n
 		local owned = data.fusionCredits[credit]
 		data.fusionCredits[credit] = (if type(owned) == "number" then owned else 0) + 1
 	end
+	-- Pular a incubadora (rodada 5): ovo em andamento fica pronto agora; sem ovo
+	-- (ou já pronto), guarda 1 pulo para a próxima incubação.
+	if product.incubatorSkip == true then
+		local incubator = data.incubator
+		if
+			type(incubator) == "table"
+			and type(incubator.readyAt) == "number"
+			and incubator.readyAt > now
+		then
+			incubator.readyAt = now
+		else
+			local skips = if type(data.incubatorSkips) == "number" then data.incubatorSkips else 0
+			data.incubatorSkips = skips + 1
+		end
+	end
 end
 
 -- Devolve "granted", "duplicate", "unknown_product" ou "bad_receipt".
@@ -123,6 +138,9 @@ function Receipts.describe(
 	end
 	if type(product.fusionCredit) == "string" and product.fusionCredit ~= "" then
 		table.insert(parts, "1 crédito de fusão (paga as moedas de uma fusão)")
+	end
+	if product.incubatorSkip == true then
+		table.insert(parts, "deixa o ovo da incubadora pronto na hora")
 	end
 	if type(product.cosmeticIds) == "table" then
 		for _, id in product.cosmeticIds do

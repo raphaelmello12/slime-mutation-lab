@@ -18,7 +18,15 @@ local function elementColor(slimeId: string, config: any): Color3
 	local slime = config.slimesById[slimeId]
 	local element = if slime ~= nil then config.elementsById[slime.elementId] else nil
 	local channels = if element ~= nil then element.color else { 230, 230, 230 }
-	return Color3.fromRGB(channels[1], channels[2], channels[3])
+	local color = Color3.fromRGB(channels[1], channels[2], channels[3])
+	-- Mutante: cor puxada para o segundo elemento.
+	local second = if slime ~= nil and type(slime.secondaryElementId) == "string"
+		then config.elementsById[slime.secondaryElementId]
+		else nil
+	if second ~= nil then
+		color = color:Lerp(Color3.fromRGB(second.color[1], second.color[2], second.color[3]), 0.4)
+	end
+	return color
 end
 
 export type BuildOptions = {
@@ -65,6 +73,7 @@ function SlimeVisual.build(visual: any, config: any, options: BuildOptions): Mod
 		name = options.name,
 		skipTrail = options.skipTrail,
 		elementId = elementId,
+		secondaryElementId = if definition ~= nil then definition.secondaryElementId else nil,
 		slimeId = visual.slimeId,
 		stars = tonumber(visual.stars) or 0,
 		mutationId = mutationId,

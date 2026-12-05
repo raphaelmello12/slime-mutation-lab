@@ -22,6 +22,8 @@ export type DevProductDef = {
 	cosmeticIds: { string }?,
 	-- Faixa de Fusion.robuxBrackets: o recibo dá 1 crédito de fusão dessa faixa.
 	fusionCredit: string?,
+	-- Rodada 5: deixa o ovo da incubadora pronto (ou guarda 1 pulo se não houver).
+	incubatorSkip: boolean?,
 }
 
 local DevProducts: { DevProductDef } = {
@@ -141,6 +143,17 @@ local DevProducts: { DevProductDef } = {
 		luckBonus = 0,
 		durationSeconds = 0,
 		fusionCredit = "fusao_xg",
+	},
+	-- Laboratório de Mutação (rodada 5). Id 4001 é PLACEHOLDER. Só pula o timer:
+	-- o sorteio do ovo é o mesmo, e os pais continuam obrigatórios.
+	{
+		id = "pular_incubadora",
+		displayName = "Pular incubadora",
+		productId = 4001,
+		grants = {},
+		luckBonus = 0,
+		durationSeconds = 0,
+		incubatorSkip = true,
 	},
 }
 
