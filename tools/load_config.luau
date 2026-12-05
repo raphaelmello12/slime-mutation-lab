@@ -1,0 +1,20 @@
+-- Espelho de src/shared/Config/init.luau para o Lune, que não tem `script`.
+
+local Index = require("../src/shared/Index")
+
+return Index.build({
+	Rarities = require("../src/shared/Config/Rarities"),
+	Mutations = require("../src/shared/Config/Mutations"),
+	Elements = require("../src/shared/Config/Elements"),
+	Zones = require("../src/shared/Config/Zones"),
+	Slimes = require("../src/shared/Config/Slimes"),
+	Eggs = require("../src/shared/Config/Eggs"),
+	Auras = require("../src/shared/Config/Auras"),
+	Charges = require("../src/shared/Config/Charges"),
+	Encounters = require("../src/shared/Config/Encounters"),
+	DevProducts = require("../src/shared/Config/DevProducts"),
+	TypeChart = require("../src/shared/Config/TypeChart"),
+	Combat = require("../src/shared/Config/Combat"),
+	Gun = require("../src/shared/Config/Gun"),
+	Showcase = require("../src/shared/Config/Showcase"),
+})

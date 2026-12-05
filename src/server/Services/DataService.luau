@@ -1,0 +1,194 @@
+--!strict
+
+-- Sessão do ProfileStore. O cliente nunca escreve nestes dados.
+-- No Studio, sem place publicado ou sem API access, o ProfileStore cai no mock
+-- interno e os dados morrem quando a sessão acaba.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local ServerScriptService = game:GetService("ServerScriptService")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared:WaitForChild("Config")) :: any
+local Constants = require(Shared:WaitForChild("Constants")) :: any
+local Income = require(Shared:WaitForChild("Income")) :: any
+
+local ServerPackages = ServerScriptService:WaitForChild("ServerPackages")
+local ProfileStore = require(ServerPackages:WaitForChild("ProfileStore")) :: any
+
+local TEMPLATE = {
+	coins = Constants.STARTING_COINS,
+	coinRemainder = 0,
+	inventory = {
+		{
+			uid = "starter",
+			slimeId = "slime_normal_01",
+			mutations = {},
+			level = 1,
+			obtainedAt = 0,
+			auraId = "",
+			inFlask = true,
+		},
+	},
+	maxSlots = Constants.MAX_SLOTS,
+	unlockedZones = { "clareira" },
+	lastSeen = 0,
+	stats = {
+		hatches = 0,
+	},
+	gunLevel = 1,
+	charges = {
+		carga_basica = 5,
+	},
+	capturePity = {},
+	hatchPity = {
+		Epico = 0,
+		Lendario = 0,
+		Mitico = 0,
+	},
+	dropPity = {},
+	eggTokens = {},
+	catalysts = {},
+	cosmetics = {},
+	shelfSlots = 3,
+	shelf = { "starter", "", "" },
+}
+
+local DataService = {}
+
+local sessions: { [Player]: any } = {}
+local store: any = nil
+local usingMock = false
+local readyListeners: { (Player) -> () } = {}
+local releaseListeners: { (Player) -> () } = {}
+
+function DataService.isUsingMock(): boolean
+	return usingMock
+end
+
+function DataService.getProfile(player: Player): any?
+	return sessions[player]
+end
+
+function DataService.activeProfiles(): { { player: Player, profile: any } }
+	local list = {}
+	for player, profile in sessions do
+		table.insert(list, {
+			player = player,
+			profile = profile,
+		})
+	end
+	return list
+end
+
+function DataService.onPlayerReady(listener: (Player) -> ())
+	table.insert(readyListeners, listener)
+end
+
+function DataService.onPlayerReleasing(listener: (Player) -> ())
+	table.insert(releaseListeners, listener)
+end
+
+local function applyOffline(profile: any)
+	local data = profile.Data
+	local now = os.time()
+	local lastSeen = data.lastSeen
+	if type(lastSeen) == "number" and lastSeen > 0 and now > lastSeen then
+		local elapsed = Income.cappedSeconds(now - lastSeen, Constants.OFFLINE_CAP_SECONDS)
+		local rate = Income.perSecond(data.inventory, Config.slimesById, Config.mutationsById)
+		local whole, remainder = Income.grant(data.coinRemainder or 0, rate, elapsed)
+		data.coinRemainder = remainder
+		data.coins += whole
+	end
+	data.lastSeen = now
+end
+
+local function onPlayerAdded(player: Player)
+	local profile = store:StartSessionAsync(`Player_{player.UserId}`, {
+		Cancel = function()
+			return player.Parent ~= Players
+		end,
+	})
+
+	if profile == nil then
+		if player.Parent == Players then
+			player:Kick("Não foi possível carregar seus dados. Entre novamente.")
+		end
+		return
+	end
+
+	profile:AddUserId(player.UserId)
+	profile:Reconcile()
+
+	profile.OnSave:Connect(function()
+		if profile:IsActive() then
+			profile.Data.lastSeen = os.time()
+		end
+	end)
+
+	profile.OnSessionEnd:Connect(function()
+		if sessions[player] == profile then
+			sessions[player] = nil
+		end
+		for _, listener in releaseListeners do
+			listener(player)
+		end
+		if player.Parent == Players then
+			player:Kick("Sessão encerrada: seus dados foram abertos em outro servidor.")
+		end
+	end)
+
+	if player.Parent ~= Players then
+		profile:EndSession()
+		return
+	end
+
+	applyOffline(profile)
+	sessions[player] = profile
+
+	for _, listener in readyListeners do
+		listener(player)
+	end
+end
+
+function DataService.prepareStore()
+	store = ProfileStore.New(Constants.DATASTORE_NAME, TEMPLATE)
+
+	if RunService:IsStudio() then
+		local deadline = os.clock() + 5
+		while ProfileStore.DataStoreState == "NotReady" and os.clock() < deadline do
+			task.wait(0.1)
+		end
+		if ProfileStore.DataStoreState ~= "Access" then
+			store = store.Mock
+			usingMock = true
+			warn(
+				"[Slime Mutation Lab] DataStore sem acesso no Studio. "
+					.. "Usando ProfileStore.Mock: o progresso desta sessão de Play não é salvo. "
+					.. "Para persistir, publique o place e ative Enable Studio Access to API Services."
+			)
+		end
+	end
+end
+
+function DataService.bindPlayers()
+	if store == nil then
+		error("Chame DataService.prepareStore antes de bindPlayers", 2)
+	end
+
+	Players.PlayerAdded:Connect(onPlayerAdded)
+	for _, player in Players:GetPlayers() do
+		task.spawn(onPlayerAdded, player)
+	end
+
+	Players.PlayerRemoving:Connect(function(player)
+		local profile = sessions[player]
+		if profile ~= nil and profile:IsActive() then
+			profile.Data.lastSeen = os.time()
+			profile:EndSession()
+		end
+	end)
+end
+
+return DataService

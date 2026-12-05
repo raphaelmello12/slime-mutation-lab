@@ -1,0 +1,22 @@
+--!strict
+
+-- Lista espelhada em tools/load_config.luau (o Lune não tem `script`).
+
+local Index = require(script.Parent.Index)
+
+return Index.build({
+	Rarities = require(script.Rarities),
+	Mutations = require(script.Mutations),
+	Elements = require(script.Elements),
+	Zones = require(script.Zones),
+	Slimes = require(script.Slimes),
+	Eggs = require(script.Eggs),
+	Auras = require(script.Auras),
+	Charges = require(script.Charges),
+	Encounters = require(script.Encounters),
+	DevProducts = require(script.DevProducts),
+	TypeChart = require(script.TypeChart),
+	Combat = require(script.Combat),
+	Gun = require(script.Gun),
+	Showcase = require(script.Showcase),
+})

@@ -1,0 +1,20 @@
+# Wally (reinstale com `wally install`)
+/Packages/
+/ServerPackages/
+/DevPackages/
+
+# Place gerado localmente — não versionar binário do Roblox
+*.rbxl
+*.rbxlx
+*.rbxl.lock
+sourcemap.json
+
+# Tipos baixados pelo editor (o selene usa lune.yml, que fica versionado)
+luneTypes.d.luau
+
+# Rokit, caso alguém use uma pasta local de binários
+.rokit/
+
+# Sistema
+.DS_Store
+Thumbs.db

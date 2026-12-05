@@ -1,0 +1,9 @@
+# Toolchain fixada. Na pasta do projeto: `rokit install`
+# (baixa exatamente estas versões para Windows, macOS e Linux).
+
+[tools]
+rojo = "rojo-rbx/rojo@7.7.1"
+wally = "UpliftGames/wally@0.3.2"
+selene = "Kampfkarren/selene@0.33.0"
+stylua = "JohnnyMorganz/stylua@2.6.0"
+lune = "lune-org/lune@0.11.2"

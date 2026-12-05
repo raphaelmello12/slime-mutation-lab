@@ -1,0 +1,40 @@
+--!strict
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local DataService = require(script.Parent.DataService)
+local Remotes = require(script.Parent.Parent.Remotes)
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared:WaitForChild("Config")) :: any
+local Constants = require(Shared:WaitForChild("Constants")) :: any
+local Income = require(Shared:WaitForChild("Income")) :: any
+
+local IncomeService = {}
+
+function IncomeService.start()
+	task.spawn(function()
+		while true do
+			task.wait(Constants.INCOME_TICK_SECONDS)
+			for _, entry in DataService.activeProfiles() do
+				local player = entry.player
+				local profile = entry.profile
+				if player.Parent ~= nil and profile:IsActive() then
+					local data = profile.Data
+					local rate =
+						Income.perSecond(data.inventory, Config.slimesById, Config.mutationsById)
+					local whole, remainder =
+						Income.grant(data.coinRemainder or 0, rate, Constants.INCOME_TICK_SECONDS)
+					data.coinRemainder = remainder
+					data.lastSeen = os.time()
+					if whole > 0 then
+						data.coins += whole
+						Remotes.push(player, nil)
+					end
+				end
+			end
+		end
+	end)
+end
+
+return IncomeService

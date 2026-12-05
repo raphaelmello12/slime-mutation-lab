@@ -1,0 +1,10 @@
+[package]
+name = "raphael/slime-mutation-lab"
+description = "Slime Mutation Lab — incremental de ovos, slimes e mutações"
+version = "0.1.0"
+registry = "https://github.com/UpliftGames/wally-index"
+realm = "shared"
+
+[server-dependencies]
+# Persistência com session locking. Pacote server-only: o Wally coloca em ServerPackages/.
+ProfileStore = "lm-loleris/profilestore@1.0.3"
