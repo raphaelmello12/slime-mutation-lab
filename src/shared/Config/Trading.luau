@@ -15,6 +15,8 @@ local Trading = {
 	minAccountAgeDays = 3,
 	-- Slime recém-capturado, chocado, nascido na incubadora ou fundido fica preso.
 	lockSeconds = 24 * 3600,
+	-- Slime recebido numa troca também volta a travar (evita repasse rápido).
+	relockOnTrade = true,
 	feeRate = 0.05,
 	countdownSeconds = 3,
 	maxSlimesPerSide = 6,
