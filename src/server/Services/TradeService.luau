@@ -27,6 +27,7 @@ local TextFilter = require(script.Parent.TextFilter)
 local WorldService = require(script.Parent.WorldService)
 local Remotes = require(script.Parent.Parent.Remotes)
 local Progress = require(script.Parent.Progress)
+local PolicyGate = require(script.Parent.PolicyGate)
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config")) :: any
@@ -36,6 +37,7 @@ local Nickname = require(Shared:WaitForChild("Nickname")) :: any
 local CosmeticRules = require(Shared:WaitForChild("CosmeticRules")) :: any
 local Potential = require(Shared:WaitForChild("Potential")) :: any
 local WorldLayout = require(Shared:WaitForChild("WorldLayout")) :: any
+local Compliance = require(Shared:WaitForChild("Compliance")) :: any
 
 local TradeService = {}
 
@@ -77,7 +79,29 @@ local DENIAL: { [string]: string } = {
 	full = "o laboratório ficaria cheio",
 	empty = "a troca está vazia",
 	dup_uid = "erro de segurança (slime repetido)",
+	paid_trade_blocked = "slime de Ovo Premium não pode ser trocado na região de um dos jogadores",
 }
+
+-- Rodada 8 (0.6): slime de compra aleatória paga não troca se a política de
+-- qualquer um dos dois proibir (IsPaidItemTradingAllowed = false).
+local function policyDeny(session: Session, data: any, uids: any): string?
+	if type(uids) ~= "table" then
+		return nil
+	end
+	local policyA = PolicyGate.get(session.players[1])
+	local policyB = PolicyGate.get(session.players[2])
+	for _, uid in uids do
+		for _, slime in data.inventory do
+			if slime.uid == uid then
+				local denial = Compliance.tradeSlimeDeny(slime, policyA, policyB)
+				if denial ~= nil then
+					return denial
+				end
+			end
+		end
+	end
+	return nil
+end
 
 -- Utilidades --------------------------------------------------------------------
 
@@ -429,7 +453,7 @@ local function setOffer(player: Player, raw: any)
 	if data == nil then
 		return
 	end
-	local denial = Trade.offerDeny(data, offer, os.time())
+	local denial = Trade.offerDeny(data, offer, os.time()) or policyDeny(session, data, offer.uids)
 	if denial ~= nil then
 		pushState(player, `Não dá para oferecer isso: {DENIAL[denial] or denial}.`)
 		return

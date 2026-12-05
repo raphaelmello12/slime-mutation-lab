@@ -46,6 +46,18 @@ function ReceiptService.setFusionHandler(handler: (Player) -> ())
 	fusionHandler = handler
 end
 
+-- Rodada 8: reroll garantido e slime de compra direta rodam depois do recibo salvo.
+local rerollHandler: ((Player) -> ())? = nil
+local directSlimeHandler: ((Player) -> ())? = nil
+
+function ReceiptService.setRerollHandler(handler: (Player) -> ())
+	rerollHandler = handler
+end
+
+function ReceiptService.setDirectSlimeHandler(handler: (Player) -> ())
+	directSlimeHandler = handler
+end
+
 -- Rodada 6: Treino Turbo pendente roda depois do recibo salvo.
 function ReceiptService.setTrainingHandler(handler: (Player) -> ())
 	trainingHandler = handler
@@ -74,6 +86,14 @@ local function afterConfirmed(player: Player, product: any?)
 	local training = trainingHandler
 	if training ~= nil and product.trainingCredit == true then
 		task.defer(training, player)
+	end
+	local reroll = rerollHandler
+	if reroll ~= nil and product.rerollCredit == true then
+		task.defer(reroll, player)
+	end
+	local direct = directSlimeHandler
+	if direct ~= nil and product.directSlimeCredit == true then
+		task.defer(direct, player)
 	end
 	if product.serverLuck == true then
 		startServerLuck(player)
