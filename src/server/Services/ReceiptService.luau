@@ -233,6 +233,17 @@ local function processReceipt(receiptInfo: any): Enum.ProductPurchaseDecision
 		return Enum.ProductPurchaseDecision.NotProcessedYet
 	end
 
+	-- Rodada 11: item aleatório pago só é entregue (ou convertido em crédito)
+	-- quando a política do jogador é conhecida. Sem ela, o Roblox reenvia depois.
+	local early = Receipts.findProduct(Config.DevProducts, receiptInfo.ProductId)
+	if
+		early ~= nil
+		and table.find(Config.Policy.paidRandomProducts, early.id) ~= nil
+		and not PolicyGate.waitKnown(player, 10)
+	then
+		return Enum.ProductPurchaseDecision.NotProcessedYet
+	end
+
 	local purchaseId = tostring(receiptInfo.PurchaseId)
 	local outcome = Receipts.apply(
 		profile.Data,

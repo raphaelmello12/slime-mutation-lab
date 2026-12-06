@@ -192,7 +192,19 @@ function ShopLayout.build(config: any, state: any): ({ [string]: { any } }, stri
 	end
 	local byId: { [string]: any } = {}
 	for _, row in state.products or {} do
-		if type(row) == "table" and offers[row.id] ~= false then
+		-- Rodada 11: o reroll garantido precisa escolher o slime (fica na Estação de
+		-- Reroll; na loja o botão sempre falhava). A compra direta continua visível
+		-- para quem tem crédito guardado, em qualquer região.
+		local definition = if type(row) == "table"
+			then (config.devProductsById or {})[row.id]
+			else nil
+		local hidden = definition ~= nil and definition.rerollCredit == true
+		local visible = type(row) == "table"
+			and (
+				offers[row.id] ~= false
+				or (row.category == "direto" and (tonumber(state.directSlimeCredits) or 0) > 0)
+			)
+		if visible and not hidden then
 			byId[row.id] = { kind = "product", row = row }
 			local tab = ShopLayout.tabOf(config, row)
 			if tab ~= "destaques" then

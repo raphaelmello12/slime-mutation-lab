@@ -105,11 +105,30 @@ local function onPurchaseFinished(player: Player, gamePassId: number, purchased:
 	if pass == nil then
 		return
 	end
-	-- Confirma a posse no Roblox; se a consulta falhar, confia no evento.
-	local ok, owns = pcall(function()
-		return MarketplaceService:UserOwnsGamePassAsync(player.UserId, gamePassId)
-	end)
-	if ok and owns ~= true then
+	-- Confirma a posse no Roblox. Rodada 11: tenta 3 vezes (a resposta pode vir
+	-- do cache logo depois da compra); se a consulta só falhar, confia no evento.
+	local answered = false
+	for attempt = 1, 3 do
+		local ok, owns = pcall(function()
+			return MarketplaceService:UserOwnsGamePassAsync(player.UserId, gamePassId)
+		end)
+		if ok and owns == true then
+			answered = false
+			break
+		end
+		answered = answered or ok
+		if attempt < 3 then
+			task.wait(2 * attempt)
+		end
+		if player.Parent == nil then
+			return
+		end
+	end
+	if answered then
+		-- Respondeu "não tem" nas 3 tentativas: o restauro na entrada pega depois.
+		warn(
+			`[Slime Mutation Lab] passe {pass.id} comprado mas não confirmado; confere de novo ao entrar.`
+		)
 		return
 	end
 	grant(player, pass.id, true)

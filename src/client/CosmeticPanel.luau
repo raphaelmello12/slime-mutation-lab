@@ -357,7 +357,7 @@ local function itemCard(
 				if not open then
 					lastActions.toast(t("atelier.offSeason"))
 				elseif affordable then
-					send({ action = "buy", id = itemId })
+					send({ action = "buy", id = itemId, price = price })
 				else
 					lastActions.toast("Moedas insuficientes.")
 				end
@@ -657,13 +657,22 @@ local function renderBundles(body: Instance, state: any, order: number)
 					end
 				).TextSize =
 					12
+				-- Rodada 11: Robux só com o pacote inteiro faltando (o preço é o cheio);
+				-- quem já tem parte completa com moedas, que cobram só o que falta.
+				local whole = entry.missing >= entry.total
 				Ui.button(
 					row,
 					t("atelier.buyRobux", { robux = tostring(bundle.robuxLabel) }),
-					"premium",
+					if whole then "premium" else "disabled",
 					UDim2.new(0.22, -5, 1, 0),
 					function()
-						send({ action = "bundleRobux", id = bundleId })
+						if whole then
+							send({ action = "bundleRobux", id = bundleId })
+						else
+							lastActions.toast(
+								"Você já tem parte do pacote: complete com moedas (só paga o que falta)."
+							)
+						end
 					end
 				).TextSize =
 					12
@@ -689,10 +698,21 @@ local function renderBundles(body: Instance, state: any, order: number)
 			Ui.label(card, tostring(product.displayName), 15).LayoutOrder = 1
 			Ui.paragraph(card, tostring(product.description), 12, Ui.COLORS.muted).LayoutOrder = 2
 			local row = Ui.row(card, 3, 30)
-			local productId = tonumber(product.productId) or 0
-			Ui.button(row, "Robux", "premium", UDim2.new(0.5, -3, 1, 0), function()
-				lastActions.buyProduct(productId)
-			end)
+			-- Rodada 11: passa pelo servidor (recusa se já tem tudo; antes cobrava de novo).
+			local productKey = tostring(product.id)
+			if product.owned == true then
+				Ui.button(
+					row,
+					t("shop.owned"),
+					"disabled",
+					UDim2.new(0.5, -3, 1, 0),
+					function() end
+				)
+			else
+				Ui.button(row, "Robux", "premium", UDim2.new(0.5, -3, 1, 0), function()
+					lastActions.requestPurchase(productKey, nil)
+				end)
+			end
 			if state.isStudio == true then
 				local key = tostring(product.id)
 				Ui.button(

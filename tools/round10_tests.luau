@@ -569,7 +569,12 @@ return function(test, eq, close, config)
 				end
 			end
 			for _, row in state.products do
-				assert(seen[row.id], `{row.id} sem aba`)
+				-- Rodada 11: o reroll garantido só se compra na Estação (escolhe o slime).
+				if config.devProductsById[row.id].rerollCredit == true then
+					assert(not seen[row.id], `{row.id} não deveria aparecer na loja`)
+				else
+					assert(seen[row.id], `{row.id} sem aba`)
+				end
 			end
 			eq(ShopLayout.tabOf(config, config.devProductsById.ovo_premium_3), "ovos", "ovo")
 			eq(

@@ -25,6 +25,7 @@ local Config = require(Shared:WaitForChild("Config")) :: any
 local Reroll = require(Shared:WaitForChild("Reroll")) :: any
 local EggRules = require(Shared:WaitForChild("EggRules")) :: any
 local Compliance = require(Shared:WaitForChild("Compliance")) :: any
+local Receipts = require(Shared:WaitForChild("Receipts")) :: any
 
 local PurchaseGate = {}
 
@@ -44,7 +45,12 @@ local function request(player: Player, productKey: any, extra: any)
 	if product == nil or profile == nil or not profile:IsActive() then
 		return
 	end
-	if not PolicyGate.canOffer(player, productKey) then
+	-- Rodada 11: crédito de compra direta já pago vale em qualquer região (antes
+	-- ficava preso para quem voltava a jogar numa região sem restrição).
+	local hasDirectCredit = product.directSlimeCredit == true
+		and type(profile.Data.directSlimeCredits) == "number"
+		and profile.Data.directSlimeCredits > 0
+	if not hasDirectCredit and not PolicyGate.canOffer(player, productKey) then
 		Remotes.push(player, "Esse item não está disponível na sua região.")
 		return
 	end
@@ -57,6 +63,11 @@ local function request(player: Player, productKey: any, extra: any)
 		and data.onceProducts[product.id] == true
 	then
 		Remotes.push(player, "Oferta única: você já comprou este pacote.")
+		return
+	end
+	-- Rodada 11: produto só de cosméticos que o jogador já tem inteiro.
+	if Receipts.ownsAllCosmetics(data, product) then
+		Remotes.push(player, "Você já tem tudo deste item.")
 		return
 	end
 	if product.rerollCredit == true then

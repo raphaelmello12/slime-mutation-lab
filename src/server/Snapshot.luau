@@ -967,6 +967,8 @@ function Snapshot.build(data: any, config: any, luck: number, _pending: any, ext
 			onceOwned = product.onceOnly == true
 				and type(data.onceProducts) == "table"
 				and data.onceProducts[product.id] == true,
+			-- Rodada 11: só cosméticos e o jogador já tem todos.
+			owned = Receipts.ownsAllCosmetics(data, product),
 		})
 	end
 

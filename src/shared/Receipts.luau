@@ -43,6 +43,51 @@ function Receipts.findProduct(products: { any }, productId: any): any?
 	return nil
 end
 
+-- Rodada 11: produto que só entrega cosméticos e o jogador já tem todos. Comprar
+-- de novo cobraria Robux sem entregar nada; a loja mostra "Já tem" e o servidor
+-- recusa abrir a compra.
+local OTHER_GRANTS = {
+	"coins",
+	"slots",
+	"premiumEggs",
+	"luckBonus",
+	"fusionCredit",
+}
+local OTHER_FLAGS = {
+	"serverLuck",
+	"trainingCredit",
+	"rerollCredit",
+	"directSlimeCredit",
+	"incubatorSkip",
+}
+
+function Receipts.ownsAllCosmetics(data: any, product: any): boolean
+	local ids = product.cosmeticIds
+	if type(ids) ~= "table" or #ids == 0 then
+		return false
+	end
+	if type(product.grants) == "table" and #product.grants > 0 then
+		return false
+	end
+	for _, key in OTHER_GRANTS do
+		local value = product[key]
+		if (type(value) == "number" and value > 0) or (type(value) == "string" and value ~= "") then
+			return false
+		end
+	end
+	for _, key in OTHER_FLAGS do
+		if product[key] == true then
+			return false
+		end
+	end
+	for _, id in ids do
+		if not CosmeticRules.owns(data, id) then
+			return false
+		end
+	end
+	return true
+end
+
 function Receipts.hasPurchase(data: any, purchaseId: string): boolean
 	local history = data.purchaseHistory
 	return type(history) == "table" and table.find(history, purchaseId) ~= nil
@@ -173,6 +218,25 @@ local function deepEqual(a: any, b: any): boolean
 	return true
 end
 
+-- Deixa `target` igual a `source` mantendo a identidade das tabelas aninhadas.
+local function syncInto(target: any, source: any)
+	for key in table.clone(target) do
+		if source[key] == nil then
+			target[key] = nil
+		end
+	end
+	for key, value in source do
+		local current = target[key]
+		if type(value) == "table" and type(current) == "table" then
+			if not deepEqual(current, value) then
+				syncInto(current, value)
+			end
+		elseif current ~= value then
+			target[key] = value
+		end
+	end
+end
+
 -- Rodada 9 (auditoria): item aleatório pago comprado por fora da loja numa região
 -- restrita. Não entrega nada aleatório: guarda o valor em Robux e, a cada
 -- `directPrice`, dá 1 crédito de slime direto. Devolve true se converteu.
@@ -228,17 +292,10 @@ function Receipts.applyProduct(
 	if not ok then
 		return "grant_failed"
 	end
-	for key in table.clone(data) do
-		if stage[key] == nil then
-			data[key] = nil
-		end
-	end
-	-- Só troca o que mudou (o inventário e o resto continuam a mesma tabela).
-	for key, value in stage do
-		if not deepEqual(data[key], value) then
-			data[key] = value
-		end
-	end
+	-- Rodada 11: copia a entrega para DENTRO das tabelas existentes (antes trocava
+	-- `data.charges`, `data.cosmetics`... por cópias; um serviço que guardasse a
+	-- tabela velha numa variável escreveria numa tabela que não é mais salva).
+	syncInto(data, stage)
 	if type(data.purchaseHistory) ~= "table" then
 		data.purchaseHistory = {}
 	end

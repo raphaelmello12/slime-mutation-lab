@@ -170,7 +170,7 @@ local function productCard(
 		count += 1
 	end
 	local width = UDim2.new(1 / count, -4, 1, 0)
-	if product.onceOwned == true then
+	if product.onceOwned == true or product.owned == true then
 		Ui.button(row, Locale.t("shop.owned"), "disabled", width, function() end)
 		return
 	end

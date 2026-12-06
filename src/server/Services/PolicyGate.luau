@@ -20,6 +20,13 @@ local Compliance = require(Shared:WaitForChild("Compliance")) :: any
 local PolicyGate = {}
 
 local byPlayer: { [Player]: any } = {}
+-- Rodada 11: true só quando o PolicyService respondeu. Até lá a loja trata como
+-- restrito, mas o recibo de item aleatório pago espera (antes um recibo reenviado
+-- logo na entrada virava crédito de compra direta para quem não é restrito).
+local known: { [Player]: boolean } = {}
+local loadedHandler: ((Player) -> ())? = nil
+local RETRY_SECONDS = 30
+local MAX_ROUNDS = 5
 
 local function fetch(player: Player): any?
 	for attempt = 1, 3 do
@@ -54,19 +61,57 @@ function PolicyGate.get(player: Player): any
 	return studioOverride(policy)
 end
 
+function PolicyGate.isKnown(player: Player): boolean
+	if
+		RunService:IsStudio()
+		and type(workspace:GetAttribute("ForcarPoliticaRestrita")) == "boolean"
+	then
+		return true
+	end
+	return known[player] == true
+end
+
+-- Espera a resposta do PolicyService até `timeout` segundos.
+function PolicyGate.waitKnown(player: Player, timeout: number): boolean
+	local deadline = os.clock() + timeout
+	while not PolicyGate.isKnown(player) and player.Parent == Players and os.clock() < deadline do
+		task.wait(0.25)
+	end
+	return PolicyGate.isKnown(player)
+end
+
 function PolicyGate.canOffer(player: Player, productKey: string): boolean
 	return Compliance.canOffer(Config, PolicyGate.get(player), productKey)
 end
 
 local function load(player: Player)
-	local info = fetch(player)
+	local info = nil
+	for round = 1, MAX_ROUNDS do
+		info = fetch(player)
+		if info ~= nil or player.Parent ~= Players then
+			break
+		end
+		if round < MAX_ROUNDS then
+			task.wait(RETRY_SECONDS)
+		end
+	end
 	if player.Parent ~= Players then
 		return
 	end
 	byPlayer[player] = Compliance.fromPolicyInfo(Config, info)
+	known[player] = info ~= nil
 	local policy = PolicyGate.get(player)
 	player:SetAttribute("AleatorioPagoRestrito", policy.paidRandomRestricted)
 	player:SetAttribute("TrocaItemPagoPermitida", policy.paidTradingAllowed)
+	local handler = loadedHandler
+	if handler ~= nil then
+		task.spawn(handler, player)
+	end
+end
+
+-- Chamado quando a política do jogador chega (o init manda um snapshot novo).
+function PolicyGate.setLoadedHandler(handler: (Player) -> ())
+	loadedHandler = handler
 end
 
 function PolicyGate.start()
@@ -78,6 +123,7 @@ function PolicyGate.start()
 	end
 	Players.PlayerRemoving:Connect(function(player)
 		byPlayer[player] = nil
+		known[player] = nil
 	end)
 end
 
