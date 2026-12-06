@@ -230,6 +230,25 @@ Li o servidor inteiro (`src/server`), as regras puras (`src/shared`), a configur
 | Sorte comprada (`sorte_x2`, `pocao_sorte`, `sorte_servidor`) | 🙋 **Baixo/incerto:** não está claro se o Roblox trata "mais sorte" como item aleatório pago. Hoje continuam à venda em região restrita. Sugestão conservadora: escondê-los nas regiões restritas (é uma linha em `Config/Policy.paidRandomProducts`). |
 | Questionário de maturidade | 🙋 "Itens aleatórios pagos: Sim" (ver NOTES-RODADA-8). |
 
+### 3b. Revisão de conformidade da rodada 10
+
+| Item novo | Conferido | Situação |
+|---|---|---|
+| Convidar amigos | O bônus é **+10% de moedas por amigo jogando no mesmo servidor** (até 3). Nada é dado por mandar convite. | ✅ |
+| Pedido de favorito | `PromptSetFavorite` depois da 1ª captura Rara, uma vez, **sem recompensa**. | ✅ |
+| Bônus Premium | +10% de moedas (benefício de assinante, permitido). Cabe no teto x3. | ✅ |
+| Notificações | Opt-in nas Opções, só dois tipos de aviso de jogo (mutação pronta, Ovo de Chefe), no máximo 1 por dia, nada promocional. Precisa das strings aprovadas no Creator Hub. | ✅ (🙋 strings) |
+| Farm AFK | Sem `VirtualUser` nem burla do kick por inatividade: antes do kick o cliente pede **reconexão** (TeleportService). Rende ~30% de caçar. | ✅ |
+| Loja nova | Confirmação antes de toda compra; preço sempre visível; "Chances" nos ovos; chance de captura em todo produto com cargas; ofertas 1x bloqueadas no servidor; aviso quando o id é 0. | ✅ |
+| Selos "Melhor valor" e "-N%" | Calculados pelos preços avulsos reais (`shared/ShopLayout`), nunca inventados. Teste confere os valores. | ✅ |
+| S12 (cargas) | Cargas saíram da lista de aleatórios pagos (cada carga é item fixo; a captura é jogabilidade, como a Pokébola). Só os Ovos Premium seguem bloqueados em região restrita. Justificativa no NOTES-RODADA-10. | ✅ (🙋 confirmar) |
+| Pacote Inicial Direto | Só itens fixos (cosmético, Treino Turbo, crédito de fusão, espaços). Vende em região restrita. | ✅ |
+| Moedas por Robux | Continua proibido (`sellsCoinsForRobux = false`); nenhum produto dá moedas. | ✅ |
+| Analytics | Eventos sem dado pessoal. Erros de script: caminho, números **e nomes de jogador** são trocados antes de virar chave (`TelemetryRules.errorKey`, teste). Teto de 10 por minuto. | ✅ (corrigido nesta revisão) |
+| Sons | Só áudio da Roblox (Roblox_UI_*) e APM Music (licenciado pela Roblox). | ✅ |
+| 1ª captura garantida | Só jogabilidade (Comum/Incomum atordoado, 1x por conta). Nada pago. | ✅ |
+| Sorte comprada | Continua 🙋: decisão do Raphael (ver linha acima). | 🙋 |
+
 ---
 
 ## 4. Loja de Robux: lacunas e ganhos rápidos

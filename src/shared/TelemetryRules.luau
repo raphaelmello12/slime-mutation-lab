@@ -21,11 +21,24 @@ function TelemetryRules.newWindow(): Window
 	return { startedAt = -math.huge, count = 0, lastSeen = {} }
 end
 
+-- Nome de jogador nunca vai para o Analytics: troca o que vem depois de
+-- "Players." e os nomes passados em `names` (jogadores do servidor, cujos
+-- personagens aparecem como "Workspace.<nome>").
+local function escapePattern(text: string): string
+	return (string.gsub(text, "[%^%$%(%)%%%.%[%]%*%+%-%?]", "%%%0"))
+end
+
 -- "origem: mensagem" curta, sem caminho de script nem números de linha (agrupa
 -- o mesmo erro vindo de lugares parecidos).
-function TelemetryRules.errorKey(origin: string, message: string): string
+function TelemetryRules.errorKey(origin: string, message: string, names: { string }?): string
 	local text = tostring(message)
 	text = string.gsub(text, "^[%w%._]+:%d+: ", "")
+	text = string.gsub(text, "Players%.[%w_]+", "Players.<jogador>")
+	for _, name in names or {} do
+		if #name >= 3 then
+			text = string.gsub(text, escapePattern(name), "<jogador>")
+		end
+	end
 	text = string.gsub(text, "%d+", "#")
 	text = string.gsub(text, "%s+", " ")
 	local key = `{origin}: {text}`

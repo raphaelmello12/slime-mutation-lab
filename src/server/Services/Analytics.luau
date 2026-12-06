@@ -231,7 +231,12 @@ local errorWindow = TelemetryRules.newWindow()
 
 function Analytics.scriptError(player: Player?, origin: string, message: string)
 	local now = os.clock()
-	local key = TelemetryRules.errorKey(origin, message)
+	local names = {}
+	for _, other in Players:GetPlayers() do
+		table.insert(names, other.Name)
+		table.insert(names, other.DisplayName)
+	end
+	local key = TelemetryRules.errorKey(origin, message, names)
 	if not TelemetryRules.allowError(errorWindow, key, now) then
 		return
 	end

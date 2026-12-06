@@ -765,6 +765,15 @@ return function(test, eq, close, config)
 		local b = TelemetryRules.errorKey("Hud", "Players.X.Client.Hud:999: attempt to index nil")
 		eq(a, b, "mesma mensagem em linhas diferentes agrupa")
 		assert(#a <= TelemetryRules.KEY_LENGTH, "texto curto")
+		-- Nome de jogador nunca vai para o Analytics.
+		local named = TelemetryRules.errorKey(
+			"Servidor",
+			"Humanoid is not a valid member of Workspace.Fulano_99 (Players.Fulano_99)",
+			{ "Fulano_99", "Fu" }
+		)
+		assert(string.find(named, "Fulano", 1, true) == nil, `nome vazou: {named}`)
+		local mid = TelemetryRules.errorKey("Hud", "erro em Players.Beltrano.PlayerGui.Painel")
+		assert(string.find(mid, "Beltrano", 1, true) == nil, `nome vazou: {mid}`)
 		local window = TelemetryRules.newWindow()
 		eq(TelemetryRules.allowError(window, "x", 0), true, "1º")
 		eq(TelemetryRules.allowError(window, "x", 10), false, "repetido logo depois")
