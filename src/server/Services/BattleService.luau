@@ -271,7 +271,7 @@ local function battlePayload(player: Player, session: Session, note: string?): a
 		drops = {},
 	}
 	if session.kind == "wild" and data ~= nil then
-		local pity = pityOf(data, session.rarityId)
+		local pity = pityOf(data, Capture.pityKey(session.rarityId, session.superRare))
 		payload.captureRows = Capture.rows(Config, {
 			rarityId = session.rarityId,
 			superRare = session.superRare,
@@ -428,6 +428,11 @@ local function runSession(player: Player, session: Session)
 			finishLost(player, session, "Você se afastou e a luta acabou.")
 			return
 		end
+		-- Rodada 11: o selvagem sumiu no meio da luta (fim do evento sazonal, limpeza).
+		if session.kind == "wild" and session.wild ~= nil and session.wild.model.Parent == nil then
+			finishLost(player, session, "O slime sumiu e a luta acabou.")
+			return
+		end
 		if session.status == "fighting" then
 			Battle.stepRound(session.sim)
 			local fraction = Battle.enemyHpFraction(session.sim)
@@ -547,6 +552,9 @@ local function levelDenial(player: Player, data: any, biomeId: string?): boolean
 	return false
 end
 
+local START_TOLERANCE = 14
+local startWildSession: (Player, any, any, any) -> ()
+
 function BattleService.fightWild(player: Player, wild: any)
 	local data = canFight(player)
 	if data == nil then
@@ -559,10 +567,33 @@ function BattleService.fightWild(player: Player, wild: any)
 		return
 	end
 	local encounter = Config.encountersById[wild.encounterId]
+	-- Rodada 11: o servidor confere a distância (o prompt é disparado pelo cliente;
+	-- um exploit podia puxar um super raro de um canto escondido do outro lado do mapa).
+	local root = rootOf(player)
+	if
+		root == nil
+		or (root.Position - wild.body.Position).Magnitude
+			> Constants.WILD_PROMPT_DISTANCE + START_TOLERANCE
+	then
+		return
+	end
 	if levelDenial(player, data, encounter.zoneId) then
 		return
 	end
 	WorldService.engageWild(wild, player.DisplayName)
+	-- Rodada 11: se algo der erro depois de travar, solta o selvagem (antes ficava
+	-- "⚔ Em luta" para sempre, sem prompt, ocupando a vaga do spawn).
+	local ok, err = pcall(startWildSession, player, data, wild, encounter)
+	if not ok then
+		warn(`[Slime Mutation Lab] início da luta falhou: {tostring(err)}`)
+		sessions[player] = nil
+		player:SetAttribute("AlvoLuta", nil)
+		WorldService.releaseWild(wild)
+		Remotes.push(player, "Não foi possível começar a luta. Tente de novo.")
+	end
+end
+
+startWildSession = function(player: Player, data: any, wild: any, encounter: any)
 	local seed = Random.new():NextInteger(1, 2147483646)
 	local enemy = Battle.wildFighter(wild.slimeId, wild.difficulty, Config)
 	-- Rodada 10: ajuda de iniciante até a 1ª captura (Config/Tutorial.firstCapture.assist).
@@ -714,6 +745,10 @@ local function attemptCapture(player: Player, chargeId: any)
 		Remotes.push(player, "Chefes não podem ser aspirados. Vença para ganhar os drops.")
 		return
 	end
+	-- Rodada 11: longe demais ou o selvagem já sumiu: a rodada da luta encerra.
+	if gaveUp(player, session) or (session.wild ~= nil and session.wild.model.Parent == nil) then
+		return
+	end
 	if os.clock() - session.lastShot < Config.Hunting.captureCooldownSeconds then
 		return
 	end
@@ -744,7 +779,16 @@ local function attemptCapture(player: Player, chargeId: any)
 
 	local rarity = Config.raritiesById[session.rarityId]
 	local rules = Config.Combat.capture
+	-- Rodada 11: o atordoamento vence no relógio; entre o fim e a próxima rodada da
+	-- luta (até 1 s) ainda dava para atirar com a chance máxima.
+	if session.status == "stunned" and os.clock() >= session.stunnedUntil then
+		session.lastShot = 0
+		session.throwsLeft += 1
+		Remotes.push(player, "Ele acordou! Tarde demais para aspirar.")
+		return
+	end
 	local stunned = session.status == "stunned"
+	local pityKey = Capture.pityKey(session.rarityId, session.superRare)
 	local chance = Capture.chance(
 		Capture.baseFor(rarity, session.superRare, Config.Hunting),
 		Capture.chargeFactor(charge, rules),
@@ -758,7 +802,7 @@ local function attemptCapture(player: Player, chargeId: any)
 	if data.capturePity == nil then
 		data.capturePity = {}
 	end
-	local pityCount = pityOf(data, session.rarityId)
+	local pityCount = pityOf(data, pityKey)
 	local shown = Capture.displayed(chance, pityCount, rarity.capturePity)
 	if Capture.firstGuaranteed(Config, session.rarityId, stunned, capturesOf(data)) then
 		shown = 1
@@ -767,7 +811,7 @@ local function attemptCapture(player: Player, chargeId: any)
 	local success, nextPity = Capture.attempt(shown, function()
 		return Random.new():NextNumber()
 	end, pityCount, rarity.capturePity)
-	data.capturePity[session.rarityId] = nextPity
+	data.capturePity[pityKey] = Capture.pityAfter(pityCount, success, nextPity, stunned)
 
 	local definition = Config.slimesById[session.slimeId]
 	if not success then

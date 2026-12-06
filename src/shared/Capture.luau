@@ -96,6 +96,26 @@ function Capture.attempt(
 	return false, pityCount + 1
 end
 
+-- Rodada 11: a pity só conta arremesso em selvagem ATORDOADO (antes uma carga
+-- básica de 20 moedas no HP cheio enchia a pity igual a uma Mestra no atordoado)
+-- e o super raro tem contador próprio (a pity juntada em Lendários normais
+-- garantia o super raro Lendário, pulando o multiplicador dele).
+function Capture.pityKey(rarityId: string, superRare: boolean?): string
+	return if superRare == true then rarityId .. "_super" else rarityId
+end
+
+function Capture.pityAfter(
+	pityCount: number,
+	success: boolean,
+	nextPity: number,
+	stunned: boolean
+): number
+	if success then
+		return 0
+	end
+	return if stunned then nextPity else pityCount
+end
+
 export type Target = {
 	rarityId: string,
 	superRare: boolean,
