@@ -469,8 +469,11 @@ end
 
 -- Leaderstats -----------------------------------------------------------------
 
-local LEVEL_STAT = "Nível"
-local CAPTURE_STAT = "Capturas"
+-- Rodada 17: o texto é o Source de "stat.level"/"stat.captures" no Locale (a
+-- LocalizationTable "SlimeLabTextos" leva a tradução en). O nome do IntValue
+-- não pode mudar por jogador: é o mesmo objeto para todos.
+local LEVEL_STAT = Locale.keys()["stat.level"].pt
+local CAPTURE_STAT = Locale.keys()["stat.captures"].pt
 
 local function syncLeaderstats(player: Player, data: any)
 	local folder = player:FindFirstChild("leaderstats")
@@ -552,7 +555,9 @@ local function drawPanel(panel: any)
 		return
 	end
 	local rows = rowsByBoard[board.id] or {}
-	ui.title.Text = `🏆 {board.displayName}`
+	-- Rodada 17: só o nome (igual ao Source de "ranking.board.<id>"), para o
+	-- Roblox traduzir no cliente; o troféu fica num rótulo à parte.
+	ui.title.Text = board.displayName
 	if #panel.boards > 1 then
 		local dots = {}
 		for index = 1, #panel.boards do
@@ -569,11 +574,12 @@ local function drawPanel(panel: any)
 		label.TextColor3 = colorOf(if row ~= nil then row.p else nil)
 	end
 	if panel.id == "semana" then
-		ui.footer.Text = `Reinicia em {Rankings.formatCountdown(Rankings.secondsToReset(now()))}`
+		-- Sem palavras: o relógio vale para qualquer idioma.
+		ui.footer.Text = `⏳ {Rankings.formatCountdown(Rankings.secondsToReset(now()))}`
 	elseif panel.id == "global" then
-		ui.footer.Text = "Vida inteira"
+		ui.footer.Text = Locale.keys()["board.footer.global"].pt
 	else
-		ui.footer.Text = "Melhor slime de cada jogador"
+		ui.footer.Text = Locale.keys()["board.footer.power"].pt
 	end
 end
 
@@ -629,8 +635,15 @@ local function buildBoards()
 		gui.CanvasSize = Vector2.new(500, 650)
 		gui.LightInfluence = 0
 		gui.Parent = part
+		local trophy = label(gui, 6, 56, Enum.Font.GothamBlack)
+		trophy.Size = UDim2.fromOffset(56, 56)
+		trophy.Text = "🏆"
 		local title = label(gui, 6, 56, Enum.Font.GothamBlack)
+		title.Position = UDim2.fromOffset(80, 6)
+		title.Size = UDim2.new(1, -100, 0, 56)
 		title.TextColor3 = Color3.fromRGB(255, 220, 120)
+		-- Título e rodapé são textos fixos do jogo: o Roblox traduz.
+		title.AutoLocalize = true
 		local dots = label(gui, 60, 20, Enum.Font.GothamBold)
 		dots.TextColor3 = Color3.fromRGB(160, 170, 200)
 		local rows = {}
@@ -641,6 +654,7 @@ local function buildBoards()
 		end
 		local footer = label(gui, 590, 48, Enum.Font.GothamBold)
 		footer.TextColor3 = Color3.fromRGB(150, 220, 255)
+		footer.AutoLocalize = true
 		panelUis[panel.id] = { title = title, dots = dots, footer = footer, rows = rows, index = 1 }
 		drawPanel(panel)
 	end

@@ -205,6 +205,16 @@ local STRINGS: { [string]: { pt: string, en: string } } = {
 		pt = 'Parabéns! {place} lugar em {board} na semana passada. Título "{title}" até domingo.',
 		en = 'Congrats! #{place} in {board} last week. Title "{title}" until Sunday.',
 	},
+	-- Rodada 17: nomes das colunas da lista de jogadores (leaderstats) e rodapés
+	-- do placar físico. O Roblox traduz no cliente quando o texto da tela é
+	-- IGUAL ao Source desta tabela (AutoLocalize).
+	["stat.level"] = { pt = "Nível", en = "Level" },
+	["stat.captures"] = { pt = "Capturas", en = "Catches" },
+	["board.footer.global"] = { pt = "Vida inteira", en = "All-time" },
+	["board.footer.power"] = {
+		pt = "Melhor slime de cada jogador",
+		en = "Each player's best slime",
+	},
 	["ranking.board.colecao"] = { pt = "Maior Coleção", en = "Biggest Collection" },
 	["ranking.board.estrelas"] = { pt = "Total de Estrelas", en = "Total Stars" },
 	["ranking.board.auras"] = { pt = "Capturas com Aura", en = "Aura Catches" },
