@@ -46,7 +46,7 @@ local STRINGS: { [string]: { pt: string, en: string } } = {
 	["atelier.trying"] = { pt = "Provando", en = "Trying" },
 	["atelier.clearTry"] = { pt = "Tirar prova", en = "Clear try-on" },
 	["atelier.buyCoins"] = { pt = "{price} moedas", en = "{price} coins" },
-	["atelier.buyRobux"] = { pt = "R$ {robux}", en = "R$ {robux}" },
+	["atelier.buyRobux"] = { pt = "{robux} Robux", en = "{robux} Robux" },
 	["atelier.equip"] = { pt = "Equipar", en = "Equip" },
 	["atelier.unequip"] = { pt = "Tirar", en = "Remove" },
 	["atelier.owned"] = { pt = "SEU", en = "OWNED" },

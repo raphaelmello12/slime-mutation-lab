@@ -116,7 +116,10 @@ local STRINGS: { [string]: { pt: string, en: string } } = {
 		en = "Already at {cap}% or more. Above that, only capture or Mutation Incubator inheritance.",
 	},
 	["training.coins"] = { pt = "Treinar +{gain}% ({cost})", en = "Train +{gain}% ({cost})" },
-	["training.turbo"] = { pt = "Turbo +{gain}% (R$ {robux})", en = "Turbo +{gain}% (R$ {robux})" },
+	["training.turbo"] = {
+		pt = "Turbo +{gain}% ({robux} Robux)",
+		en = "Turbo +{gain}% ({robux} Robux)",
+	},
 	["training.turboCredit"] = {
 		pt = "Turbo +{gain}% (guardado: {n})",
 		en = "Turbo +{gain}% (saved: {n})",
@@ -186,7 +189,7 @@ local STRINGS: { [string]: { pt: string, en: string } } = {
 	["dex.bestGrade"] = { pt = "melhor nota {grade}", en = "best grade {grade}" },
 	["shop.passes"] = { pt = "Gamepasses (permanentes)", en = "Gamepasses (permanent)" },
 	["shop.owned"] = { pt = "Já é seu", en = "Owned" },
-	["shop.buy"] = { pt = "Comprar R$ {robux}", en = "Buy R$ {robux}" },
+	["shop.buy"] = { pt = "Comprar ({robux} Robux)", en = "Buy ({robux} Robux)" },
 	["shop.simulate"] = { pt = "Simular (Studio)", en = "Simulate (Studio)" },
 	["shop.serverLuck"] = {
 		pt = "Sorte do Servidor ativa: x2 por {time} (presente de {name})",

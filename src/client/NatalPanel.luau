@@ -153,7 +153,7 @@ local function pass(body: Instance, view: any, state: any, actions: any)
 		Ui.label(card, Locale.t("natal.passOwned"), 14, Ui.COLORS.accent)
 	else
 		local line = Ui.row(card, 10, 34)
-		Ui.button(line, `{row.robuxLabel} R$`, "premium", UDim2.fromOffset(140, 32), function()
+		Ui.button(line, `{row.robuxLabel} Robux`, "premium", UDim2.fromOffset(140, 32), function()
 			actions.buyPass(row.id, tonumber(row.gamePassId) or 0)
 		end)
 	end

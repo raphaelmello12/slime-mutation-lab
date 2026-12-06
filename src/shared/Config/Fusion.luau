@@ -57,28 +57,28 @@ local Fusion = {
 			displayName = "Fusão P",
 			maxCoins = 2500,
 			productKey = "fusao_robux_p",
-			robuxLabel = "25 R$",
+			robuxLabel = "25 Robux",
 		},
 		{
 			id = "fusao_m",
 			displayName = "Fusão M",
 			maxCoins = 6000,
 			productKey = "fusao_robux_m",
-			robuxLabel = "49 R$",
+			robuxLabel = "49 Robux",
 		},
 		{
 			id = "fusao_g",
 			displayName = "Fusão G",
 			maxCoins = 15000,
 			productKey = "fusao_robux_g",
-			robuxLabel = "99 R$",
+			robuxLabel = "99 Robux",
 		},
 		{
 			id = "fusao_xg",
 			displayName = "Fusão XG",
 			maxCoins = 60000,
 			productKey = "fusao_robux_xg",
-			robuxLabel = "199 R$",
+			robuxLabel = "199 Robux",
 		},
 		-- Rodada 8: o 5★ virou marco caro (milestoneMult); Lendário/Mítico 4→5 passa de 60 mil.
 		{
@@ -86,7 +86,7 @@ local Fusion = {
 			displayName = "Fusão XXG",
 			maxCoins = 200000,
 			productKey = "fusao_robux_xxg",
-			robuxLabel = "399 R$",
+			robuxLabel = "399 Robux",
 		},
 	} :: { RobuxBracket },
 	-- Rodada 8 (0.9): multiplicador extra do custo por estrela de DESTINO. O 5★ é
