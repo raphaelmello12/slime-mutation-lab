@@ -1,4 +1,65 @@
-# Relatório de simulação (rodada 14)
+# Relatório de simulação (rodadas 14 e 15)
+
+## Rodada 15: números novos (A2, A3, B1)
+
+Saídas: `docs/sim/jornada-r15.md`, `docs/sim/raros-r15.md` e `docs/sim/economia-r15.md`. Inicial na Clareira: `lune run tools/simulate_starters`. Bugs: `docs/RELATORIO-BUGS.md`.
+
+### A2: inicial sozinho na Clareira (`tools/simulate_starters`, IVs sorteados, tabela de spawn real)
+
+| Inicial | Sem ajuda | 1ª captura (ajuda forte, igual antes) | 2ª e 3ª captura: antes (sem ajuda) | 2ª e 3ª captura: agora (ajuda leve) |
+|---|---|---|---|---|
+| Fogo | 93% | 99% | 93% | 99% |
+| Água | 32% | 98% | 32% | **72%** |
+| Planta | 44% | 99% | 44% | **80%** |
+| Elétrico | 18% | 99% | 18% | **96%** |
+| Gelo | 59% | 99% | 59% | 99% |
+| Pedra | 54% | 99% | 54% | 99% |
+
+- **Ajuda leve** (`Config/Tutorial.firstCapture.assistLater`, até `assistUntilCaptures = 3`):
+  - Comum: HP ×0,55 e dano ×0,4;
+  - Incomum: HP ×0,45 e dano ×0,3.
+- **Depois da 3ª captura**, o jogador já tem 2 slimes no time. Inicial + 1 Comum da Clareira vence 78–99% (Água + Normal 92%, Elétrico + Planta 88%).
+- **Studio, conta nova com Elétrico:** venceu Planta, Inseto e Normal Comuns, que antes perdia ~100% para Planta. Perdeu para uma Planta Incomum.
+- **Por que não mudei a tabela da Clareira:** Água e Elétrico só vencem o Normal. Chegar a 60% sem ajuda exigiria trocar a identidade do bioma (≥60% de Normal).
+
+### A3: frascos 55/140 → 35/85 (regular, moedas/h ativa)
+
+| | nv 1-10 | nv 10-20 | nv 20-50 | nv 50-100 |
+|---|---|---|---|---|
+| Rodada 13 | 7.319 | 18.646 | 74.201 | 179.937 |
+| Rodada 14 (55/140) | 12.770 | 42.705 | 156.883 | 246.519 |
+| **Rodada 15 (35/85)** | **9.899** | **28.938** | **81.036** | **153.402** |
+
+- **Testados:** 30/70, 35/85, 40/100 e 55/140. A tabela completa e os outros perfis estão em `docs/economia.md` seção 9.
+- **Efeito colateral:** com menos moedas, o laboratório enche mais cedo (regular: dia 112 → dia 18; hardcore: dia 11 → dia 5). As capturas vão para o Depósito sem perda (regular: 109 em 400 dias).
+
+### B1: tentativas por raro (meta: Lendário 15–25, Mítico 30–45)
+
+| Perfil / carga | Lendário | Mítico |
+|---|---|---|
+| Básica, pistola nv 1 (fórmula) | 24 | 44 |
+| Boa, pistola nv 10 (fórmula) | ~20 | ~38 |
+| Mestra + sorte ×8 + pistola nv 10 (teto) | 16 | 31 |
+| Jornada, 5 perfis (Boa e pistola evoluindo) | 20,0–20,9 (antes ~13) | 36,8–39,5 (antes ~25) |
+| `simulate_legendary`, Básica / Boa | 23,8 / 21,9 | 42,7 / 39,1 |
+
+- **Aparição sem mudança:** 1º Lendário em 38–48 min e 1º Mítico em 3,2–4,0 h de caça ativa.
+- **Custo:** ~290 moedas em Básicas por Lendário e ~510 por Mítico.
+
+### Jornada final (rodada 15), 5 perfis, servidores 1/10/30
+
+- **Sem travas:**
+  - nenhuma luta sem carga;
+  - 0 minutos esperando carga grátis;
+  - 1 captura recusada por lab + Depósito cheios em 1.037 h do hardcore (o jogo recusa antes de gastar a carga);
+  - nenhuma parede de XP.
+- **Marcos parecidos com a rodada 14:** nv 50 no dia 51 (regular) e todos os chefes no dia 12. A 1ª fusão 5★ chega mais cedo para o casual (dia 53, contra 148), por causa dos raros.
+- **Servidores de 1/10/30:** iguais à rodada 14. Até ~3 raros vivos no bioma mais cheio, roubo de reservado bloqueado e AFK não conta.
+- **Teste de carga (`load_test_wilds`) e Studio com 30 jogadores simulados:** espera máxima de 2 s por selvagem; gerente com 3–10 ms por rodada.
+
+---
+
+# Rodada 14 (histórico)
 
 Branch `feat/mvp-zona1`. Para o analista do Raphael.
 

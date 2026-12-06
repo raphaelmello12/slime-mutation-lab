@@ -1,9 +1,9 @@
-# Economia de moedas (rodada 13; base da rodada 10)
+# Economia de moedas (rodada 15; base das rodadas 10 e 13)
 
 Tudo o que entra e sai de moedas no jogo, quanto rende por hora em cada fase e o que mudou na rodada 10.
 Simulação: `lune run tools/simulate_economy [rodadas] [dias] [perfil] [antes|r12|depois]`. Saídas completas da rodada 13 em `docs/sim/economia-r13.md` (depois) e `docs/sim/economia-r12.md` (mesmo modelo, números da rodada 12).
 
-**O que mudou na rodada 13** está na seção 7 (moedas pelo nível do selvagem e da zona, mercado de cargas, venda por nível, AFK menor).
+**O que mudou na rodada 15** está na seção 9 (frascos dos raros 55/140 → 35/85, captura do raro na meta para todo perfil). **O que mudou na rodada 13** está na seção 7 (moedas pelo nível do selvagem e da zona, mercado de cargas, venda por nível, AFK menor).
 
 ## 1. Fontes (de onde vêm as moedas)
 
@@ -214,6 +214,8 @@ Os outros perfis estão em `docs/sim/economia-r13.md`.
 
 ## 8. Rodada 14: Lendário e Mítico selvagens (custo da captura)
 
+> Valores da rodada 14. A rodada 15 mudou a captura (3,2%/1,6%, pity 45/75, bônus amortecidos) e os frascos (35/85): veja a seção 9.
+
 Os raros aparecem mais e a captura ficou mais difícil. O custo da captura sai das cargas, e todas são compráveis com moedas (sem Robux obrigatório).
 
 | | Lendário | Mítico |
@@ -231,3 +233,65 @@ Os raros aparecem mais e a captura ficou mais difícil. O custo da captura sai d
   - `Config/Hunting.superRare.captureBase` e `capturePity` (captura);
   - `Config/Hunting.wildRare` (aparição, anti-azar, reserva, avisos);
   - `Config/Flasks.perMinute` (quanto o raro rende na prateleira).
+
+## 9. Rodada 15: frascos dos raros (A3) e captura na meta (B1)
+
+### A3: frascos de Lendário e Mítico 55/140 → 35/85
+
+Os raros por jogador da rodada 14 enchem a prateleira de Lendários e Míticos com estrelas, e a renda por hora subiu demais. Foram medidos 4 valores com `tools/simulate_journey` (3 rodadas, 400 dias). Moedas por hora ativa do perfil regular, comparadas com a rodada 13:
+
+| Frascos L/M | nv 1-10 | nv 10-20 | nv 20-50 | nv 50-100 | Laboratório cheio (regular) |
+|---|---|---|---|---|---|
+| Rodada 13 (referência) | 7.319 | 18.646 | 74.201 | 179.937 | dia 184 |
+| 55/140 (rodada 14) | 13.361 (+83%) | 48.683 (+161%) | 152.243 (+105%) | 253.532 (+41%) | dia 109 |
+| 40/100 | 10.766 (+47%) | 32.621 (+75%) | 96.926 (+31%) | 180.210 (0%) | dia 31 |
+| **35/85 (escolhido)** | **9.899 (+35%)** | **28.938 (+55%)** | **81.036 (+9%)** | **153.402 (−15%)** | **dia 18** |
+| 30/70 | 9.028 (+23%) | 21.374 (+15%) | 61.129 (−18%) | 121.273 (−33%) | dia 20 |
+
+**Por que 35/85:**
+- é o valor mais perto da rodada 13 no nv 20-100, que é onde estava a inflação;
+- o Lendário (35) continua rendendo mais que o Épico (30). Com 30/70 os dois renderiam igual;
+- o Mítico 5★ rende ~190 moedas/min.
+
+**Efeitos que continuam:**
+- o nv 1-20 segue +35% a +55% acima da rodada 13, por causa dos raros capturados cedo (vitória contra o raro paga mais e eles vão direto para a prateleira);
+- com menos moedas, o jogador compra menos expansões do laboratório, que enche mais cedo (regular: dia 109 → dia 18). As capturas vão para o Depósito, sem perda. Se incomodar, baixe o custo das primeiras vagas (`Config/Showcase`/`Storage`) — recomendação, não mudei.
+
+Moedas por hora ativa com 35/85, todos os perfis (`docs/sim/jornada-r15.md`):
+
+| Perfil | nv 1-10 | nv 10-20 | nv 20-50 | nv 50-100 |
+|---|---|---|---|---|
+| casual (30 min/dia) | 13.332 | 42.742 | 120.710 | 200.873 |
+| regular (1,5 h/dia) | 9.899 | 28.938 | 81.036 | 153.402 |
+| hardcore (4,5 h/dia) | 5.595 | 19.661 | 67.705 | 131.307 |
+| AFK (1 h + 8 h farm) | 14.534 | 52.077 | 181.056 | 302.391 |
+| pagante leve | 18.388 | 74.675 | 211.136 | 375.080 |
+
+(Casual e AFK têm hora ativa "mais cara" porque as diárias e os frascos offline são divididos por poucas horas jogadas.)
+
+### B1: captura do raro na meta para todo perfil
+
+| | Lendário | Mítico |
+|---|---|---|
+| Chance base (atordoado, Básica, pistola nv 1) | 3,2% (era 4%) | 1,6% (era 2%) |
+| Captura garantida (pity individual) | 45ª (era 35ª) | 75ª (era 60ª) |
+| Bônus de carga × sorte × pistola | amortecido: raiz quadrada, teto ×1,8 (`Hunting.superRare.bonusExponent/maxBonus`) | igual |
+| Tentativas em média: Básica nv 1 → bônus no teto | ~24 → ~16 | ~44 → ~31 |
+| Tentativas na jornada (todos os perfis) | ~20–21 | ~37–40 |
+| Moedas em Básicas por captura (12 no x50) | ~290 | ~510 |
+| Pior caso (pity inteira, Básica) | 540 moedas | 900 moedas |
+
+- Antes, a sorte (até ×8), a Mestra e a pistola nv 10 multiplicavam a chance sem limite: o jogador evoluído capturava com ~13 e ~25 tentativas.
+- Agora a carga melhor ainda ajuda, mas nenhum perfil sai da meta.
+- O selvagem normal continua com a fórmula de sempre.
+- O pior caso do Mítico (900 moedas) ainda cabe em menos de 15 min de caça no nv 1-10.
+
+### B4: `tools/simulate_economy` com o raro novo
+
+O raro agora é modelado como na rodada 14:
+- anti-azar e sorteio por derrota;
+- o raro nasce a mais;
+- o jogador tenta até capturar, com pity e bônus amortecidos.
+
+Saída em `docs/sim/economia-r15.md`: ~22–23 tentativas por Lendário e ~41–42 por Mítico nos 4 perfis. Os modos `antes` e `r12` mantêm o modelo antigo para comparação.
+
