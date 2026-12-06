@@ -23,6 +23,7 @@ local Config = require(Shared:WaitForChild("Config")) :: any
 local WorldLayout = require(Shared:WaitForChild("WorldLayout")) :: any
 local Locale = require(Shared:WaitForChild("Locale")) :: any
 local TravelRules = require(Shared:WaitForChild("TravelRules")) :: any
+local PlayerLevel = require(Shared:WaitForChild("PlayerLevel")) :: any
 
 local TravelService = {}
 
@@ -189,7 +190,14 @@ function TravelService.start()
 					for _, point in WorldLayout.waypoints() do
 						local dx = root.Position.X - point.position[1]
 						local dz = root.Position.Z - point.position[3]
-						if dx * dx + dz * dz <= DISCOVER_RADIUS * DISCOVER_RADIUS then
+						-- Rodada 9 (auditoria S11): só descobre com o nível da zona
+						-- (hack de teleporte não destrava ponto de zona travada).
+						local needed =
+							PlayerLevel.zoneLevel(Config, TravelRules.zoneOf(Config, point))
+						if
+							dx * dx + dz * dz <= DISCOVER_RADIUS * DISCOVER_RADIUS
+							and PlayerLevel.of(data, Config) >= needed
+						then
 							discover(player, data, point)
 						end
 					end

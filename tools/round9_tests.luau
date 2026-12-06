@@ -545,6 +545,18 @@ return function(test: any, eq: any, close: any, config: any)
 		end
 	end)
 
+	test("rodada 9: zona travada devolve para fora da entrada (ZoneGuard)", function()
+		for _, biome in config.Hunting.biomes do
+			local bounds = WorldLayout.zones[biome.id]
+			eq(WorldLayout.zoneAt(bounds.center, 0), biome.id, `{biome.id}: centro é do bioma`)
+			local entry = WorldLayout.entryOf(biome.id) :: any
+			local dx, dz = entry[1] - bounds.center[1], entry[3] - bounds.center[3]
+			local length = math.sqrt(dx * dx + dz * dz)
+			local back = { entry[1] + dx / length * 10, 0, entry[3] + dz / length * 10 }
+			eq(WorldLayout.zoneAt(back, 0), nil, `{biome.id}: devolução fora de qualquer bioma`)
+		end
+	end)
+
 	test("rodada 9: oferta gigante recusada cedo (sem n²)", function()
 		local uids = {}
 		for index = 1, 5000 do

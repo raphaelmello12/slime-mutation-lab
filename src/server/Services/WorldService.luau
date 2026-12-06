@@ -693,7 +693,16 @@ local function pine(parent: Instance, at: Vector3, scale: number)
 end
 
 -- Pontos ao longo da borda (dentro), longe da entrada e do chefe.
+-- Rodada 9: biomas 2x maiores ganham decoração proporcional (até 2x, mobile).
+local BASE_AREA = 184 * 176
+local function areaScale(biomeId: string): number
+	local bounds = WorldLayout.zones[biomeId]
+	local area = bounds.half[1] * 2 * bounds.half[3] * 2
+	return math.clamp(area / BASE_AREA, 1, 2)
+end
+
 local function edgePoints(biomeId: string, count: number, seed: number, inset: number): { Vector3 }
+	count = math.floor(count * areaScale(biomeId))
 	local bounds = WorldLayout.zones[biomeId]
 	local center = vec(bounds.center)
 	local half = vec(bounds.half)
@@ -731,6 +740,7 @@ end
 
 -- Pontos soltos no meio do bioma (poças, cristais), longe da entrada e do chefe.
 local function innerPoints(biomeId: string, count: number, seed: number): { Vector3 }
+	count = math.floor(count * areaScale(biomeId))
 	local bounds = WorldLayout.zones[biomeId]
 	local rng = RNG.makeStream(seed)
 	local entry = WorldLayout.entryOf(biomeId)
@@ -1513,6 +1523,394 @@ local function buildExtras(model: Model, biome: any)
 	end
 end
 
+-- Rodada 9: sub-regiões com identidade visual própria. Poucas peças por cena
+-- (mobile): cada uma usa só blocos, cilindros e bolas simples, sem luzes.
+local function ringPoint(center: Vector3, radius: number, angle: number): Vector3
+	return center + Vector3.new(math.cos(angle) * radius, 0, math.sin(angle) * radius)
+end
+
+local SUBREGION: { [string]: (model: Model, at: Vector3, r: number, theme: string, seed: number) -> () } =
+	{}
+
+SUBREGION.bosque = function(model, at, r, theme, seed)
+	local snowy = theme == "gelo"
+	local leaf = if theme == "pantano"
+		then Color3.fromRGB(60, 110, 70)
+		else Color3.fromRGB(50, 120, 60)
+	decor(
+		pillar(
+			model,
+			"PisoBosque",
+			r * 2,
+			0.06,
+			at,
+			leaf:Lerp(Color3.new(0, 0, 0), 0.35),
+			Enum.Material.Grass
+		)
+	).Transparency =
+		0.3
+	for index = 1, 14 do
+		local angle = index / 14 * math.pi * 2 + seed
+		local spot = ringPoint(at, r * (0.55 + (index % 3) * 0.18), angle)
+		if snowy then
+			pine(model, spot, 1.2 + (index % 3) * 0.2)
+		else
+			tree(model, spot, 1.3 + (index % 4) * 0.2, leaf)
+		end
+	end
+	for index = 1, 3 do
+		local spot = ringPoint(at, r * 0.3, index * 2.1 + seed)
+		local log = block(
+			model,
+			"TroncoBosque",
+			Vector3.new(7, 1.6, 1.6),
+			CFrame.new(spot + Vector3.new(0, 0.8, 0)) * CFrame.Angles(0, index, 0),
+			Color3.fromRGB(96, 70, 48),
+			Enum.Material.Wood
+		)
+		log.Shape = Enum.PartType.Cylinder
+	end
+end
+
+SUBREGION.rio = function(model, at, r, theme, seed)
+	local water = if theme == "pantano"
+		then Color3.fromRGB(70, 130, 110)
+		else Color3.fromRGB(70, 150, 220)
+	-- Riacho em 3 trechos que atravessam a sub-região, com uma ponte no meio.
+	local angle = seed % math.pi
+	local dir = Vector3.new(math.cos(angle), 0, math.sin(angle))
+	local side = Vector3.new(-dir.Z, 0, dir.X)
+	for index = -1, 1 do
+		local center = at + dir * (index * r * 0.66) + side * (index % 2) * 3
+		local strip = decor(
+			block(
+				model,
+				"Riacho",
+				Vector3.new(7, 0.2, r * 0.75),
+				CFrame.lookAt(
+					center + Vector3.new(0, 0.12, 0),
+					center + Vector3.new(0, 0.12, 0) + dir
+				),
+				water,
+				Enum.Material.Glass
+			)
+		)
+		strip.Transparency = 0.25
+		for stone = -1, 1, 2 do
+			block(
+				model,
+				"PedraRio",
+				Vector3.new(1.6, 0.9, 1.6),
+				CFrame.new(center + side * stone * 4.6 + Vector3.new(0, 0.45, 0))
+					* CFrame.Angles(0, index, 0),
+				Color3.fromRGB(120, 118, 112),
+				Enum.Material.Slate
+			)
+		end
+	end
+	block(
+		model,
+		"Ponte",
+		Vector3.new(4, 0.5, 10),
+		CFrame.lookAt(at + Vector3.new(0, 0.6, 0), at + Vector3.new(0, 0.6, 0) + side),
+		Color3.fromRGB(130, 96, 60),
+		Enum.Material.WoodPlanks
+	)
+end
+
+SUBREGION.lago = function(model, at, r, theme, _seed)
+	local frozen = theme == "gelo"
+	local disc = decor(
+		pillar(
+			model,
+			"Lago",
+			r * 1.3,
+			0.2,
+			at,
+			if frozen then Color3.fromRGB(180, 225, 250) else Color3.fromRGB(60, 120, 200),
+			if frozen then Enum.Material.Ice else Enum.Material.Glass
+		)
+	)
+	disc.Transparency = if frozen then 0.1 else 0.3
+	for index = 1, 10 do
+		local spot = ringPoint(at, r * 0.7, index / 10 * math.pi * 2)
+		if frozen then
+			block(
+				model,
+				"GeloBorda",
+				Vector3.new(2, 1.2, 2),
+				CFrame.new(spot + Vector3.new(0, 0.6, 0)) * CFrame.Angles(0, index, 0),
+				Color3.fromRGB(220, 240, 255),
+				Enum.Material.Ice
+			)
+		else
+			pillar(model, "Junco", 0.3, 2.4, spot, Color3.fromRGB(90, 140, 70), Enum.Material.Grass)
+		end
+	end
+end
+
+SUBREGION.ruinas = function(model, at, r, theme, seed)
+	local stone = if theme == "gelo"
+		then Color3.fromRGB(200, 210, 220)
+		elseif theme == "vulcao" then Color3.fromRGB(70, 60, 58)
+		else Color3.fromRGB(150, 146, 136)
+	decor(
+		pillar(
+			model,
+			"PisoRuinas",
+			r * 1.4,
+			0.08,
+			at,
+			stone:Lerp(Color3.new(0, 0, 0), 0.2),
+			Enum.Material.Slate
+		)
+	)
+	for index = 1, 8 do
+		local spot = ringPoint(at, r * 0.62, index / 8 * math.pi * 2 + seed)
+		pillar(
+			model,
+			"ColunaQuebrada",
+			2.2,
+			3 + (index * 7 % 5) * 1.6,
+			spot,
+			stone,
+			Enum.Material.Cobblestone
+		)
+	end
+	-- Arco caído no meio.
+	for _, x in { -3.5, 3.5 } do
+		block(
+			model,
+			"ArcoRuinas",
+			Vector3.new(1.6, 8, 1.6),
+			CFrame.new(at + Vector3.new(x, 4, 0)),
+			stone,
+			Enum.Material.Cobblestone
+		)
+	end
+	block(
+		model,
+		"ArcoTopo",
+		Vector3.new(9, 1.4, 1.8),
+		CFrame.new(at + Vector3.new(0, 8.4, 0)) * CFrame.Angles(0, 0, 0.12),
+		stone,
+		Enum.Material.Cobblestone
+	)
+end
+
+SUBREGION.lava = function(model, at, r, _theme, seed)
+	for index = 1, 4 do
+		local spot = ringPoint(at, r * 0.45, index / 4 * math.pi * 2 + seed)
+		local pool = decor(
+			pillar(
+				model,
+				"PocaLava",
+				7 + index,
+				0.15,
+				spot,
+				Color3.fromRGB(255, 120, 40),
+				Enum.Material.Neon
+			)
+		)
+		pool.Transparency = 0.1
+	end
+	for index = 1, 8 do
+		local spot = ringPoint(at, r * 0.85, index / 8 * math.pi * 2)
+		local rock = Instance.new("WedgePart")
+		rock.Name = "RochaLava"
+		rock.Anchored = true
+		rock.Size = Vector3.new(2.4, 3 + index % 3, 2.4)
+		rock.CFrame = CFrame.new(spot + Vector3.new(0, rock.Size.Y / 2, 0))
+			* CFrame.Angles(0, index, 0)
+		rock.Color = Color3.fromRGB(40, 30, 30)
+		rock.Material = Enum.Material.Basalt
+		rock.Parent = model
+	end
+	local ember = Instance.new("ParticleEmitter")
+	ember.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+	ember.Rate = 6
+	ember.Lifetime = NumberRange.new(1.5, 3)
+	ember.Speed = NumberRange.new(2, 4)
+	ember.EmissionDirection = Enum.NormalId.Top
+	ember.Color = ColorSequence.new(Color3.fromRGB(255, 150, 60))
+	ember.LightEmission = 1
+	local emitter = decor(
+		block(
+			model,
+			"Brasas",
+			Vector3.new(r, 0.2, r),
+			CFrame.new(at),
+			Color3.new(),
+			Enum.Material.SmoothPlastic
+		)
+	)
+	emitter.Transparency = 1
+	ember.Parent = emitter
+end
+
+SUBREGION.caverna = function(model, at, r, theme, seed)
+	local rockColor = if theme == "gelo"
+		then Color3.fromRGB(170, 200, 225)
+		elseif theme == "vulcao" then Color3.fromRGB(56, 44, 42)
+		elseif theme == "pantano" then Color3.fromRGB(70, 80, 66)
+		else Color3.fromRGB(80, 76, 90)
+	local material = if theme == "gelo" then Enum.Material.Ice else Enum.Material.Rock
+	decor(
+		pillar(
+			model,
+			"PisoCaverna",
+			r * 2,
+			0.06,
+			at,
+			rockColor:Lerp(Color3.new(0, 0, 0), 0.4),
+			Enum.Material.Slate
+		)
+	)
+	-- Paredão em anel com duas aberturas (entrada e saída) e um teto parcial.
+	local blocks = 16
+	for index = 1, blocks do
+		local angle = index / blocks * math.pi * 2 + seed
+		local opening = index % 8 == 0 or index % 8 == 1
+		if not opening then
+			local spot = ringPoint(at, r, angle)
+			block(
+				model,
+				"ParedeCaverna",
+				Vector3.new(r * 0.45, 10 + (index % 3) * 2, 4),
+				CFrame.lookAt(spot + Vector3.new(0, 5, 0), at + Vector3.new(0, 5, 0)),
+				rockColor,
+				material
+			)
+		end
+	end
+	local overhang = block(
+		model,
+		"TetoCaverna",
+		Vector3.new(r * 0.9, 2, r * 0.7),
+		CFrame.new(at + Vector3.new(r * 0.45, 12, 0)) * CFrame.Angles(0, seed, 0.15),
+		rockColor,
+		material
+	)
+	overhang.CanCollide = false
+end
+
+SUBREGION.cristais = function(model, at, r, theme, seed)
+	local colors = {
+		Color3.fromRGB(150, 210, 255),
+		Color3.fromRGB(200, 150, 255),
+		Color3.fromRGB(120, 255, 210),
+	}
+	if theme == "gelo" then
+		colors = { Color3.fromRGB(200, 240, 255) }
+	end
+	for index = 1, 12 do
+		local spot = ringPoint(at, r * (0.25 + (index % 4) * 0.2), index * 2.4 + seed)
+		local crystal = Instance.new("WedgePart")
+		crystal.Name = "Cristal"
+		crystal.Anchored = true
+		local height = 4 + (index % 5) * 1.5
+		crystal.Size = Vector3.new(1.6, height, 1.6)
+		crystal.CFrame = CFrame.new(spot + Vector3.new(0, height / 2, 0))
+			* CFrame.Angles(0.15, index, 0.1)
+		crystal.Color = colors[(index - 1) % #colors + 1]
+		crystal.Material = if index % 3 == 0 then Enum.Material.Neon else Enum.Material.Glass
+		crystal.Transparency = 0.15
+		crystal.Parent = model
+	end
+end
+
+SUBREGION.fendas = function(model, at, r, _theme, seed)
+	for index = 1, 3 do
+		local angle = seed + index * 1.1
+		local center = ringPoint(at, r * 0.3 * (index - 2), angle)
+		decor(
+			block(
+				model,
+				"Fenda",
+				Vector3.new(3, 0.12, r * 0.9),
+				CFrame.new(center + Vector3.new(0, 0.1, 0)) * CFrame.Angles(0, angle, 0),
+				Color3.fromRGB(20, 18, 26),
+				Enum.Material.Slate
+			)
+		)
+	end
+	for index = 1, 5 do
+		local spot = ringPoint(at, r * 0.6, index / 5 * math.pi * 2)
+		local rock = ball(
+			model,
+			"PedraFlutuante",
+			Vector3.new(3, 2.4, 3),
+			spot + Vector3.new(0, 6 + index, 0),
+			Color3.fromRGB(110, 104, 96),
+			Enum.Material.Rock
+		)
+		decor(rock)
+	end
+end
+
+SUBREGION.clareira = function(model, at, r, theme, seed)
+	local color = (THEME_COLORS[theme] or Color3.new(1, 1, 1)):Lerp(Color3.new(1, 1, 1), 0.5)
+	decor(pillar(model, "PisoClareira", r * 2, 0.06, at, color, Enum.Material.Grass)).Transparency =
+		0.4
+	for index = 1, 16 do
+		local spot = ringPoint(at, r * 0.8, index / 16 * math.pi * 2 + seed)
+		decor(
+			ball(
+				model,
+				"FlorClareira",
+				Vector3.new(1, 0.6, 1),
+				spot + Vector3.new(0, 0.3, 0),
+				if index % 2 == 0
+					then Color3.fromRGB(255, 230, 120)
+					else Color3.fromRGB(255, 180, 210),
+				Enum.Material.SmoothPlastic
+			)
+		)
+	end
+end
+
+local function buildSubregions(model: Model, biome: any)
+	local poi = WorldLayout.pois[biome.id]
+	local color = THEME_COLORS[biome.theme] or Color3.new(1, 1, 1)
+	for index, sub in poi.subregions or {} do
+		local builder = SUBREGION[sub.kind]
+		local at = Vector3.new(sub.x, FLOOR_TOP, sub.z)
+		if builder ~= nil then
+			builder(model, at, sub.r, biome.theme, index * 1.7 + biome.order)
+		end
+		sign(model, "PlacaSubRegiao", at + Vector3.new(0, 14, 0), sub.name, color, 160)
+	end
+	-- Cantos escondidos: nicho de pedras em U com um brilho fraco (super raros).
+	local center = WorldLayout.zones[biome.id].center
+	for _, spot in poi.hidden or {} do
+		local at = Vector3.new(spot[1], FLOOR_TOP, spot[2])
+		local toCenter = (Vector3.new(center[1], FLOOR_TOP, center[3]) - at).Unit
+		local frame = CFrame.lookAt(at, at + toCenter)
+		for _, offset in { Vector3.new(-3.5, 0, 0), Vector3.new(3.5, 0, 0), Vector3.new(0, 0, 3.5) } do
+			local wall = frame * CFrame.new(offset)
+			block(
+				model,
+				"NichoEscondido",
+				if offset.Z ~= 0 then Vector3.new(8, 5, 1.2) else Vector3.new(1.2, 5, 8),
+				wall * CFrame.new(0, 2.5, 0),
+				Color3.fromRGB(96, 92, 88),
+				Enum.Material.Rock
+			)
+		end
+		local glow = decor(
+			ball(
+				model,
+				"BrilhoEscondido",
+				Vector3.new(0.8, 0.8, 0.8),
+				at + Vector3.new(0, 4, 0),
+				Color3.fromRGB(255, 230, 140),
+				Enum.Material.Neon
+			)
+		)
+		glow.Transparency = 0.3
+	end
+end
+
 local function buildBiome(folder: Folder, biome: any)
 	local model = Instance.new("Model")
 	model.Name = `Bioma_{biome.id}`
@@ -1527,6 +1925,7 @@ local function buildBiome(folder: Folder, biome: any)
 		buildClearings(model, biome)
 		buildSecret(model, biome)
 		buildExtras(model, biome)
+		buildSubregions(model, biome)
 	end
 end
 

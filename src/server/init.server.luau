@@ -69,6 +69,7 @@ local SellService = require(script.Services.SellService)
 local RerollService = require(script.Services.RerollService)
 local PurchaseGate = require(script.Services.PurchaseGate)
 local AnnounceService = require(script.Services.AnnounceService)
+local ZoneGuard = require(script.Services.ZoneGuard)
 local Remotes = require(script.Remotes)
 
 Remotes.start()
@@ -111,6 +112,8 @@ RerollService.start()
 PurchaseGate.start()
 ReceiptService.setRerollHandler(RerollService.onCreditGranted)
 ReceiptService.setDirectSlimeHandler(PurchaseGate.onDirectSlimeCredit)
+-- Rodada 9: barreira física das zonas travadas + conferência de posição.
+ZoneGuard.start()
 StudioDebug.start()
 
 DataService.onPlayerReady(function(player)
