@@ -351,7 +351,8 @@ return function(test, eq, _close, config)
 		eq(crazy.Lendario, rules.maxChance.Lendario, "teto final lendário")
 		eq(crazy.Mitico, rules.maxChance.Mitico, "teto final mítico")
 		local crowd = WildRare.chances(config, { players = 10 })
-		eq(crowd.Lendario < base.Lendario, true, "bioma lotado divide")
+		-- Rodada 14: o raro é de quem derrotou; a lotação não divide mais.
+		eq(crowd.Lendario, base.Lendario, "bioma lotado não divide (rodada 14)")
 		-- Sorteio: rng baixo troca, alto não troca.
 		local biome = config.Hunting.biomes[1]
 		local calls = 0

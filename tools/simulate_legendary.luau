@@ -1,128 +1,304 @@
--- Rodada 12: quantos Lendários/Míticos selvagens um jogador VÊ por hora no
--- modelo "shiny" (shared/WildRare), com 1, 10 e 30 jogadores no servidor.
+-- Rodada 12: quantos Lendários/Míticos selvagens um jogador VÊ por hora.
+-- Rodada 14: modelo POR JOGADOR (shared/RareHunt + shared/WildRare):
+--   (a) cada derrota faz o slime renascer; o renascimento sorteia um raro com
+--       `wildRare.chance` (sem dividir pelos jogadores), perto de quem derrotou;
+--   (b) anti-azar: `wildRare.antiAzar` derrotas do próprio jogador sem um raro
+--       dele = um garantido.
+-- E a CAPTURA: o raro não foge; o jogador tenta até capturar (Capture.attempt
+-- com a pity individual `_super`), ~3 s por tentativa, com Básica ou Boa.
 --
--- `lune run tools/simulate_legendary [segundos=1800] [semente=9]`
+-- `lune run tools/simulate_legendary [horas=400] [semente=9]`
 --
--- Usa o mesmo gerente de selvagens do teste de carga (tools/load_test_wilds:
--- WildDensity.planBiome + WorldLayout, jogadores procurando, lutando e
--- capturando) para contar os NASCIMENTOS por bioma por hora. Cada nascimento
--- tem a chance do WildRare de virar raro. O aviso vai para todos que estão no
--- bioma, então cada jogador "vê" os raros do bioma onde está.
---
--- Premissas (escritas no relatório): 70% do tempo de jogo caçando (o resto é
--- laboratório, ovos, menus); sem sorte extra (x1) e com sorte média x2 (poção ou
--- Sorte do Servidor parte do tempo). Os cantos escondidos (x12) ficam de fora
--- (conta conservadora: eles só somam).
+-- Lutas por hora por jogador vêm do teste de carga (tools/load_test_wilds: 15-35 s
+-- de luta, 5-20 s parado, disputa por selvagens), em 1, 10 e 30 jogadores. O
+-- relatório mostra por HORA DE CAÇA ATIVA e por hora de jogo (70% caçando).
 
 local process = require("@lune/process")
 local config = require("./load_config")
 local WildRare = require("../src/shared/WildRare")
+local RareHunt = require("../src/shared/RareHunt")
+local Capture = require("../src/shared/Capture")
+local ChargeShop = require("../src/shared/ChargeShop")
+local RNG = require("../src/shared/RNG")
 
 -- selene: allow(global_usage)
 _G.__LOAD_TEST_AS_MODULE = true
 local LoadTest = require("./load_test_wilds")
 
-local DURATION = tonumber(process.args[1]) or 1800
+local HOURS = tonumber(process.args[1]) or 400
 local SEED = tonumber(process.args[2]) or 9
 local HUNT_SHARE = 0.7
+local SECONDS_PER_ATTEMPT = 3 -- segurar 2 s + recarga
+local RARE_FIGHT_SECONDS = 30 -- luta contra o raro (mais forte que o normal)
+local rules = config.Hunting.wildRare
 
 local Sim = {}
 
--- Cenários: `count` jogadores espalhados pelos biomas que o nível libera.
--- Jogador do começo do jogo fica na Clareira; os outros se dividem.
-function Sim.placement(count: number, mode: string): { string }
+-- Um jogador caçando `hours` horas ativas com `fightsPerHour` derrotas por hora.
+-- Devolve as métricas dele. `chargeId` = carga usada nos raros.
+function Sim.hunter(fightsPerHour: number, hours: number, seed: number, chargeId: string): any
+	local rng = RNG.makeStream(seed)
+	local data: any = { capturePity = {}, rareHunt = {} }
+	local biome = config.Hunting.biomes[1]
+	local fightSeconds = 3600 / fightsPerHour
+	local t = 0
+	local limit = hours * 3600
+	local result = {
+		seen = { Lendario = 0, Mitico = 0 },
+		bySource = { sorteio = 0, garantia = 0 },
+		captured = { Lendario = 0, Mitico = 0 },
+		attempts = { Lendario = 0, Mitico = 0 },
+		firstSeen = {},
+		firstCaught = {},
+		gaps = { Lendario = {}, Mitico = {} },
+		lastSeen = { Lendario = 0, Mitico = 0 },
+		defeats = 0,
+	}
+	local chance = {
+		Lendario = Capture.chargeChance(
+			config,
+			{ rarityId = "Lendario", superRare = true, hpFraction = 0, stunned = true },
+			chargeId,
+			1,
+			1
+		),
+		Mitico = Capture.chargeChance(
+			config,
+			{ rarityId = "Mitico", superRare = true, hpFraction = 0, stunned = true },
+			chargeId,
+			1,
+			1
+		),
+	}
+	local function seeRare(rarityId: string, source: string)
+		result.seen[rarityId] += 1
+		result.bySource[source] += 1
+		if result.firstSeen[rarityId] == nil then
+			result.firstSeen[rarityId] = t / 3600
+		end
+		table.insert(result.gaps[rarityId], (t - result.lastSeen[rarityId]) / 3600)
+		result.lastSeen[rarityId] = t
+		RareHunt.reset(data, rarityId)
+		-- Luta e tenta até capturar (o raro não foge; a pity é dele).
+		t += RARE_FIGHT_SECONDS
+		local key = Capture.pityKey(rarityId, true)
+		local pityAt = Capture.pityAt(config, rarityId, true)
+		while true do
+			local count = data.capturePity[key] or 0
+			local success, nextPity = Capture.attempt(chance[rarityId], rng, count, pityAt)
+			data.capturePity[key] = Capture.pityAfter(count, success, nextPity, true)
+			result.attempts[rarityId] += 1
+			t += SECONDS_PER_ATTEMPT
+			if success then
+				result.captured[rarityId] += 1
+				if result.firstCaught[rarityId] == nil then
+					result.firstCaught[rarityId] = t / 3600
+				end
+				break
+			end
+		end
+	end
+	while t < limit do
+		t += fightSeconds
+		result.defeats += 1
+		local due = RareHunt.onDefeat(data, config)
+		if due ~= nil then
+			seeRare(due, "garantia")
+		else
+			local _, rarityId = WildRare.roll(config, biome, rng, {})
+			if rarityId ~= nil then
+				seeRare(rarityId, "sorteio")
+			end
+		end
+	end
+	result.hours = t / 3600
+	return result
+end
+
+local function percentile(list: { number }, p: number): number
+	if #list == 0 then
+		return 0
+	end
+	local sorted = table.clone(list)
+	table.sort(sorted)
+	return sorted[math.clamp(math.ceil(#sorted * p), 1, #sorted)]
+end
+
+local function mean(list: { number }): number
+	local total = 0
+	for _, value in list do
+		total += value
+	end
+	return if #list > 0 then total / #list else 0
+end
+
+-- Cenários: `count` jogadores (todos na Clareira ou espalhados).
+function Sim.scenarios(): { any }
 	local biomes = config.Hunting.biomes
 	local list = {}
-	for index = 1, count do
-		if mode == "clareira" then
-			list[index] = "clareira"
-		else
-			list[index] = biomes[(index - 1) % #biomes + 1].id
+	for _, scenario in
+		{
+			{ name = "1 jogador", count = 1, mode = "clareira" },
+			-- Ritmo mais lento (Config/Pacing: andar + luta + menus ≈ 77 lutas/h).
+			{ name = "1 jogador, ritmo do Pacing", count = 1, mode = "clareira", fixedFph = 77 },
+			{ name = "10 espalhados", count = 10, mode = "espalhados" },
+			{ name = "10 na Clareira", count = 10, mode = "clareira" },
+			{ name = "30 espalhados", count = 30, mode = "espalhados" },
+			{ name = "30 na Clareira", count = 30, mode = "clareira" },
+		}
+	do
+		local placement = {}
+		for index = 1, scenario.count do
+			placement[index] = if scenario.mode == "clareira"
+				then "clareira"
+				else biomes[(index - 1) % #biomes + 1].id
 		end
+		scenario.placement = placement
+		table.insert(list, scenario)
 	end
 	return list
 end
 
--- Raros vistos por hora por jogador (média), com a sorte `luck`.
-function Sim.perPlayerHour(report: any, placement: { string }, luck: number): any
-	local hours = report.duration / 3600
-	local inBiome: { [string]: number } = {}
-	for _, biomeId in placement do
-		inBiome[biomeId] = (inBiome[biomeId] or 0) + 1
-	end
-	local legend, myth, spawns = 0, 0, 0
-	for biomeId, players in inBiome do
-		local chances = WildRare.chances(config, { luck = luck, players = players })
-		local perHour = (report.spawnsByBiome[biomeId] or 0) / hours
-		-- Cada um dos `players` no bioma vê todos os raros dele.
-		legend += players * perHour * chances.Lendario
-		myth += players * perHour * chances.Mitico
-		spawns += players * perHour
-	end
-	local n = #placement
-	return {
-		spawnsSeen = spawns / n,
-		Lendario = legend / n * HUNT_SHARE,
-		Mitico = myth / n * HUNT_SHARE,
-	}
-end
-
-function Sim.run(duration: number, seed: number): { any }
+function Sim.run(hours: number, seed: number, chargeId: string): { any }
 	local rows = {}
-	for _, scenario in
-		{
-			{ name = "1 jogador (Clareira)", count = 1, mode = "clareira" },
-			{ name = "10 jogadores espalhados", count = 10, mode = "espalhados" },
-			{ name = "10 na Clareira", count = 10, mode = "clareira" },
-			{ name = "30 jogadores espalhados", count = 30, mode = "espalhados" },
-			{ name = "30 na Clareira", count = 30, mode = "clareira" },
+	for _, scenario in Sim.scenarios() do
+		local report = LoadTest.run(scenario.name, scenario.placement, 1800, seed)
+		local fph = scenario.fixedFph or report.fightsPerHour
+		-- Vários jogadores = várias corridas independentes (o contador é de cada um).
+		local runs = math.max(scenario.count, 12)
+		local agg = {
+			firstL = {},
+			firstM = {},
+			caughtL = {},
+			caughtM = {},
+			perHourL = {},
+			perHourM = {},
+			gapL = {},
+			gapM = {},
+			attemptsL = {},
+			attemptsM = {},
+			fromRoll = 0,
+			total = 0,
 		}
-	do
-		local placement = Sim.placement(scenario.count, scenario.mode)
-		local report = LoadTest.run(scenario.name, placement, duration, seed)
-		for _, luck in { 1, 2 } do
-			local r = Sim.perPlayerHour(report, placement, luck)
-			table.insert(rows, {
-				name = scenario.name,
-				luck = luck,
-				spawnsSeen = r.spawnsSeen,
-				legendPerHour = r.Lendario,
-				mythPerHour = r.Mitico,
-				firstLegendHours = if r.Lendario > 0 then 1 / r.Lendario else math.huge,
-				firstMythHours = if r.Mitico > 0 then 1 / r.Mitico else math.huge,
-			})
+		for run = 1, runs do
+			local r = Sim.hunter(fph, hours, seed * 7919 + run * 104729, chargeId)
+			table.insert(agg.firstL, r.firstSeen.Lendario or math.huge)
+			table.insert(agg.firstM, r.firstSeen.Mitico or math.huge)
+			table.insert(agg.caughtL, r.firstCaught.Lendario or math.huge)
+			table.insert(agg.caughtM, r.firstCaught.Mitico or math.huge)
+			table.insert(agg.perHourL, r.seen.Lendario / r.hours)
+			table.insert(agg.perHourM, r.seen.Mitico / r.hours)
+			for _, g in r.gaps.Lendario do
+				table.insert(agg.gapL, g)
+			end
+			for _, g in r.gaps.Mitico do
+				table.insert(agg.gapM, g)
+			end
+			table.insert(agg.attemptsL, r.attempts.Lendario / math.max(r.captured.Lendario, 1))
+			table.insert(agg.attemptsM, r.attempts.Mitico / math.max(r.captured.Mitico, 1))
+			agg.fromRoll += r.bySource.sorteio
+			agg.total += r.bySource.sorteio + r.bySource.garantia
 		end
+		local perL, perM = mean(agg.perHourL), mean(agg.perHourM)
+		-- Raros vivos ao mesmo tempo no bioma mais cheio (aprox.): nascimentos/s ×
+		-- tempo médio de vida (reserva + luta + tentativas, ~2-4 min).
+		local maxInBiome = 0
+		local inBiome: { [string]: number } = {}
+		for _, biomeId in scenario.placement do
+			inBiome[biomeId] = (inBiome[biomeId] or 0) + 1
+			maxInBiome = math.max(maxInBiome, inBiome[biomeId])
+		end
+		local lifeSeconds = RARE_FIGHT_SECONDS
+			+ SECONDS_PER_ATTEMPT * (mean(agg.attemptsL) + mean(agg.attemptsM)) / 2
+			+ 60
+		table.insert(rows, {
+			name = scenario.name,
+			count = scenario.count,
+			fph = fph,
+			perL = perL,
+			perM = perM,
+			serverL = perL * scenario.count,
+			serverM = perM * scenario.count,
+			firstL = percentile(agg.firstL, 0.5),
+			firstM = percentile(agg.firstM, 0.5),
+			caughtL = percentile(agg.caughtL, 0.5),
+			caughtM = percentile(agg.caughtM, 0.5),
+			gapL90 = percentile(agg.gapL, 0.9),
+			gapM90 = percentile(agg.gapM, 0.9),
+			gapLmax = percentile(agg.gapL, 1),
+			gapMmax = percentile(agg.gapM, 1),
+			attemptsL = mean(agg.attemptsL),
+			attemptsM = mean(agg.attemptsM),
+			rollShare = agg.fromRoll / math.max(agg.total, 1),
+			aliveInBiome = (perL + perM) * maxInBiome * lifeSeconds / 3600,
+			-- Avisos por hora para quem está no servidor: Míticos de todos + Lendários
+			-- próprios (os de quem está perto somam um pouco a mais).
+			noticesPerHour = perM * scenario.count + perL,
+		})
 	end
 	return rows
 end
 
+local function hoursText(value: number): string
+	if value == math.huge then
+		return "nunca"
+	end
+	if value < 1 then
+		return string.format("%.0f min", value * 60)
+	end
+	return string.format("%.1f h", value)
+end
+
 -- selene: allow(global_usage)
 if not _G.__LEGENDARY_AS_MODULE then
-	local rare = config.Hunting.wildRare
+	local sr = config.Hunting.superRare
 	print(
-		`Lendário/Mítico selvagem (shiny): Lendário 1/{math.floor(1 / rare.chance.Lendario + 0.5)}, Mítico 1/{math.floor(
-			1 / rare.chance.Mitico + 0.5
-		)} por nascimento ÷ (jogadores no bioma)^{rare.crowdExponent}; {math.floor(
-			HUNT_SHARE * 100
-		)}% do jogo caçando; {DURATION} s simulados.`
+		`# Lendário/Mítico selvagem por jogador (rodada 14), {HOURS} h de caça por jogador simulado`
 	)
+	print("")
 	print(
-		"| Cenário | Sorte | Nascimentos vistos/h | Lendários/h | 1º Lendário (h, média) | Míticos/h | 1º Mítico (h, média) |"
+		`Sorteio por renascimento depois de derrota: Lendário 1/{math.floor(
+			1 / rules.chance.Lendario + 0.5
+		)}, Mítico 1/{math.floor(1 / rules.chance.Mitico + 0.5)} (sem dividir pelos jogadores). Anti-azar: {rules.antiAzar.Lendario} / {rules.antiAzar.Mitico} derrotas. Captura no atordoado: {sr.captureBase.Lendario * 100}% / {sr.captureBase.Mitico * 100}% com pity {sr.capturePity.Lendario} / {sr.capturePity.Mitico}. Tempo = horas de CAÇA ATIVA (divida por {HUNT_SHARE} para horas de jogo).`
 	)
-	print("|---|---|---|---|---|---|---|")
-	for _, row in Sim.run(DURATION, SEED) do
+	for _, chargeId in { "carga_basica", "carga_boa" } do
+		local charge = config.chargesById[chargeId]
+		local unit = ChargeShop.cheapestUnit(config, chargeId) or charge.softCost
+		print("")
+		print(`## Com {charge.displayName} nos raros ({unit} moedas cada no maior pacote)`)
+		print("")
 		print(
-			string.format(
-				"| %s | x%d | %.0f | %.3f | %.1f | %.4f | %.1f |",
-				row.name,
-				row.luck,
-				row.spawnsSeen,
-				row.legendPerHour,
-				row.firstLegendHours,
-				row.mythPerHour,
-				row.firstMythHours
-			)
+			"| Cenário | Lutas/h por jogador | Lendários/h por jogador | Míticos/h por jogador | Lendários/h no servidor | Míticos/h no servidor | 1º Lendário visto (mediana) | 1º Lendário capturado | 1º Mítico visto | 1º Mítico capturado | Tentativas por Lendário | Tentativas por Mítico | Intervalo Lendário P90 / máx | Intervalo Mítico P90 / máx | % vindos do sorteio | Raros vivos no bioma mais cheio | Avisos/h por jogador |"
 		)
+		print("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|")
+		for _, row in Sim.run(HOURS, SEED, chargeId) do
+			print(
+				string.format(
+					"| %s | %.0f | %.2f | %.2f | %.1f | %.1f | %s | %s | %s | %s | %.1f (%d moedas) | %.1f (%d moedas) | %s / %s | %s / %s | %.0f%% | %.1f | %.1f |",
+					row.name,
+					row.fph,
+					row.perL,
+					row.perM,
+					row.serverL,
+					row.serverM,
+					hoursText(row.firstL),
+					hoursText(row.caughtL),
+					hoursText(row.firstM),
+					hoursText(row.caughtM),
+					row.attemptsL,
+					math.floor(row.attemptsL * unit + 0.5),
+					row.attemptsM,
+					math.floor(row.attemptsM * unit + 0.5),
+					hoursText(row.gapL90),
+					hoursText(row.gapLmax),
+					hoursText(row.gapM90),
+					hoursText(row.gapMmax),
+					row.rollShare * 100,
+					row.aliveInBiome,
+					row.noticesPerHour
+				)
+			)
+		end
 	end
 end
 
