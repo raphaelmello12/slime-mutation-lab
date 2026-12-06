@@ -149,6 +149,30 @@ function ProfileData.sanitize(data: any, config: any, teamSize: number, now: num
 	for _, rarityId in { "Epico", "Lendario", "Mitico" } do
 		data.hatchPity[rarityId] = data.hatchPity[rarityId] or 0
 	end
+	-- Rodada 17: pity por ovo. Ovo desconhecido ou valor estragado sai.
+	local byEgg: { [string]: { [string]: number } } = {}
+	if type(data.hatchPityByEgg) == "table" then
+		for eggId, counters in data.hatchPityByEgg do
+			if
+				type(eggId) == "string"
+				and config.eggsById ~= nil
+				and config.eggsById[eggId] ~= nil
+			then
+				local clean: { [string]: number } = {}
+				if type(counters) == "table" then
+					for rarityId, value in counters do
+						if type(rarityId) == "string" then
+							clean[rarityId] = math.floor(nonNegative(tonumber(value)))
+						end
+					end
+				end
+				byEgg[eggId] = clean
+			end
+		end
+	elseif data.hatchPityByEgg ~= nil then
+		table.insert(notes, "hatchPityByEgg inválido")
+	end
+	data.hatchPityByEgg = byEgg
 
 	if type(data.quarantine) ~= "table" then
 		data.quarantine = {}

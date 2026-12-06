@@ -117,9 +117,8 @@ local function hatch(player: Player, eggId: any)
 	end
 
 	local prepared = preparedByEgg[egg.id]
-	if type(data.hatchPity) ~= "table" then
-		data.hatchPity = {}
-	end
+	-- Rodada 17: contador SÓ deste ovo (outros ovos não enchem a garantia dele).
+	local counters = HatchRoll.eggCounters(data, egg.id)
 	if tokens > 0 then
 		data.eggTokens[egg.id] = tokens - 1
 	else
@@ -131,11 +130,11 @@ local function hatch(player: Player, eggId: any)
 		Config.Mutations,
 		Luck.multiplier(player),
 		nextNumber,
-		data.hatchPity,
+		counters,
 		pityFloors
 	)
 	if result.pity ~= nil then
-		data.hatchPity = result.pity
+		data.hatchPityByEgg[egg.id] = result.pity
 	end
 	table.insert(data.inventory, {
 		uid = HttpService:GenerateGUID(false),
@@ -159,19 +158,9 @@ local function hatch(player: Player, eggId: any)
 end
 
 function HatchService.start()
-	for _, rarity in Config.Rarities do
-		if type(rarity.hatchPity) == "number" and rarity.hatchPity > 0 then
-			table.insert(pityFloors, {
-				id = rarity.id,
-				order = rarity.order,
-				hatchPity = rarity.hatchPity,
-			})
-		end
-	end
+	pityFloors = HatchRoll.coinFloors(Config)
 	for _, egg in Config.Eggs do
-		local zone = Config.zonesById[egg.zoneId]
-		local weights = if zone ~= nil then zone.rarityWeights else nil
-		preparedByEgg[egg.id] = HatchRoll.prepare(egg, Config.slimesById, Config.Rarities, weights)
+		preparedByEgg[egg.id] = HatchRoll.prepareCoinEgg(Config, egg)
 	end
 
 	DataService.onPlayerReleasing(function(player)

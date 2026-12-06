@@ -459,6 +459,9 @@ round15Bugs(test, eq, close, config)
 -- Rodada 16: rankings semanais, novos globais e prêmio cosmético semanal.
 local round16 = require("./round16_tests")
 round16(test, eq, close, config)
+-- Rodada 17: pity por ovo, anti-azar por tempo, laboratório.
+local round17 = require("./round17_tests")
+round17(test, eq, close, config)
 
 test("simulação de 200000 chocas", function()
 	local report = Odds.simulate(200000, 2)

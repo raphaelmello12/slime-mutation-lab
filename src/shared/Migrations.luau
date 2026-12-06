@@ -23,6 +23,7 @@ end
 local Potential = loadSibling("Potential")
 local PlayerLevel = loadSibling("PlayerLevel")
 local Rankings = loadSibling("Rankings")
+local HatchRoll = loadSibling("HatchRoll")
 
 local Migrations = {}
 
@@ -165,6 +166,19 @@ local STEPS: { Step } = {
 			if tonumber(data.lifetime.rareCaptures) == nil then
 				data.lifetime.rareCaptures = Rankings.estimateRareCaptures(data, config)
 			end
+		end,
+	},
+	{
+		-- Rodada 17: pity de choca por ovo (P6). O contador único antigo vai
+		-- inteiro para o ovo mais barato que pode sortear cada raridade
+		-- (HatchRoll.migrateLegacy); o antigo fica zerado.
+		version = 7,
+		note = "pity de choca por ovo",
+		apply = function(data: any, config: any)
+			if config.Eggs == nil or config.Rarities == nil then
+				return
+			end
+			HatchRoll.migrateLegacy(data, config)
 		end,
 	},
 }

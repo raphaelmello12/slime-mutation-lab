@@ -407,6 +407,19 @@ local function eggCard(body: Instance, egg: any, order: number, state: any, acti
 	Ui.label(card, header, 13, Ui.COLORS.muted).LayoutOrder = 3
 	local order2 = oddsBlock(card, egg, 3)
 
+	-- Rodada 17: "Garantido em N" deste ovo.
+	local pityTexts: { string } = {}
+	if type(egg.pity) == "table" then
+		for _, pity in egg.pity do
+			table.insert(pityTexts, `{tostring(pity.rarityName)}+ em {tostring(pity.left)}`)
+		end
+	end
+	if #pityTexts > 0 then
+		order2 += 1
+		Ui.label(card, "Garantido: " .. table.concat(pityTexts, " · "), 13, Ui.COLORS.accent).LayoutOrder =
+			order2
+	end
+
 	local row = Ui.row(card, order2 + 1, 36)
 	local text: string
 	local kind = "primary"
@@ -479,19 +492,13 @@ function EggPanel.render(body: Instance, state: any, actions: any)
 	shopTitle.Font = Enum.Font.GothamBold
 	shopTitle.LayoutOrder = -1
 	local info = Ui.card(body, "Regras", 0)
-	local pityTexts: { string } = {}
-	if type(state.hatchPity) == "table" then
-		for _, pity in state.hatchPity do
-			table.insert(
-				pityTexts,
-				`{tostring(pity.rarityName)} ou melhor em até {tostring(pity.left)} chocas`
-			)
-		end
-	end
-	if #pityTexts > 0 then
-		local text = "Garantia (pity): " .. table.concat(pityTexts, "; ") .. "."
-		Ui.paragraph(info, text, 13, Ui.COLORS.accent).LayoutOrder = 1
-	end
+	Ui.paragraph(
+		info,
+		"Garantia (pity): cada ovo tem o seu contador. Só as chocas DESTE ovo contam.",
+		13,
+		Ui.COLORS.accent
+	).LayoutOrder =
+		1
 	local mutationTexts: { string } = {}
 	if type(state.mutationOdds) == "table" then
 		for _, mutation in state.mutationOdds do

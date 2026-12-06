@@ -256,21 +256,31 @@ local function eggOdds(egg: any, config: any, luck: number): { any }
 	return rows
 end
 
-local function pityRows(data: any, config: any): { any }
+-- Rodada 17: pity de choca por ovo. Cache do ovo preparado por config.
+local coinEggCache: { [any]: { [string]: any } } = setmetatable({}, { __mode = "k" }) :: any
+
+local function eggPityRows(data: any, config: any, egg: any): { any }
+	local cache = coinEggCache[config]
+	if cache == nil then
+		cache = { floors = HatchRoll.coinFloors(config) }
+		coinEggCache[config] = cache
+	end
+	local eggPrepared = cache[egg.id]
+	if eggPrepared == nil then
+		eggPrepared = HatchRoll.prepareCoinEgg(config, egg)
+		cache[egg.id] = eggPrepared
+	end
+	local byEgg = if type(data.hatchPityByEgg) == "table" then data.hatchPityByEgg else {}
+	local counters = if type(byEgg[egg.id]) == "table" then byEgg[egg.id] else nil
 	local rows = {}
-	local counters = if type(data.hatchPity) == "table" then data.hatchPity else {}
-	for _, rarity in config.Rarities do
-		if type(rarity.hatchPity) == "number" and rarity.hatchPity > 0 then
-			local count = counters[rarity.id]
-			if type(count) ~= "number" then
-				count = 0
-			end
-			table.insert(rows, {
-				rarityName = rarity.displayName,
-				at = rarity.hatchPity,
-				left = math.max(1, rarity.hatchPity - count),
-			})
-		end
+	for _, row in HatchRoll.pityRowsFor(eggPrepared, cache.floors, counters) do
+		local rarity = config.raritiesById[row.rarityId]
+		table.insert(rows, {
+			rarityId = row.rarityId,
+			rarityName = if rarity ~= nil then rarity.displayName else row.rarityId,
+			at = row.at,
+			left = row.left,
+		})
 	end
 	return rows
 end
@@ -1066,6 +1076,8 @@ function Snapshot.build(data: any, config: any, luck: number, _pending: any, ext
 			tokens = tokens,
 			affordable = unlocked and (tokens > 0 or data.coins >= egg.cost),
 			odds = if unlocked then eggOdds(egg, config, luck) else {},
+			-- Rodada 17: "Garantido em N" deste ovo (contador só dele).
+			pity = eggPityRows(data, config, egg),
 		})
 	end
 
@@ -1237,7 +1249,6 @@ function Snapshot.build(data: any, config: any, luck: number, _pending: any, ext
 		teamSize = teamSize,
 		eggs = eggs,
 		mutationOdds = mutationOdds,
-		hatchPity = pityRows(data, config),
 		gunLevel = gunLevel,
 		gunMaxLevel = config.Gun.maxLevel,
 		gunName = config.Gun.displayName,

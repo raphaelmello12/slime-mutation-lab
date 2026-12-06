@@ -356,8 +356,9 @@ return function(test, eq, _close, config)
 			lifetime = { captures = 80 },
 		}
 		local notes = Migrations.run(old, config, now)
-		eq(#notes, 1, "um passo")
-		eq(old.dataVersion, 6, "versão salva")
+		eq(#notes, Migrations.CURRENT - 5, "passos v6 em diante")
+		eq(notes[1], "v6: rankings semanais", "primeiro é o v6")
+		eq(old.dataVersion, Migrations.CURRENT, "versão salva")
 		eq(old.weekly.week, Rankings.weekIndex(now), "semana atual")
 		eq(old.weekly.captures, 0, "semanal começa em 0")
 		eq(old.weeklyPrize.checkedWeek, 0, "nada conferido")

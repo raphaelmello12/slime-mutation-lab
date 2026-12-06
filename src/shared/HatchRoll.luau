@@ -160,9 +160,27 @@ local function entriesAtLeast(entries: { WeightedEntry }, minOrder: number): { W
 	return eligible
 end
 
-local function advancePity(floors: { PityFloor }, pity: HatchPity, resultOrder: number): HatchPity
-	local nextPity: HatchPity = {}
+-- Rodada 17 (P6): um ovo que NÃO pode sortear a raridade do piso (nem melhor)
+-- não mexe nesse piso. Antes, 249 Ovos da Clareira (sem Lendário) enchiam a
+-- pity do Lendário e o 1º Ovo da Caverna saía Lendário garantido.
+function HatchRoll.floorsFor(prepared: PreparedEgg, floors: { PityFloor }): { PityFloor }
+	local reachable: { PityFloor } = {}
 	for _, floor in floors do
+		if #entriesAtLeast(prepared.rarityEntries, floor.order) > 0 then
+			table.insert(reachable, floor)
+		end
+	end
+	return reachable
+end
+
+local function advancePity(
+	prepared: PreparedEgg,
+	floors: { PityFloor },
+	pity: HatchPity,
+	resultOrder: number
+): HatchPity
+	local nextPity: HatchPity = table.clone(pity)
+	for _, floor in HatchRoll.floorsFor(prepared, floors) do
 		local previous = pity[floor.id] or 0
 		nextPity[floor.id] = if resultOrder >= floor.order then 0 else previous + 1
 	end
@@ -231,8 +249,105 @@ function HatchRoll.roll(
 		slimeId = slimeId,
 		rarityId = rarityId,
 		mutations = rolled,
-		pity = if pity ~= nil then advancePity(activeFloors, pity, resultOrder) else nil,
+		pity = if pity ~= nil then advancePity(prepared, activeFloors, pity, resultOrder) else nil,
 	}
+end
+
+-- Rodada 17: pity de choca POR OVO (Config.Eggs). O perfil guarda
+-- data.hatchPityByEgg = { [eggId] = { [raridade] = chocas sem ela } }.
+-- O antigo data.hatchPity (um contador só para todos os ovos) fica zerado
+-- depois da migração v7 e não é mais usado.
+
+-- Pisos de pity da choca por moedas (Config.Rarities.hatchPity > 0).
+function HatchRoll.coinFloors(config: any): { PityFloor }
+	local floors: { PityFloor } = {}
+	for _, rarity in config.Rarities do
+		if type(rarity.hatchPity) == "number" and rarity.hatchPity > 0 then
+			table.insert(
+				floors,
+				{ id = rarity.id, order = rarity.order, hatchPity = rarity.hatchPity }
+			)
+		end
+	end
+	table.sort(floors, function(a, b)
+		return a.order < b.order
+	end)
+	return floors
+end
+
+function HatchRoll.prepareCoinEgg(config: any, egg: any): PreparedEgg
+	local zone = config.zonesById[egg.zoneId]
+	local weights = if zone ~= nil then zone.rarityWeights else nil
+	return HatchRoll.prepare(egg, config.slimesById, config.Rarities, weights)
+end
+
+-- Contador do ovo (cria se faltar). Nunca devolve o de outro ovo.
+function HatchRoll.eggCounters(data: any, eggId: string): HatchPity
+	if type(data.hatchPityByEgg) ~= "table" then
+		data.hatchPityByEgg = {}
+	end
+	local counters = data.hatchPityByEgg[eggId]
+	if type(counters) ~= "table" then
+		counters = {}
+		data.hatchPityByEgg[eggId] = counters
+	end
+	return counters
+end
+
+export type PityRow = { rarityId: string, at: number, done: number, left: number }
+
+-- "Garantido em N" de um ovo: só as raridades que ESTE ovo pode sortear.
+function HatchRoll.pityRowsFor(
+	prepared: PreparedEgg,
+	floors: { PityFloor },
+	counters: HatchPity?
+): { PityRow }
+	local rows: { PityRow } = {}
+	for _, floor in HatchRoll.floorsFor(prepared, floors) do
+		local done = if counters ~= nil then tonumber(counters[floor.id]) or 0 else 0
+		table.insert(rows, {
+			rarityId = floor.id,
+			at = floor.hatchPity,
+			done = done,
+			left = math.max(1, floor.hatchPity - done),
+		})
+	end
+	return rows
+end
+
+-- Migração v7 (justa, documentada em docs/economia.md seção 10): cada
+-- contador antigo vai INTEIRO para UM ovo só, o MAIS BARATO que pode sortear
+-- aquela raridade. Nada é duplicado (o progresso não vira N ovos garantidos)
+-- e ninguém ganha acesso a um ovo melhor do que o que já podia usar: o
+-- progresso cai no ovo de menor custo, em que a garantia vale menos.
+-- Teto: hatchPity − 1 (a próxima choca daquele ovo pode garantir, como antes).
+function HatchRoll.migrateLegacy(data: any, config: any)
+	local legacy = data.hatchPity
+	if type(legacy) ~= "table" then
+		data.hatchPity = {}
+		return
+	end
+	local floors = HatchRoll.coinFloors(config)
+	for _, floor in floors do
+		local count = tonumber(legacy[floor.id])
+		if count ~= nil and count == count and count > 0 then
+			local cheapest: any = nil
+			for _, egg in config.Eggs or {} do
+				local prepared = HatchRoll.prepareCoinEgg(config, egg)
+				if #HatchRoll.floorsFor(prepared, { floor }) > 0 then
+					if cheapest == nil or egg.cost < cheapest.cost then
+						cheapest = egg
+					end
+				end
+			end
+			if cheapest ~= nil then
+				local counters = HatchRoll.eggCounters(data, cheapest.id)
+				local value = math.min(math.floor(count), floor.hatchPity - 1)
+				counters[floor.id] = math.max(tonumber(counters[floor.id]) or 0, value)
+			end
+		end
+		legacy[floor.id] = 0
+	end
 end
 
 return HatchRoll

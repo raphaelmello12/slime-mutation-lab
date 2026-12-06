@@ -44,11 +44,14 @@ local TEMPLATE = {
 		Lendario = 0,
 		Mitico = 0,
 	},
+	-- Legado (até a rodada 16: um contador para todos os ovos). Zerado na v7.
 	hatchPity = {
 		Epico = 0,
 		Lendario = 0,
 		Mitico = 0,
 	},
+	-- Rodada 17: pity de choca por ovo ({ [eggId] = { [raridade] = n } }).
+	hatchPityByEgg = {},
 	dropPity = {},
 	eggTokens = {},
 	catalysts = {},
