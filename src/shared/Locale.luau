@@ -273,6 +273,38 @@ local STRINGS: { [string]: { pt: string, en: string } } = {
 		en = "No event running right now.",
 	},
 	["natal.flocos"] = { pt = "Flocos", en = "Flakes" },
+
+	-- Rodada 10 (parte 1/2): loja, captura, tutorial.
+	["shop.tab.destaques"] = { pt = "Destaques", en = "Featured" },
+	["shop.tab.ovos"] = { pt = "Ovos", en = "Eggs" },
+	["shop.tab.passes"] = { pt = "Passes", en = "Passes" },
+	["shop.tab.cosmeticos"] = { pt = "Cosméticos", en = "Cosmetics" },
+	["shop.tab.aceleradores"] = { pt = "Aceleradores", en = "Boosters" },
+	["shop.tab.moedas"] = { pt = "Cargas (moedas)", en = "Charges (coins)" },
+	["shop.badge.valor"] = { pt = "Melhor valor", en = "Best value" },
+	["shop.badge.entrada"] = { pt = "Entrada", en = "Starter" },
+	["shop.badge.unico"] = { pt = "1x por conta", en = "Once per account" },
+	["shop.badge.permanente"] = { pt = "Permanente", en = "Permanent" },
+	["shop.confirm"] = { pt = "Comprar", en = "Buy" },
+	["shop.confirmProduct"] = { pt = "Comprar {name}?", en = "Buy {name}?" },
+	["shop.confirmPass"] = { pt = "Comprar o passe {name}?", en = "Buy the {name} pass?" },
+	["shop.odds"] = { pt = "Chances", en = "Odds" },
+	["shop.preview"] = { pt = "Prévia", en = "Preview" },
+	["shop.empty"] = { pt = "Nada por aqui agora.", en = "Nothing here right now." },
+	["shop.notForSale"] = {
+		pt = "Esse item ainda não está à venda. Volte em breve!",
+		en = "This item isn't for sale yet. Come back soon!",
+	},
+	["shop.fair"] = {
+		pt = "Tudo da loja também se consegue jogando: Robux só economiza tempo. Moedas não se compram com Robux. Itens aleatórios mostram as Chances antes da compra. Aura e cosméticos são só visuais.",
+		en = "Everything in the shop can also be earned by playing: Robux only saves time. Coins can't be bought with Robux. Random items show their Odds before purchase. Auras and cosmetics are visual only.",
+	},
+	["capture.success"] = { pt = "Capturado!", en = "Captured!" },
+	["capture.superRare"] = { pt = "SUPER RARO capturado!", en = "SUPER RARE captured!" },
+	["capture.escaped"] = { pt = "Escapou!", en = "It escaped!" },
+	["capture.fled"] = { pt = "Fugiu!", en = "It fled!" },
+	["capture.skip"] = { pt = "Pular ⏭", en = "Skip ⏭" },
+	["capture.iv"] = { pt = "IV {avg}% · nota {grade}", en = "IV {avg}% · grade {grade}" },
 }
 
 function Locale.t(key: string, args: { [string]: any }?): string

@@ -30,6 +30,7 @@ local SlimeVisual = require(script.Parent:WaitForChild("SlimeVisual")) :: any
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local RarityStyle = require(Shared:WaitForChild("RarityStyle")) :: any
 local CaptureFxRules = require(Shared:WaitForChild("CaptureFxRules")) :: any
+local Locale = require(Shared:WaitForChild("Locale")) :: any
 
 local CaptureFx = {}
 
@@ -319,7 +320,9 @@ local function card(parent: Instance, payload: any, plan: any): Frame
 	RarityCard.paint(frame, config, tostring(payload.rarityId))
 	local title = Ui.label(
 		frame,
-		if plan.special and payload.superRare then "SUPER RARO capturado!" else "Capturado!",
+		if plan.special and payload.superRare
+			then Locale.t("capture.superRare")
+			else Locale.t("capture.success"),
 		32,
 		Color3.new(1, 1, 1)
 	)
@@ -356,7 +359,10 @@ local function card(parent: Instance, payload: any, plan: any): Frame
 			Enum.Font.GothamBold,
 		},
 		{
-			`IV {tostring(payload.ivAverage or 0)}% · nota {tostring(payload.ivGrade or "-")}`,
+			Locale.t(
+				"capture.iv",
+				{ avg = tostring(payload.ivAverage or 0), grade = tostring(payload.ivGrade or "-") }
+			),
 			20,
 			Enum.Font.GothamBold,
 		},
@@ -412,9 +418,15 @@ local function runOne(payload: any)
 		if skipButton ~= nil then
 			return
 		end
-		local button = Ui.button(root, "Pular ⏭", "normal", UDim2.fromOffset(110, 38), function()
-			skipFlag = true
-		end)
+		local button = Ui.button(
+			root,
+			Locale.t("capture.skip"),
+			"normal",
+			UDim2.fromOffset(110, 38),
+			function()
+				skipFlag = true
+			end
+		)
 		button.AnchorPoint = Vector2.new(1, 1)
 		button.Position = UDim2.new(1, -20, 1, -90)
 		button.ZIndex = 90
@@ -518,7 +530,7 @@ local function runOne(payload: any)
 		burst(root, plan.particles, color, center)
 		local label = Ui.label(
 			root,
-			if plan.result == "fled" then "Fugiu!" else "Escapou!",
+			if plan.result == "fled" then Locale.t("capture.fled") else Locale.t("capture.escaped"),
 			30,
 			Color3.fromRGB(255, 120, 110)
 		)

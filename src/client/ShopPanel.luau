@@ -34,7 +34,10 @@ local function badgeRow(card: Instance, badges: { any }, order: number)
 	row.Size = UDim2.new(1, 0, 0, 22)
 	Ui.list(row, 6, true)
 	for index, badge in badges do
-		local label = Ui.label(row, ` {badge.text} `, 12, Color3.new(1, 1, 1))
+		local text = if badge.id == "desconto"
+			then badge.text
+			else Locale.t(`shop.badge.{badge.id}`)
+		local label = Ui.label(row, ` {text} `, 12, Color3.new(1, 1, 1))
 		label.Font = Enum.Font.GothamBold
 		label.AutomaticSize = Enum.AutomaticSize.X
 		label.Size = UDim2.fromOffset(0, 22)
@@ -52,7 +55,7 @@ local function notConfigured(actions: any, state: any, kind: string)
 			`{kind} com id 0 (placeholder). No Studio use "Simular". Crie no Creator Hub e coloque o id no Config.`
 		)
 	else
-		actions.toast("Esse item ainda não está à venda. Volte em breve!")
+		actions.toast(Locale.t("shop.notForSale"))
 	end
 end
 
@@ -184,9 +187,9 @@ local function productCard(
 			end
 			local extra = if isEgg then " Item aleatório: veja as Chances antes." else ""
 			actions.confirm(
-				`Comprar {tostring(product.displayName)}?`,
+				Locale.t("shop.confirmProduct", { name = tostring(product.displayName) }),
 				`{robux} Robux. Você recebe: {contentsText(product)}.{extra}`,
-				"Comprar",
+				Locale.t("shop.confirm"),
 				function()
 					actions.requestPurchase(productKey, nil)
 				end
@@ -194,7 +197,7 @@ local function productCard(
 		end
 	)
 	if isEgg then
-		Ui.button(row, "Chances", "normal", width, function()
+		Ui.button(row, Locale.t("shop.odds"), "normal", width, function()
 			EggPanel.showOdds((state.eggTiers or {}).premiumKey or "premium")
 			actions.openPanel("ovos")
 		end)
@@ -202,7 +205,7 @@ local function productCard(
 	if preview then
 		local shown = false
 		local holder: Frame? = nil
-		Ui.button(row, "Prévia", "normal", width, function()
+		Ui.button(row, Locale.t("shop.preview"), "normal", width, function()
 			shown = not shown
 			if holder ~= nil then
 				holder.Visible = shown
@@ -224,7 +227,7 @@ local function productCard(
 		end)
 	end
 	if state.isStudio == true then
-		Ui.button(row, "Simular (Studio)", "normal", width, function()
+		Ui.button(row, Locale.t("shop.simulate"), "normal", width, function()
 			actions.simulate(productKey)
 		end)
 	end
@@ -235,7 +238,7 @@ local function passCard(body: Instance, pass: any, order: number, state: any, ac
 	local title = Ui.label(card, `🎟️ {tostring(pass.displayName)}`, 15, Ui.COLORS.warn)
 	title.Font = Enum.Font.GothamBold
 	title.LayoutOrder = 1
-	badgeRow(card, { { id = "unico", text = "Permanente" } }, 2)
+	badgeRow(card, { { id = "permanente", text = "Permanente" } }, 2)
 	Ui.paragraph(card, tostring(pass.description), 13, Ui.COLORS.muted).LayoutOrder = 3
 	local row = Ui.row(card, 4, 36)
 	local half = UDim2.new(0.5, -3, 1, 0)
@@ -256,11 +259,11 @@ local function passCard(body: Instance, pass: any, order: number, state: any, ac
 				return
 			end
 			actions.confirm(
-				`Comprar o passe {tostring(pass.displayName)}?`,
+				Locale.t("shop.confirmPass", { name = tostring(pass.displayName) }),
 				`{tostring(pass.robuxLabel or 0)} Robux, para sempre nesta conta. {tostring(
 					pass.description
 				)}`,
-				"Comprar",
+				Locale.t("shop.confirm"),
 				function()
 					actions.buyPass(passKey, gamePassId)
 				end
@@ -312,7 +315,7 @@ local function directCard(body: Instance, product: any, order: number, state: an
 				actions.confirm(
 					`Comprar {choice.displayName}?`,
 					`Compra direta por {tostring(product.robuxLabel)} Robux. Sem sorteio.`,
-					"Comprar",
+					Locale.t("shop.confirm"),
 					function()
 						actions.requestPurchase(productKey, { slimeId = slimeId })
 					end
@@ -410,14 +413,7 @@ local function noticeCard(body: Instance, state: any, order: number)
 		local text = `Sorte ativa: x{luck} por mais {Ui.formatDuration(boost)}.`
 		Ui.paragraph(note, text, 14, Ui.COLORS.accent).LayoutOrder = 1
 	end
-	Ui.paragraph(
-		note,
-		"Tudo da loja também se consegue jogando: Robux só economiza tempo. Moedas não se compram com Robux. "
-			.. "Itens aleatórios mostram as Chances antes da compra. Aura e cosméticos são só visuais.",
-		12,
-		Ui.COLORS.muted
-	).LayoutOrder =
-		2
+	Ui.paragraph(note, Locale.t("shop.fair"), 12, Ui.COLORS.muted).LayoutOrder = 2
 	if state.isStudio == true then
 		Ui.paragraph(
 			note,
@@ -444,7 +440,7 @@ local function tabBar(body: Instance, actions: any, order: number)
 		local tabId = tab.id
 		local button = Ui.button(
 			bar,
-			tab.label,
+			Locale.t(`shop.tab.{tabId}`),
 			if currentTab == tabId then "primary" else "normal",
 			UDim2.fromOffset(100, 30),
 			function()
@@ -504,7 +500,7 @@ function ShopPanel.render(body: Instance, state: any, actions: any)
 	end
 	local list = tabs[currentTab] or {}
 	if #list == 0 then
-		Ui.paragraph(body, "Nada por aqui agora.", 14, Ui.COLORS.muted).LayoutOrder = nextOrder()
+		Ui.paragraph(body, Locale.t("shop.empty"), 14, Ui.COLORS.muted).LayoutOrder = nextOrder()
 	end
 	for _, entry in list do
 		if entry.kind == "pass" then

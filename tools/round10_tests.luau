@@ -874,4 +874,52 @@ return function(test, eq, close, config)
 		end
 		print(`     1ª captura estimada: {math.floor(total + 0.5)} s (luta mais longa {worst} s)`)
 	end)
+
+	test("r10 idioma: loja e captura têm pt-BR e inglês; telas sem texto fixo", function()
+		local Locale = require("../src/shared/Locale")
+		local keys = Locale.keys()
+		local needed =
+			{ "shop.confirm", "shop.odds", "shop.preview", "shop.empty", "shop.notForSale" }
+		for _, tab in config.Shop.tabs do
+			table.insert(needed, `shop.tab.{tab.id}`)
+		end
+		for _, id in { "valor", "entrada", "unico", "permanente" } do
+			table.insert(needed, `shop.badge.{id}`)
+		end
+		for _, key in { "success", "superRare", "escaped", "fled", "skip", "iv" } do
+			table.insert(needed, `capture.{key}`)
+		end
+		for _, key in needed do
+			local entry = keys[key]
+			assert(entry ~= nil, `falta a chave {key}`)
+			assert(entry.pt ~= "" and entry.en ~= "", `chave {key} vazia`)
+		end
+		-- Inglês sem acentos do português (sinal de tradução esquecida).
+		for key, entry in keys do
+			assert(
+				string.find(entry.en, "[ãõçÃÕÇ]") == nil,
+				`inglês de {key} parece português: {entry.en}`
+			)
+		end
+		-- Os textos traduzidos não podem voltar fixos nas telas.
+		local fs = require("@lune/fs")
+		local shop = fs.readFile("src/client/ShopPanel.luau")
+		for _, fixed in
+			{ 'row, "Chances"', 'row, "Prévia"', '"Nada por aqui agora."', "tab.label" }
+		do
+			assert(string.find(shop, fixed, 1, true) == nil, `ShopPanel ainda tem {fixed} fixo`)
+		end
+		local fx = fs.readFile("src/client/CaptureFx.luau")
+		for _, fixed in { 'then "Capturado!"', 'else "Capturado!"', '"Escapou!",', 'then "Fugiu!"' } do
+			assert(string.find(fx, fixed, 1, true) == nil, `CaptureFx ainda tem {fixed} fixo`)
+		end
+		-- A tabela de localização leva tudo (fonte pt-BR, en).
+		local rows = Locale.entries()
+		local count = 0
+		for _ in keys do
+			count += 1
+		end
+		eq(#rows, count, "uma linha por chave")
+		eq(Locale.t("shop.confirmProduct", { name = "Ovo" }), "Comprar Ovo?", "pt com variável")
+	end)
 end
