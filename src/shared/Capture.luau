@@ -124,6 +124,20 @@ function Capture.firstGuaranteed(
 	return rarity ~= nil and rarity.order <= (tonumber(rules.maxRarityOrder) or 0)
 end
 
+-- Rodada 10: ajuda de iniciante na luta contra selvagem até a 1ª captura.
+-- Devolve { hpScale, damageScale } ou nil.
+function Capture.beginnerAssist(config: any, rarityId: string, capturesSoFar: number): any?
+	local rules = (config.Tutorial or {}).firstCapture
+	if type(rules) ~= "table" or type(rules.assist) ~= "table" or capturesSoFar > 0 then
+		return nil
+	end
+	local assist = rules.assist[rarityId]
+	if type(assist) ~= "table" then
+		return nil
+	end
+	return assist
+end
+
 -- Rodada 9 (auditoria, conformidade): chances de captura com uma carga, por
 -- raridade, para mostrar ANTES de comprar um pacote de cargas com Robux.
 -- Selvagem atordoado, pistola nv 1, sorte 1, sem pity (o caso padrão).

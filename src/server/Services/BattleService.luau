@@ -565,6 +565,13 @@ function BattleService.fightWild(player: Player, wild: any)
 	WorldService.engageWild(wild, player.DisplayName)
 	local seed = Random.new():NextInteger(1, 2147483646)
 	local enemy = Battle.wildFighter(wild.slimeId, wild.difficulty, Config)
+	-- Rodada 10: ajuda de iniciante até a 1ª captura (Config/Tutorial.firstCapture.assist).
+	local assist =
+		Capture.beginnerAssist(Config, Config.slimesById[wild.slimeId].rarityId, capturesOf(data))
+	if assist ~= nil then
+		enemy.hpScale = assist.hpScale
+		enemy.damageScale = assist.damageScale
+	end
 	local sim = Battle.newSim(partyOf(data), { enemy }, seed, Config)
 	local session = newSession("wild", encounter, sim, wild.body.Position)
 	session.wild = wild
@@ -578,7 +585,10 @@ function BattleService.fightWild(player: Player, wild: any)
 	local prefix = if wild.superRare then "SUPER RARO! " else ""
 	Remotes.push(
 		player,
-		`{prefix}Luta contra {enemy.name}! Atire com a pistola a qualquer momento.`
+		`{prefix}Luta contra {enemy.name}! Atire com a pistola a qualquer momento.{if assist
+				~= nil
+			then " Ajuda de iniciante: ele luta mais fraco até a sua 1ª captura."
+			else ""}`
 	)
 	pushBattle(player, session)
 	task.spawn(runSession, player, session)

@@ -68,12 +68,22 @@ local function makeUnit(source: any, config: any): any
 		stars,
 		source.ivs
 	)
+	-- Rodada 10 (tutorial): ajuda de iniciante até a 1ª captura
+	-- (Config/Tutorial.firstCapture). hpScale < 1 tira HP do selvagem;
+	-- damageScale < 1 corta o dano que ele causa (o atributo de ataque quase não
+	-- mexe no dano por causa do termo de nível e do multiplicador de tipo).
+	local hpScale = if type(source.hpScale) == "number" then source.hpScale else 1
+	if hpScale ~= 1 then
+		stats = table.clone(stats)
+		stats.hp = math.max(1, math.floor(stats.hp * hpScale + 0.5))
+	end
 	return {
 		key = source.key,
 		name = source.name,
 		elementId = source.elementId,
 		side = source.side,
 		capturable = source.capturable == true,
+		damageScale = if type(source.damageScale) == "number" then source.damageScale else 1,
 		stars = stars,
 		atk = stats.atk,
 		def = stats.def,
@@ -507,6 +517,9 @@ function Battle.stepRound(sim: any): { any }
 				variance,
 				damageConfig
 			)
+			if actor.damageScale ~= nil and actor.damageScale ~= 1 then
+				amount = math.max(1, math.floor(amount * actor.damageScale + 0.5))
+			end
 			applyDamage(sim, target, amount)
 		end
 		if skill ~= nil and skill.effect ~= nil then

@@ -852,26 +852,52 @@ return function(test, eq, close, config)
 		local walkToWild = dist(lab.incubator, edge) / speed
 		local worst = 0
 		local encounter = config.encountersById.selvagem_clareira
+		local Capture = require("../src/shared/Capture")
+		local Spawning = require("../src/shared/Spawning")
+		-- Playtest da rodada 10: a versão antiga só olhava as lutas VENCIDAS e
+		-- escondia que o inicial perdia 33–86% delas. Agora toda derrota falha o
+		-- teste: todo inicial, com a ajuda de iniciante, vence todo Comum/Incomum
+		-- da Clareira em 10 sementes.
 		for _, choice in config.Tutorial.choices do
-			for _, entry in encounter.slimePool do
-				local wildId = entry.slimeId or entry[1]
-				local starter =
-					{ uid = "s", slimeId = choice.slimeId, mutations = {}, stars = 0, auraId = "" }
-				local team = Battle.teamFromInventory({ starter }, config)
-				local sim = Battle.newSim(
-					team,
-					{ Battle.wildFighter(wildId, encounter.difficulty, config) },
-					7,
-					config
-				)
-				while Battle.outcome(sim) == "ongoing" and sim.rounds < 200 do
-					Battle.stepRound(sim)
-				end
-				if Battle.outcome(sim) == "player" then
-					worst = math.max(worst, sim.rounds * config.Hunting.battleRoundSeconds)
+			for _, row in Spawning.odds(encounter, config) do
+				local rarityId = config.slimesById[row.slimeId].rarityId
+				local assist = Capture.beginnerAssist(config, rarityId, 0)
+				if assist ~= nil then
+					for seed = 1, 10 do
+						local starter = {
+							uid = "s",
+							slimeId = choice.slimeId,
+							mutations = {},
+							stars = 0,
+							auraId = "",
+						}
+						local team = Battle.teamFromInventory({ starter }, config)
+						local enemy = Battle.wildFighter(
+							row.slimeId,
+							Spawning.difficulty(encounter, row.superRare, config),
+							config
+						)
+						enemy.hpScale = assist.hpScale
+						enemy.damageScale = assist.damageScale
+						local sim = Battle.newSim(team, { enemy }, seed * 7, config)
+						while Battle.outcome(sim) == "ongoing" and sim.rounds < 200 do
+							Battle.stepRound(sim)
+						end
+						if Battle.outcome(sim) ~= "player" then
+							error(
+								`{choice.slimeId} perde de {row.slimeId} ({rarityId}) na 1ª luta (semente {seed})`
+							)
+						end
+						worst = math.max(worst, sim.rounds * config.Hunting.battleRoundSeconds)
+					end
 				end
 			end
 		end
+		assert(Capture.beginnerAssist(config, "Comum", 0) ~= nil, "ajuda no Comum")
+		assert(Capture.beginnerAssist(config, "Incomum", 0) ~= nil, "ajuda no Incomum")
+		-- A ajuda some depois da 1ª captura e não vale para Raro ou melhor.
+		assert(Capture.beginnerAssist(config, "Comum", 1) == nil, "some depois da 1ª captura")
+		assert(Capture.beginnerAssist(config, "Raro", 0) == nil, "Raro sem ajuda")
 		local capture = 1.5
 		local total = walkToIncubator + hatch + walkToWild + worst + capture
 		if total >= 60 then

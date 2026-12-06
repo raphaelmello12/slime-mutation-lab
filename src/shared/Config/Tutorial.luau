@@ -34,6 +34,15 @@ local Tutorial = {
 		guaranteed = true,
 		-- Ordem máxima da raridade (Config/Rarities: Comum 1, Incomum 2).
 		maxRarityOrder = 2,
+		-- Ajuda de iniciante até a 1ª captura (playtest da rodada 10: o inicial
+		-- perdia 33–86% das lutas na Clareira para Comum/Incomum de tipo forte,
+		-- ex.: Água contra Planta). O selvagem luta com menos HP e causa menos
+		-- dano. Com estes valores, todo inicial vence todo Comum/Incomum da
+		-- Clareira (tools/round10_tests).
+		assist = {
+			Comum = { hpScale = 0.45, damageScale = 0.35 },
+			Incomum = { hpScale = 0.3, damageScale = 0.2 },
+		},
 	},
 }
 
