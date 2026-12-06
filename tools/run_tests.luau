@@ -445,6 +445,9 @@ round11(test, eq, close, config)
 -- Rodada 12: pistola, áreas, Lendário/Mítico shiny e limite de slimes.
 local round12 = require("./round12_tests")
 round12(test, eq, close, config)
+-- Rodada 13: cargas com aura, mercado de cargas e economia por nível.
+local round13 = require("./round13_tests")
+round13(test, eq, close, config)
 
 test("simulação de 200000 chocas", function()
 	local report = Odds.simulate(200000, 2)

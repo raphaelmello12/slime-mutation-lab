@@ -769,8 +769,8 @@ local function aspireInput(
 		else math.huge
 	input.range = GunRules.range(Config, data)
 	local charge = if type(chargeId) == "string" then Config.chargesById[chargeId] else nil
-	input.chargeLevelOk = charge ~= nil
-		and PlayerLevel.of(data, Config) >= PlayerLevel.chargeLevel(Config, chargeId)
+	-- Rodada 13: sem trava de nível no USO (só na compra com moedas).
+	input.chargeKnown = charge ~= nil
 	input.chargeOwned = if charge ~= nil then chargeCount(data, chargeId) else 0
 	input.throwsLeft = session.throwsLeft
 	input.space = Storage.captureTarget(data, Config) ~= nil
@@ -785,7 +785,7 @@ local ASPIRE_DENIAL: { [string]: string } = {
 	woke = "Ele acordou! Tarde demais para aspirar.",
 	far = "Longe demais para aspirar: chegue mais perto.",
 	no_charge = "Você não tem essa carga. Escolha outra (teclas 1-4) ou compre na Loja.",
-	charge_level = "Essa carga ainda não libera no seu nível.",
+	bad_charge = "Carga desconhecida. Escolha outra (teclas 1-4).",
 	no_throws = "Sem arremessos nesta luta.",
 }
 
@@ -881,21 +881,15 @@ local function finishCapture(player: Player, sessionId: any)
 	session.lastShot = os.clock()
 	session.throwsLeft -= 1
 
-	local charge = Config.chargesById[chargeId]
-	local rarity = Config.raritiesById[session.rarityId]
-	local rules = Config.Combat.capture
 	local stunned = session.status == "stunned"
 	local pityKey = Capture.pityKey(session.rarityId, session.superRare)
-	local chance = Capture.chance(
-		Capture.baseFor(rarity, session.superRare, Config.Hunting),
-		Capture.chargeFactor(charge, rules),
-		Battle.enemyHpFraction(session.sim),
-		stunned,
-		captureLuck(player, session.slimeId),
-		gunLevelOf(data),
-		rules,
-		Config.Gun
-	)
+	-- Rodada 13: a mesma função do painel (Capture.rows), para a chance bater.
+	local chance = Capture.chargeChance(Config, {
+		rarityId = session.rarityId,
+		superRare = session.superRare,
+		hpFraction = Battle.enemyHpFraction(session.sim),
+		stunned = stunned,
+	}, chargeId, captureLuck(player, session.slimeId), gunLevelOf(data))
 	if data.capturePity == nil then
 		data.capturePity = {}
 	end
@@ -933,7 +927,7 @@ local function finishCapture(player: Player, sessionId: any)
 		return
 	end
 
-	local auraId = if type(charge.auraId) == "string" then charge.auraId else ""
+	local auraId = Capture.auraFor(Config, chargeId)
 	-- Lua Prisma: chance de aura extra se a carga não deu nenhuma.
 	auraId = EventService.rollBonusAura(auraId)
 	local captured = {

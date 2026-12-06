@@ -106,9 +106,14 @@ end
 -- Começar a aspirar. `input`:
 --   hasSession, kind ("wild"...), sameTarget (a luta é deste jogador com ESTE
 --   selvagem), stunned, stunnedLeft (s), distance, range, chargeOwned,
---   chargeLevelOk, throwsLeft, space (captura cabe no laboratório ou Depósito).
+--   chargeKnown (a carga existe no Config), throwsLeft, space (captura cabe
+--   no laboratório ou Depósito).
+-- Rodada 13: o nível da carga (PlayerLevel.chargeLevels) trava só a COMPRA com
+-- moedas. Carga que o jogador TEM (Robux, missão, código, chefe, evento) sempre
+-- pode ser usada. Antes, Super (nv 12) e Mestra (nv 25) ganhas cedo ficavam
+-- presas no pente com "ainda não libera no seu nível".
 -- Códigos: "no_fight", "not_wild", "not_yours", "not_stunned", "woke",
---   "far", "no_charge", "charge_level", "no_throws", "no_space".
+--   "far", "bad_charge", "no_charge", "no_throws", "no_space".
 function GunRules.aspireStartDeny(config: any, input: any): string?
 	if input.hasSession ~= true then
 		return "no_fight"
@@ -133,8 +138,8 @@ function GunRules.aspireStartDeny(config: any, input: any): string?
 	then
 		return "far"
 	end
-	if input.chargeLevelOk ~= true then
-		return "charge_level"
+	if input.chargeKnown ~= true then
+		return "bad_charge"
 	end
 	if (tonumber(input.chargeOwned) or 0) <= 0 then
 		return "no_charge"

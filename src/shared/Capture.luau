@@ -212,6 +212,43 @@ function Capture.oddsText(config: any, chargeId: string): string
 	)}.`
 end
 
+-- Rodada 13: chance de UMA carga contra o alvo (sem pity). O painel (rows) e o
+-- servidor (BattleService.finishCapture) usam esta mesma função, para a chance
+-- mostrada ser sempre a aplicada.
+function Capture.chargeChance(
+	config: any,
+	target: Target,
+	chargeId: string,
+	luck: number,
+	gunLevel: number
+): number
+	local rarity = config.raritiesById[target.rarityId]
+	local charge = config.chargesById[chargeId]
+	if rarity == nil or charge == nil then
+		return 0
+	end
+	local rules = config.Combat.capture
+	return Capture.chance(
+		Capture.baseFor(rarity, target.superRare, config.Hunting),
+		Capture.chargeFactor(charge, rules),
+		target.hpFraction,
+		target.stunned,
+		luck,
+		gunLevel,
+		rules,
+		config.Gun
+	)
+end
+
+-- Rodada 13: aura que a carga grava no slime capturado ("" = nenhuma).
+function Capture.auraFor(config: any, chargeId: string): string
+	local charge = config.chargesById[chargeId]
+	if charge == nil or type(charge.auraId) ~= "string" then
+		return ""
+	end
+	return if config.aurasById[charge.auraId] ~= nil then charge.auraId else ""
+end
+
 -- Uma linha por carga, com a chance que o jogador vê agora (já com pity).
 -- `owned` é o mapa chargeId → quantidade do perfil.
 function Capture.rows(
@@ -227,20 +264,9 @@ function Capture.rows(
 	if rarity == nil then
 		return rows
 	end
-	local rules = config.Combat.capture
-	local base = Capture.baseFor(rarity, target.superRare, config.Hunting)
 	for _, charge in config.Charges do
-		local chance = Capture.chance(
-			base,
-			Capture.chargeFactor(charge, rules),
-			target.hpFraction,
-			target.stunned,
-			luck,
-			gunLevel,
-			rules,
-			config.Gun
-		)
-		local aura = config.aurasById[charge.auraId]
+		local chance = Capture.chargeChance(config, target, charge.id, luck, gunLevel)
+		local aura = config.aurasById[Capture.auraFor(config, charge.id)]
 		local count = if type(owned) == "table" then owned[charge.id] else nil
 		table.insert(rows, {
 			chargeId = charge.id,
