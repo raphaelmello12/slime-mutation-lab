@@ -43,6 +43,16 @@ local Tutorial = {
 			Comum = { hpScale = 0.45, damageScale = 0.35 },
 			Incomum = { hpScale = 0.3, damageScale = 0.2 },
 		},
+		-- Rodada 15 (A2): a ajuda continua, mais leve, até a 3ª captura. Sem ela,
+		-- sozinho na Clareira o inicial de Água vencia 32% das lutas e o de
+		-- Elétrico 18% (Planta e Inseto anulam os dois). Com estes valores todo
+		-- inicial vence >= 60% sozinho (Água ~71%, o pior; tools/simulate_starters).
+		-- `assistUntilCaptures` = a ajuda vale enquanto capturas < este número.
+		assistUntilCaptures = 3,
+		assistLater = {
+			Comum = { hpScale = 0.55, damageScale = 0.4 },
+			Incomum = { hpScale = 0.45, damageScale = 0.3 },
+		},
 	},
 }
 

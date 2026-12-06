@@ -751,7 +751,8 @@ startWildSession = function(player: Player, data: any, wild: any, encounter: any
 		enemy.hpScale, enemy.damageScale =
 			Battle.rareWildScale(Config, encounter, wild.slimeId, wild.difficulty)
 	end
-	-- Rodada 10: ajuda de iniciante até a 1ª captura (Config/Tutorial.firstCapture.assist).
+	-- Rodada 10: ajuda de iniciante até a 1ª captura (Config/Tutorial.firstCapture.assist);
+	-- rodada 15: mais leve até a 3ª (assistLater).
 	local assist =
 		Capture.beginnerAssist(Config, Config.slimesById[wild.slimeId].rarityId, capturesOf(data))
 	if assist ~= nil then
@@ -777,7 +778,9 @@ startWildSession = function(player: Player, data: any, wild: any, encounter: any
 		player,
 		`{prefix}Luta contra {enemy.name}! Quando ele cair atordoado, segure o clique nele com a pistola para aspirar.{if assist
 				~= nil
-			then " Ajuda de iniciante: ele luta mais fraco até a sua 1ª captura."
+			then ` Ajuda de iniciante: ele luta mais fraco até a sua {tonumber(
+				Config.Tutorial.firstCapture.assistUntilCaptures
+			) or 1}ª captura.`
 			else ""}`
 	)
 	pushBattle(player, session)

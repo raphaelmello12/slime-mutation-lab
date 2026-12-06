@@ -408,6 +408,23 @@ function ValidateConfig.round3(config: any, problems: { string })
 				)
 			end
 		end
+		-- Rodada 15: as escalas da ajuda de iniciante só podem enfraquecer o selvagem.
+		local first = tutorial.firstCapture
+		if type(first) == "table" then
+			for _, key in { "assist", "assistLater" } do
+				for rarityId, scales in first[key] or {} do
+					for _, field in { "hpScale", "damageScale" } do
+						local value = scales[field]
+						if type(value) ~= "number" or not (value > 0 and value <= 1) then
+							problem(
+								problems,
+								`Tutorial.firstCapture.{key}.{rarityId}.{field} precisa estar em (0, 1]`
+							)
+						end
+					end
+				end
+			end
+		end
 	end
 
 	for _, aura in config.RarityAuras or {} do

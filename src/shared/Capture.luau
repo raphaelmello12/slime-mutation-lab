@@ -166,14 +166,28 @@ function Capture.firstGuaranteed(
 	return rarity ~= nil and rarity.order <= (tonumber(rules.maxRarityOrder) or 0)
 end
 
--- Rodada 10: ajuda de iniciante na luta contra selvagem até a 1ª captura.
+-- Rodada 10: ajuda de iniciante na luta contra selvagem até a 1ª captura;
+-- rodada 15: mais leve até a 3ª (Config/Tutorial.firstCapture.assistLater).
 -- Devolve { hpScale, damageScale } ou nil.
 function Capture.beginnerAssist(config: any, rarityId: string, capturesSoFar: number): any?
 	local rules = (config.Tutorial or {}).firstCapture
-	if type(rules) ~= "table" or type(rules.assist) ~= "table" or capturesSoFar > 0 then
+	if type(rules) ~= "table" or type(rules.assist) ~= "table" then
 		return nil
 	end
-	local assist = rules.assist[rarityId]
+	local captures = tonumber(capturesSoFar) or 0
+	if captures ~= captures then
+		captures = 0
+	end
+	local tiers = rules.assist
+	if captures > 0 then
+		-- Rodada 15 (A2): ajuda mais leve até a captura nº `assistUntilCaptures`.
+		local untilCaptures = tonumber(rules.assistUntilCaptures) or 1
+		if captures >= untilCaptures or type(rules.assistLater) ~= "table" then
+			return nil
+		end
+		tiers = rules.assistLater
+	end
+	local assist = tiers[rarityId]
 	if type(assist) ~= "table" then
 		return nil
 	end

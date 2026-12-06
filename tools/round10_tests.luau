@@ -905,7 +905,9 @@ return function(test, eq, close, config)
 		assert(Capture.beginnerAssist(config, "Comum", 0) ~= nil, "ajuda no Comum")
 		assert(Capture.beginnerAssist(config, "Incomum", 0) ~= nil, "ajuda no Incomum")
 		-- A ajuda some depois da 1ª captura e não vale para Raro ou melhor.
-		assert(Capture.beginnerAssist(config, "Comum", 1) == nil, "some depois da 1ª captura")
+		-- Rodada 15 (A2): continua (mais leve) até a 3ª captura e então some.
+		local until_ = config.Tutorial.firstCapture.assistUntilCaptures
+		assert(Capture.beginnerAssist(config, "Comum", until_) == nil, "some depois da 3ª captura")
 		assert(Capture.beginnerAssist(config, "Raro", 0) == nil, "Raro sem ajuda")
 		local capture = 1.5
 		local total = walkToIncubator + hatch + walkToWild + worst + capture
