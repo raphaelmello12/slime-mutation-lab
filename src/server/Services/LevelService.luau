@@ -20,6 +20,9 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config")) :: any
 local PlayerLevel = require(Shared:WaitForChild("PlayerLevel")) :: any
 local Passes = require(Shared:WaitForChild("Passes")) :: any
+local Storage = require(Shared:WaitForChild("Storage")) :: any
+local ZoneGate = require(Shared:WaitForChild("ZoneGate")) :: any
+local Hints = require(Shared:WaitForChild("Hints")) :: any
 
 local LevelService = {}
 
@@ -62,7 +65,16 @@ function LevelService.grant(player: Player, amount: number, source: string): num
 	if after > before then
 		PlayerLevel.syncZones(data, Config)
 		publish(player, data)
-		Remotes.event("NivelSubiu"):FireClient(player, { from = before, to = after })
+		-- Rodada 12: vagas de slime pelo nível e celebração de área nova.
+		local slots = Storage.syncLevelSlots(data, Config, after)
+		Remotes.event("NivelSubiu"):FireClient(player, { from = before, to = after, slots = slots })
+		for _, biome in ZoneGate.unlockedBetween(Config, before, after) do
+			Remotes.event("ZonaLiberada"):FireClient(player, {
+				biomeId = biome.id,
+				name = biome.displayName,
+				level = ZoneGate.levelFor(Config, biome),
+			})
+		end
 		Progress.record(player, "level_up", { level = after, from = before })
 		Analytics.event(player, "level_up", after)
 	end
@@ -134,6 +146,14 @@ function LevelService.start()
 		if data ~= nil then
 			PlayerLevel.syncZones(data, Config)
 			publish(player, data)
+			Storage.syncLevelSlots(data, Config, PlayerLevel.of(data, Config))
+		end
+	end)
+	-- Rodada 12: dica do tutorial já vista (some de vez).
+	Remotes.event("DicaVista").OnServerEvent:Connect(function(player: Player, id: any)
+		local data = activeData(player)
+		if data ~= nil then
+			Hints.markSeen(data, id)
 		end
 	end)
 end

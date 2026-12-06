@@ -132,7 +132,15 @@ local function startGuide(zoneId: string, seconds: number)
 	end)
 end
 
-function TutorialUi.mount(gui: ScreenGui)
+-- Rodada 12: dicas de uma vez só (shared/Hints): mostradas ~14 s e marcadas
+-- como vistas no servidor (remote "DicaVista").
+local hintRemote: RemoteEvent? = nil
+local hintsShown: { [string]: boolean } = {}
+local guiding = false
+local HINT_SECONDS = 14
+
+function TutorialUi.mount(gui: ScreenGui, dicaVista: RemoteEvent?)
+	hintRemote = dicaVista
 	local label = Ui.label(gui, "", 15, Ui.COLORS.ink)
 	label.Name = "Tutorial"
 	label.AnchorPoint = Vector2.new(0.5, 0)
@@ -188,14 +196,36 @@ function TutorialUi.render(state: any)
 		end
 		if wasDone == false then
 			label.Text =
-				`A porta abriu! Siga a seta verde até a {tostring(tutorial.firstZoneName)}, aperte E num slime selvagem, vença a luta e clique para aspirar: a 1ª captura é garantida!`
+				`A porta abriu! Siga a seta verde até a {tostring(tutorial.firstZoneName)}, mire e clique no slime para lutar (ou aperte E). Quando ele cair atordoado, segure o clique nele para aspirar: a 1ª captura é garantida!`
 			label.Visible = true
+			guiding = true
 			startGuide(tostring(tutorial.firstZoneId), tonumber(tutorial.guideSeconds) or 60)
 			task.delay(tonumber(tutorial.guideSeconds) or 60, function()
 				label.Visible = false
+				guiding = false
 			end)
 		elseif wasDone == nil then
 			label.Visible = false
+		end
+		local hint = tutorial.hint
+		if
+			not guiding
+			and type(hint) == "table"
+			and type(hint.id) == "string"
+			and not hintsShown[hint.id]
+		then
+			local id = hint.id
+			hintsShown[id] = true
+			label.Text = `💡 {tostring(hint.text)}`
+			label.Visible = true
+			task.delay(HINT_SECONDS, function()
+				if label.Text == `💡 {tostring(hint.text)}` then
+					label.Visible = false
+				end
+			end)
+			if hintRemote ~= nil then
+				hintRemote:FireServer(id)
+			end
 		end
 	end
 	wasDone = done

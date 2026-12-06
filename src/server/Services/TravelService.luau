@@ -106,6 +106,24 @@ local function buildPad(parent: Instance, point: any)
 		90
 	)
 	text.Text = `✈ {nameOf(point)}`
+	-- Rodada 12: cadeado com o nível (client/ZoneLocks mostra só para quem não tem).
+	local needed = PlayerLevel.zoneLevel(Config, TravelRules.zoneOf(Config, point))
+	if needed > 1 then
+		local lock = Build.billboard(
+			parent,
+			"PlacaCadeado",
+			at + Vector3.new(0, 11.5, 0),
+			UDim2.fromOffset(260, 60),
+			Color3.fromRGB(255, 120, 110),
+			140
+		)
+		lock.Text = `🔒 Nível {needed} necessário`
+		lock.TextStrokeTransparency = 0
+		local post = lock.Parent and lock.Parent.Parent
+		if post ~= nil then
+			post:SetAttribute("NivelZona", needed)
+		end
+	end
 	local prompt = Build.prompt(stone, Locale.t("travel.go"), nameOf(point), "viagem")
 	prompt.MaxActivationDistance = 12
 end

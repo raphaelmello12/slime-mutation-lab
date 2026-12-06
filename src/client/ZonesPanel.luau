@@ -1,8 +1,8 @@
 --!strict
 
 -- Painel Zonas: tudo que é sorte fica visível aqui.
--- Fórmula da captura, chance de cada slime nascer em cada bioma (com os super
--- raros, que nascem em qualquer bioma) e os chefes com chance de cada drop.
+-- Fórmula da captura, chance de cada slime nascer em cada bioma (com os
+-- Lendários/Míticos do bioma, rodada 12) e os chefes com chance de cada drop.
 
 local Ui = require(script.Parent:WaitForChild("Ui")) :: any
 
@@ -18,8 +18,8 @@ local function rulesCard(body: Instance, rules: any)
 	local stunned = Ui.formatRate(tonumber(rules.stunnedFactor) or 1)
 	Ui.paragraph(
 		card,
-		"Só dá para capturar lutando. Atire com a Pistola de Vácuo durante a luta ou com o "
-			.. "selvagem atordoado (vencido). Chance = base da raridade × fator de HP × carga × "
+		"Só dá para capturar lutando. Mire e clique no slime com a Pistola de Vácuo para lutar; "
+			.. "quando ele cair atordoado, segure o clique nele para aspirar. Chance = base da raridade × fator de HP × carga × "
 			.. `pistola × sorte, até {Ui.formatPercent(tonumber(rules.chanceCap) or 1)}. `
 			.. `Fator de HP: x{hpFull} com HP cheio até x{hpLow} quase sem HP; atordoado x{stunned}. `
 			.. `O atordoado espera {tostring(rules.stunSeconds)} s antes de fugir. `
@@ -45,13 +45,23 @@ local function rulesCard(body: Instance, rules: any)
 		then "Cargas premium (Robux) multiplicam a chance (Super ~1,9x, Mestra 2,5x) e sempre gravam aura."
 		else "Cargas premium (Super/Mestra) só gravam a aura: a chance é igual à da Básica."
 	Ui.paragraph(card, premium, 12, Ui.COLORS.warn).LayoutOrder = 4
+	local rare = if type(rules.wildRare) == "table" then rules.wildRare else {}
+	local function oneIn(value: any): string
+		local number = tonumber(value) or 0
+		return if number > 0 then `1 em {math.floor(1 / number + 0.5)}` else "—"
+	end
 	Ui.paragraph(
 		card,
-		`Super raros (Lendário/Mítico de qualquer elemento) nascem em qualquer bioma: `
-			.. `{Ui.formatPercent(tonumber(rules.superRareSpawnChance) or 0)} de cada slime que nasce. `
-			.. `A captura deles é a base × {Ui.formatRate(
-				tonumber(rules.superRareCaptureMultiplier) or 1
-			)}.`,
+		`Lendário e Mítico selvagens não têm lugar fixo: cada slime que nasce pode virar um `
+			.. `Lendário ({oneIn(rare.legendary)}) ou Mítico ({oneIn(rare.mythic)}) daquele bioma, `
+			.. `no mesmo ponto. Canto escondido: x{tostring(rare.hiddenMult or 1)}. Sorte (poções, `
+			.. `Sorte do Servidor) aumenta; com muita gente no mesmo bioma a chance de cada `
+			.. `nascimento cai um pouco (todos são avisados). Captura no atordoado com a Básica: `
+			.. `Lendário {Ui.formatPercent(tonumber(rare.legendaryCapture) or 0)} (garantida em `
+			.. `{tostring(rare.legendaryPity or 0)} tentativas), Mítico `
+			.. `{Ui.formatPercent(tonumber(rare.mythicCapture) or 0)} (em {tostring(
+				rare.mythicPity or 0
+			)}).`,
 		12,
 		Ui.COLORS.premium
 	).LayoutOrder =
@@ -63,8 +73,16 @@ local function biomeCard(body: Instance, biome: any, order: number, playerLevel:
 	local names = table.concat(biome.elementNames or {}, "/")
 	-- Rodada 7: zona libera pelo nível do jogador.
 	local needed = tonumber(biome.requiredLevel) or 1
-	local lockText = if playerLevel < needed then ` · 🔒 libera no nível {needed}` else ""
-	local title = Ui.label(card, `{tostring(biome.displayName)} · {names}{lockText}`, 15)
+	-- Rodada 12: cadeado com o nível e o nível atual (playtest: parecia bug).
+	local lockText = if playerLevel < needed
+		then ` · 🔒 Nível {needed} necessário (você é nível {playerLevel})`
+		else " · ✔ liberado"
+	local title = Ui.label(
+		card,
+		`{tostring(biome.displayName)} · {names}{lockText}`,
+		15,
+		if playerLevel < needed then Color3.fromRGB(255, 130, 120) else nil
+	)
 	title.Font = Enum.Font.GothamBold
 	title.LayoutOrder = 1
 	local normal: { string } = {}
@@ -83,7 +101,7 @@ local function biomeCard(body: Instance, biome: any, order: number, playerLevel:
 		2
 	Ui.paragraph(
 		card,
-		`Super raros: {Ui.formatPercent(superTotal)} no total · `
+		`Lendário/Mítico deste bioma (por nascimento): {Ui.formatPercent(superTotal)} no total · `
 			.. table.concat(superNames, ", ")
 			.. ".",
 		11,

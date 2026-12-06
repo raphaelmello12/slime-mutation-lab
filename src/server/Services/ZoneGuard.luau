@@ -27,6 +27,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config")) :: any
 local WorldLayout = require(Shared:WaitForChild("WorldLayout")) :: any
 local PlayerLevel = require(Shared:WaitForChild("PlayerLevel")) :: any
+local ZoneGate = require(Shared:WaitForChild("ZoneGate")) :: any
 
 local ZoneGuard = {}
 
@@ -81,6 +82,50 @@ local function setupGroups()
 	end
 end
 
+-- Rodada 12: placa grande "🔒 Nível X necessário" (o cliente esconde para quem
+-- já liberou: client/ZoneLocks, pelos atributos NivelZona/Bioma).
+local function lockSign(parent: Instance, biome: any, level: number, at: Vector3, big: boolean)
+	local text = Build.billboard(
+		parent,
+		"PlacaCadeado",
+		at,
+		if big then UDim2.fromOffset(460, 120) else UDim2.fromOffset(300, 80),
+		Color3.fromRGB(255, 120, 110),
+		if big then 260 else 160
+	)
+	text.Text = `🔒 Nível {level} necessário\n{biome.displayName}`
+	text.TextStrokeTransparency = 0
+	local post = text.Parent and text.Parent.Parent
+	if post ~= nil then
+		post:SetAttribute("NivelZona", level)
+		post:SetAttribute("Bioma", biome.id)
+	end
+end
+
+-- Encostou na barreira sem o nível: aviso com o nível, o seu nível e a XP que falta.
+local lastWarn: { [Player]: number } = {}
+
+local function onBarrierTouched(biome: any, hit: BasePart)
+	local character = hit:FindFirstAncestorOfClass("Model")
+	local player = if character ~= nil then Players:GetPlayerFromCharacter(character) else nil
+	if player == nil then
+		return
+	end
+	local profile = DataService.getProfile(player)
+	if profile == nil or not profile:IsActive() then
+		return
+	end
+	if PlayerLevel.of(profile.Data, Config) >= ZoneGate.levelFor(Config, biome) then
+		return
+	end
+	local now = os.clock()
+	if now - (lastWarn[player] or 0) < 4 then
+		return
+	end
+	lastWarn[player] = now
+	Remotes.push(player, ZoneGate.lockMessage(Config, biome, profile.Data))
+end
+
 local function buildBarriers(parent: Instance)
 	local folder = Instance.new("Model")
 	folder.Name = "BarreirasDeZona"
@@ -104,27 +149,41 @@ local function buildBarriers(parent: Instance)
 					`Barreira_{biome.id}`,
 					spec[2],
 					CFrame.new(spec[1] + Vector3.new(0, WorldLayout.groundTop + HEIGHT / 2, 0)),
-					Color3.fromRGB(255, 90, 90),
-					Enum.Material.ForceField
+					Color3.fromRGB(255, 60, 60),
+					Enum.Material.Neon
 				)
-				wall.Transparency = 0.55
+				-- Rodada 12: vermelha translúcida (antes ForceField quase invisível) e
+				-- avisa ao encostar.
+				wall.Transparency = 0.72
 				wall.CanQuery = false
-				wall.CanTouch = false
+				wall.CanTouch = true
+				wall:SetAttribute("Bioma", biome.id)
+				wall.Touched:Connect(function(hit)
+					onBarrierTouched(biome, hit)
+				end)
 				wall.CastShadow = false
 				wall.CollisionGroup = `Barreira_{zone}`
 				wall:SetAttribute("NivelZona", level)
 			end
 			local entry = WorldLayout.entryOf(biome.id)
 			if entry ~= nil then
-				local text = Build.billboard(
+				lockSign(
 					folder,
-					"PlacaBarreira",
-					Vector3.new(entry[1], WorldLayout.groundTop + HEIGHT + 2, entry[3]),
-					UDim2.fromOffset(240, 40),
-					Color3.fromRGB(255, 220, 120),
-					120
+					biome,
+					level,
+					Vector3.new(entry[1], WorldLayout.groundTop + HEIGHT + 4, entry[3]),
+					true
 				)
-				text.Text = `🔒 {biome.displayName}: nível {level}`
+			end
+			-- Uma placa no meio de cada parede (quem chega por outro lado também vê).
+			for _, spec in walls do
+				lockSign(
+					folder,
+					biome,
+					level,
+					spec[1] + Vector3.new(0, WorldLayout.groundTop + HEIGHT + 3, 0),
+					false
+				)
 			end
 		end
 	end
@@ -181,8 +240,10 @@ local function sendBack(player: Player, character: Model, biome: any)
 	away = if away.Magnitude > 0 then away.Unit else Vector3.new(0, 0, -1)
 	local destination = Vector3.new(entry[1], WorldLayout.groundTop + 4, entry[3]) + away * 10
 	character:PivotTo(CFrame.new(destination))
-	local needed = PlayerLevel.zoneLevel(Config, zoneOf(biome))
-	Remotes.push(player, `🔒 {biome.displayName} libera no nível {needed}.`)
+	local profile = DataService.getProfile(player)
+	if profile ~= nil then
+		Remotes.push(player, ZoneGate.lockMessage(Config, biome, profile.Data))
+	end
 end
 
 local function guardLoop()
@@ -229,6 +290,9 @@ function ZoneGuard.start()
 	for _, player in Players:GetPlayers() do
 		onPlayer(player)
 	end
+	Players.PlayerRemoving:Connect(function(player)
+		lastWarn[player] = nil
+	end)
 	DataService.onPlayerReady(function(player)
 		if player.Character ~= nil then
 			applyGroup(

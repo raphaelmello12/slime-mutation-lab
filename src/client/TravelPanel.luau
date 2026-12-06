@@ -23,16 +23,20 @@ function TravelPanel.render(body: Instance, state: any, actions: any)
 	for index, row in state.travel or {} do
 		local line = Ui.row(card, index, 32)
 		local text = `✈ {tostring(row.name)}`
-		if row.discovered ~= true then
+		-- Rodada 12: o nível vem primeiro (cadeado), depois a descoberta.
+		if row.levelOk ~= true then
+			text = `🔒 {tostring(row.name)} · Nível {tostring(row.requiredLevel)} necessário`
+		elseif row.discovered ~= true then
 			text ..= ` · {Locale.t("travel.locked")}`
-		elseif row.levelOk ~= true then
-			text ..= ` · {Locale.t("level.zoneLocked", { level = row.requiredLevel })}`
 		end
 		local label = Ui.label(
 			line,
 			text,
 			14,
-			if row.discovered == true then Ui.COLORS.ink else Ui.COLORS.muted
+			if row.levelOk ~= true
+				then Color3.fromRGB(255, 130, 120)
+				elseif row.discovered == true then Ui.COLORS.ink
+				else Ui.COLORS.muted
 		)
 		label.Size = UDim2.new(1, -110, 1, 0)
 		local ready = row.discovered == true and row.levelOk == true
