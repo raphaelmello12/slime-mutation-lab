@@ -250,6 +250,7 @@ local function pushState(player: Player, message: string?, openPanel: boolean?)
 		payload.mine = offerRows(profileData(player), mine, now)
 		payload.theirs = offerRows(profileData(partner), theirs, now)
 		payload.myAccepted = trade.accepted[side]
+		payload.offerVersion = trade.offerVersion or 0
 		payload.theirAccepted = trade.accepted[other]
 		payload.countdown = if type(trade.countdownEndsAt) == "number"
 			then math.max(0, trade.countdownEndsAt - now)
@@ -400,6 +401,26 @@ local function request(player: Player, target: Player?)
 		return
 	end
 	requests[target] = requests[target] or {}
+	-- Rodada 11: o mesmo pedido de novo não gera outro aviso, e cada alvo recebe no
+	-- máximo 3 pedidos pendentes (antes 29 jogadores podiam lotar a tela de alguém).
+	local previous = requests[target][player]
+	if previous ~= nil and now - previous <= RULES.requestSeconds then
+		pushState(player, `Pedido já enviado para {target.DisplayName}. Aguarde a resposta.`)
+		return
+	end
+	local pending = 0
+	for _, at in requests[target] do
+		if now - at <= RULES.requestSeconds then
+			pending += 1
+		end
+	end
+	if pending >= 3 then
+		pushState(
+			player,
+			`{target.DisplayName} já tem pedidos de troca esperando. Tente daqui a pouco.`
+		)
+		return
+	end
 	requests[target][player] = now
 	pushState(player, `Pedido enviado para {target.DisplayName}.`)
 	pushState(target, `{player.DisplayName} quer trocar com você! Abra o painel Trocas.`, false)
@@ -470,7 +491,7 @@ local function setOffer(player: Player, raw: any)
 	pushBoth(session)
 end
 
-local function accept(player: Player, value: boolean)
+local function accept(player: Player, value: boolean, seenVersion: any)
 	local session = sessionsByPlayer[player]
 	if session == nil or session.closed then
 		return
@@ -480,6 +501,11 @@ local function accept(player: Player, value: boolean)
 	if not value then
 		Trade.unaccept(trade, side)
 		pushBoth(session)
+		return
+	end
+	if not Trade.acceptMatches(trade, seenVersion) then
+		Remotes.push(player, "A oferta mudou agora há pouco. Confira de novo antes de confirmar.")
+		pushState(player)
 		return
 	end
 	-- Rodada 9 (auditoria): guarda o que este jogador viu ao aceitar.
@@ -764,7 +790,7 @@ local function onAction(player: Player, action: any, a: any, b: any)
 	elseif action == "offer" then
 		setOffer(player, a)
 	elseif action == "accept" then
-		accept(player, true)
+		accept(player, true, a)
 	elseif action == "unaccept" then
 		accept(player, false)
 	elseif action == "cancel" then
@@ -785,6 +811,18 @@ local function forget(player: Player)
 	end
 	lastRequest[player] = nil
 	actionLimiter:forget(player)
+end
+
+-- Rodada 11: o slime está numa oferta de troca aberta deste jogador? (a mutação
+-- recusa; antes consumia o slime e a troca do outro jogador quebrava no fim).
+function TradeService.isOffered(player: Player, uid: string): boolean
+	local session = sessionsByPlayer[player]
+	if session == nil or session.closed then
+		return false
+	end
+	local side = table.find(session.players, player)
+	local offer = if side ~= nil then session.data.offers[side] else nil
+	return offer ~= nil and table.find(offer.uids, uid) ~= nil
 end
 
 function TradeService.start()

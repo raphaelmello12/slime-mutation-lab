@@ -16,9 +16,11 @@ local RateLimiter = require(script.Parent.RateLimiter)
 local Remotes = require(script.Parent.Parent.Remotes)
 local Progress = require(script.Parent.Progress)
 local Economy = require(script.Parent.Economy)
+local TradeService = require(script.Parent.TradeService)
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config")) :: any
+local CosmeticRules = require(Shared:WaitForChild("CosmeticRules")) :: any
 local Constants = require(Shared:WaitForChild("Constants")) :: any
 local Breeding = require(Shared:WaitForChild("Breeding")) :: any
 local WorldLayout = require(Shared:WaitForChild("WorldLayout")) :: any
@@ -47,6 +49,8 @@ local DENIAL: { [string]: string } = {
 	not_enough_coins = "Moedas insuficientes para a mistura.",
 	exclusive = "Slime exclusivo de chefe não entra na mutação.",
 	last_slimes = "Você precisa ficar com pelo menos 1 slime no laboratório.",
+	team = "Slime do time (acompanhante) não entra na mutação. Tire do time antes.",
+	trading = "Esse slime está numa oferta de troca aberta.",
 	confirm = "Confirme: esses slimes valiosos serão CONSUMIDOS.",
 	empty = "O laboratório está vazio.",
 	not_ready = "A mutação ainda não terminou.",
@@ -87,6 +91,19 @@ local function start(player: Player, data: any, uids: any, confirmed: any)
 	end
 	local now = os.time()
 	local denial = Breeding.deny(data, Config, clean, now)
+	-- Rodada 11: igual à Bolsa (soltar), time e oferta de troca ficam de fora.
+	if denial == nil then
+		for _, uid in clean do
+			if type(data.team) == "table" and table.find(data.team, uid) ~= nil then
+				denial = "team"
+				break
+			end
+			if TradeService.isOffered(player, uid) then
+				denial = "trading"
+				break
+			end
+		end
+	end
 	if denial ~= nil then
 		Remotes.push(player, DENIAL[denial] or "Não foi possível misturar.")
 		return
@@ -100,6 +117,8 @@ local function start(player: Player, data: any, uids: any, confirmed: any)
 		return random:NextNumber()
 	end, HttpService:GenerateGUID(false), EventService.breedingMods())
 	Economy.spent(player, data, plan.cost, "mutacao", "Gameplay")
+	-- Rodada 11: tira do save os cosméticos equipados em slimes que saíram.
+	CosmeticRules.prune(data, Config)
 	Remotes.push(
 		player,
 		`Mistura no laboratório (-{plan.cost} moedas, {#clean} slimes consumidos). Pronta em {formatTime(

@@ -186,6 +186,7 @@ function Trade.newSession(id: string, userA: number, userB: number): any
 		accepted = { false, false },
 		countdownEndsAt = nil,
 		version = 0,
+		offerVersion = 0,
 	}
 end
 
@@ -207,7 +208,15 @@ end
 
 function Trade.setOffer(session: any, side: number, offer: Offer)
 	session.offers[side] = offer
+	-- Rodada 11: versão das ofertas. O aceite traz a versão que o cliente mostrou;
+	-- se a outra pessoa trocou a oferta um instante antes, o aceite é recusado.
+	session.offerVersion = (session.offerVersion or 0) + 1
 	resetAccepts(session)
+end
+
+-- true se o aceite foi dado vendo as ofertas atuais.
+function Trade.acceptMatches(session: any, seenVersion: any): boolean
+	return type(seenVersion) == "number" and seenVersion == (session.offerVersion or 0)
 end
 
 -- Rodada 9 (auditoria): "foto" dos slimes oferecidos. Se um slime mudar depois

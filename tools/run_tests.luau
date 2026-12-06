@@ -440,6 +440,9 @@ round9b(test, eq, close, config)
 local round10 = require("./round10_tests")
 round10(test, eq, close, config)
 
+local round11 = require("./round11_tests")
+round11(test, eq, close, config)
+
 test("simulação de 200000 chocas", function()
 	local report = Odds.simulate(200000, 2)
 	print(table.concat(report.lines, "\n"))

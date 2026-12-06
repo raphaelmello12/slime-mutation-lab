@@ -236,7 +236,7 @@ local function renderActive(body: Instance, state: any, trade: any, actions: any
 		end)
 	else
 		Ui.button(row, Locale.t("trade.confirm"), "primary", UDim2.new(0.5, -3, 1, 0), function()
-			actions.trade("accept")
+			actions.trade("accept", trade.offerVersion)
 		end)
 	end
 	Ui.button(row, Locale.t("trade.cancel"), "danger", UDim2.new(0.5, -3, 1, 0), function()
