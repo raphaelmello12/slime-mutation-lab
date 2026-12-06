@@ -1112,4 +1112,27 @@ return function(test, eq, close, config)
 			end
 		end
 	end)
+
+	test("r10 erros amigáveis: todo código de recusa da troca tem texto", function()
+		local fs = require("@lune/fs")
+		local service = fs.readFile("src/server/Services/TradeService.luau")
+		local block = string.match(service, "local DENIAL[^\n]*\n(.-)\n}")
+		assert(block ~= nil, "tabela DENIAL da troca")
+		local known = {}
+		for key in string.gmatch(block, '%s*([%w_]+) = "') do
+			known[key] = true
+		end
+		for _, file in { "src/shared/Trade.luau", "src/shared/Compliance.luau" } do
+			for code in string.gmatch(fs.readFile(file), 'return "([%w_]+)"') do
+				if code ~= "a_" and code ~= "b_" and #code > 2 then
+					if file == "src/shared/Trade.luau" or code == "paid_trade_blocked" then
+						assert(known[code], `código de troca sem texto: {code} ({file})`)
+					end
+				end
+			end
+		end
+		-- Nada de cair no código cru.
+		assert(string.find(service, "] or denial}", 1, true) == nil, "fallback cru (denial)")
+		assert(string.find(service, "] or reason}", 1, true) == nil, "fallback cru (reason)")
+	end)
 end

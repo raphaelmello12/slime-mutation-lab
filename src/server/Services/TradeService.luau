@@ -83,6 +83,11 @@ local DENIAL: { [string]: string } = {
 	paid_trade_blocked = "slime de Ovo Premium não pode ser trocado na região de um dos jogadores",
 }
 
+-- Rodada 10 (erros amigáveis): código sem texto nunca aparece cru para o jogador.
+local function denialMessage(code: string): string
+	return DENIAL[code] or "algo mudou na troca"
+end
+
 -- Rodada 8 (0.6): slime de compra aleatória paga não troca se a política de
 -- qualquer um dos dois proibir (IsPaidItemTradingAllowed = false).
 local function policyDeny(session: Session, data: any, uids: any): string?
@@ -300,7 +305,7 @@ local function denialText(code: string, session: Session): string
 		else 0
 	local reason = if sideIndex > 0 then string.sub(code, 3) else code
 	local who = if sideIndex > 0 then session.players[sideIndex].DisplayName .. ": " else ""
-	return `Troca cancelada ({who}{DENIAL[reason] or reason}). Ajustem e aceitem de novo.`
+	return `Troca cancelada ({who}{denialMessage(reason)}). Ajustem e aceitem de novo.`
 end
 
 local function tryExecute(session: Session, version: number)
@@ -457,7 +462,7 @@ local function setOffer(player: Player, raw: any)
 	end
 	local denial = Trade.offerDeny(data, offer, os.time()) or policyDeny(session, data, offer.uids)
 	if denial ~= nil then
-		pushState(player, `Não dá para oferecer isso: {DENIAL[denial] or denial}.`)
+		pushState(player, `Não dá para oferecer isso: {denialMessage(denial)}.`)
 		return
 	end
 	local side = Trade.sideOf(session.data, player.UserId) :: number
