@@ -62,6 +62,8 @@ function LevelService.grant(player: Player, amount: number, source: string): num
 		return 0
 	end
 	Analytics.event(player, `xp_{source}`, gained)
+	-- Rodada 16: ranking semanal de XP (LeaderboardService soma na semana).
+	Progress.record(player, "xp", { amount = gained, source = source })
 	if after > before then
 		PlayerLevel.syncZones(data, Config)
 		publish(player, data)

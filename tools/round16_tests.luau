@@ -60,6 +60,10 @@ return function(test, eq, _close, config)
 		eq(Rankings.weekKey(Rankings.weekIndex(1767225600)), "202601", "01/01/2026 (quinta)")
 		eq(Rankings.weekKey(Rankings.weekIndex(1798761600)), "202653", "01/01/2027 = 2026-W53")
 		eq(Rankings.weekKey(Rankings.weekIndex(1735516800)), "202501", "30/12/2024 = 2025-W01")
+		eq(Rankings.formatCountdown(2 * DAY + 5 * 3600 + 59), "2d 05h", "dias")
+		eq(Rankings.formatCountdown(5 * 3600 + 7 * 60), "5h 07m", "horas")
+		eq(Rankings.formatCountdown(12 * 60 + 30), "12m", "minutos")
+		eq(Rankings.formatCountdown(-3), "0s", "negativo")
 		local board = config.Leaderboards.weekly[1]
 		eq(
 			Rankings.weeklyStoreName(board, week),

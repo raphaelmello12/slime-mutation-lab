@@ -41,6 +41,7 @@ local Hints = require(Shared:WaitForChild("Hints")) :: any
 local WildRare = require(Shared:WaitForChild("WildRare")) :: any
 local ChargeShop = require(Shared:WaitForChild("ChargeShop")) :: any
 local RareHunt = require(Shared:WaitForChild("RareHunt")) :: any
+local Rankings = require(Shared:WaitForChild("Rankings")) :: any
 
 local Snapshot = {}
 
@@ -891,6 +892,23 @@ local function tradeLogRows(data: any, config: any): { any }
 	return rows
 end
 
+-- Rodada 16: { mine = { [boardId] = valor }, prize = { { b, p } }, podiums }.
+function Snapshot.ranking(data: any, config: any, now: number): any
+	local mine = {}
+	local rules = config.Leaderboards or {}
+	for _, list in { rules.boards or {}, rules.weekly or {} } do
+		for _, board in list do
+			mine[board.id] = Rankings.valueOf(board.id, data, config, now)
+		end
+	end
+	local prize = if type(data.weeklyPrize) == "table" then data.weeklyPrize else {}
+	return {
+		mine = mine,
+		prize = Rankings.activePrize(data, config, now),
+		podiums = Rankings.sane(prize.podiums),
+	}
+end
+
 function Snapshot.build(data: any, config: any, luck: number, _pending: any, extras: any): any
 	local now = os.time()
 	local extraEarly = if type(extras) == "table" then extras else {}
@@ -1308,6 +1326,9 @@ function Snapshot.build(data: any, config: any, luck: number, _pending: any, ext
 		shelfNextLevel = PlayerLevel.shelfSlotLevel(config, shelfSlots + 1),
 		travel = TravelRules.rows(data, config),
 		serverTime = now,
+		-- Rodada 16: valores do jogador em cada ranking (linha "Você") e o
+		-- prêmio semanal valendo agora.
+		ranking = Snapshot.ranking(data, config, now),
 		-- Rodada 8.
 		eggTiers = Snapshot.eggTiers(data, config, luck, now),
 		policy = Snapshot.policy(config, extra.policy),

@@ -79,6 +79,22 @@ function Rankings.secondsToReset(now: number): number
 	return Rankings.weekStart(Rankings.weekIndex(now) + 1) - math.floor(finite(now))
 end
 
+-- "2d 05h", "5h 07m", "12m", "45s": contagem regressiva curta (placar e painel).
+function Rankings.formatCountdown(seconds: number): string
+	local total = math.max(0, math.floor(finite(seconds)))
+	local days = total // 86400
+	local hours = (total % 86400) // 3600
+	local minutes = (total % 3600) // 60
+	if days > 0 then
+		return string.format("%dd %02dh", days, hours)
+	elseif hours > 0 then
+		return string.format("%dh %02dm", hours, minutes)
+	elseif minutes > 0 then
+		return string.format("%dm", minutes)
+	end
+	return string.format("%ds", total)
+end
+
 -- "202649": ano e semana ISO 8601 (a semana pertence ao ano da sua quinta-feira).
 function Rankings.weekKey(index: number): string
 	local thursday = Rankings.weekStart(index) + 3 * 86400

@@ -18,6 +18,8 @@
 --   "login"       { streak }
 --   "tutorial"    { step }
 --   "dex"         { count }
+--   "xp"          { amount, source }   (rodada 16: XP já somado ao perfil)
+--   "level_up"    { level, from }
 
 local Progress = {}
 

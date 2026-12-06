@@ -13,6 +13,11 @@
 --   Rodada 9 (teste de carga, não precisa de jogador):
 --   StudioDebug:Invoke("simulatePlayers", { count = 30, mode = "espalhados" | "clareira" })
 --     (posições falsas que andam pelos biomas e contam como jogadores; count 0 desliga)
+--   Rodada 16 (rankings):
+--   StudioDebug:Invoke("rankingState")  (semana, contadores, prêmio, atributo)
+--   StudioDebug:Invoke("rankingNextWeek", { extra = 1 })  (relógio dos rankings
+--     vai para a próxima segunda 00:00 UTC + extra s; testa virada e prêmio)
+--   StudioDebug:Invoke("rankingClock", { seconds = 0 })  (volta o relógio)
 --   StudioDebug:Invoke("wildStats")  (selvagens vivos, desejados, custo da rodada,
 --     instâncias no Workspace e memória)
 
@@ -25,6 +30,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local DataService = require(script.Parent.DataService)
 local EventService = require(script.Parent.EventService)
+local LeaderboardService = require(script.Parent.LeaderboardService)
 local WorldService = require(script.Parent.WorldService)
 local Remotes = require(script.Parent.Parent.Remotes)
 
@@ -192,6 +198,20 @@ local function handle(command: string, args: any): any
 			subset[key] = data[key]
 		end
 		return HttpService:JSONEncode(subset)
+	elseif command == "rankingState" then
+		return HttpService:JSONEncode(LeaderboardService.debugState(player))
+	elseif command == "rankingNextWeek" then
+		local extra = if type(args) == "table" and type(args.extra) == "number"
+			then args.extra
+			else 1
+		LeaderboardService.jumpToNextWeek(extra)
+		return HttpService:JSONEncode(LeaderboardService.debugState(player))
+	elseif command == "rankingClock" then
+		local seconds = if type(args) == "table" and type(args.seconds) == "number"
+			then args.seconds
+			else 0
+		LeaderboardService.setClockOffset(seconds)
+		return HttpService:JSONEncode(LeaderboardService.debugState(player))
 	elseif command == "patch" then
 		-- Rodada 6: troca campos de topo do perfil ({ fields = { coins = 10, training = {...} } }).
 		for key, value in args.fields or {} do
