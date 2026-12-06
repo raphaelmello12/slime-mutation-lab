@@ -349,7 +349,8 @@ local function coinsTab(body: Instance, state: any, actions: any, nextOrder: () 
 	local gunLevel = tonumber(state.gunLevel) or 1
 	local gunMax = tonumber(state.gunMaxLevel) or gunLevel
 	local bonus = math.floor(((tonumber(state.gunBonus) or 1) - 1) * 100 + 0.5)
-	local gunLine = `Pistola nível {gunLevel}/{gunMax}: +{bonus}% na chance de captura.`
+	local gunLine =
+		`Pistola nível {gunLevel}/{gunMax}: +{bonus}% na chance de captura. Alcance e Aspiração rápida ficam em Melhorias.`
 	Ui.paragraph(tools, gunLine, 14).LayoutOrder = 1
 	local gunCost = tonumber(state.gunUpgradeCost) or 0
 	local gunRow = Ui.row(tools, 2, 32)

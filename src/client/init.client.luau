@@ -91,6 +91,12 @@ Hud.mount({
 	capturaFx = remote("CapturaFx"),
 	telemetria = remote("Telemetria"),
 	labMelhoria = remote("LabMelhoria"),
+	-- Rodada 12.
+	pistola = remote("Pistola"),
+	inventarioCheio = remote("InventarioCheio"),
+	dicaVista = remote("DicaVista"),
+	zonaLiberada = remote("ZonaLiberada"),
+	raroNoBioma = remote("RaroNoBioma"),
 	-- Só existe no Studio (o servidor não cria em jogo publicado).
 	simulate = if simulate ~= nil and simulate:IsA("RemoteEvent") then simulate else nil,
 	simulatePass = if simulatePass ~= nil and simulatePass:IsA("RemoteEvent")

@@ -2,8 +2,14 @@
 
 -- Lutas em tempo real: time de slimes do jogador contra um selvagem ou um chefe.
 -- O servidor roda uma rodada por `Hunting.battleRoundSeconds` e manda o HP para
--- a UI (remote "Battle"). Durante a luta, ou com o selvagem atordoado depois
--- da vitória, a Pistola de Vácuo tenta a captura. Menos HP = mais chance.
+-- a UI (remote "Battle").
+-- Rodada 12: a Pistola de Vácuo é o centro da caça (remote "Pistola"):
+--   "lutar"(chave)        mirar e clicar num selvagem começa a luta de longe
+--                         (alcance da pistola; o servidor mede a distância);
+--   "aspirar"(id, carga)  com o selvagem ATORDOADO, começa a aspirar (segurando);
+--   "soltar"()            soltou antes do fim: cancela sem gastar a carga;
+--   "concluir"(id)        segurou o tempo todo: o servidor confere o tempo que
+--                         ele mesmo mediu e sorteia a captura (chance de sempre).
 -- Chefes não são capturáveis: só dão drop e voltam depois de um tempo.
 -- O cliente manda só ids. Moeda, carga, pity e frasco ficam aqui.
 
@@ -33,6 +39,8 @@ local CosmeticRules = require(Shared:WaitForChild("CosmeticRules")) :: any
 local Potential = require(Shared:WaitForChild("Potential")) :: any
 local Passes = require(Shared:WaitForChild("Passes")) :: any
 local PlayerLevel = require(Shared:WaitForChild("PlayerLevel")) :: any
+local Storage = require(Shared:WaitForChild("Storage")) :: any
+local GunRules = require(Shared:WaitForChild("GunRules")) :: any
 
 -- Gerador para o sorteio de IV (servidor).
 local ivRandom = Random.new()
@@ -83,6 +91,8 @@ type Session = {
 	at: Vector3,
 	ended: boolean,
 	trainer: any?,
+	-- Rodada 12: aspiração em andamento (carga e quando começou, relógio do servidor).
+	aspire: { chargeId: string, startedAt: number }?,
 }
 
 local sessions: { [Player]: Session } = {}
@@ -155,13 +165,13 @@ local function applyDrop(player: Player, data: any, entry: any): string
 		return `Drop: {entry.displayName}! Equipe na Bolsa.`
 	end
 	if entry.kind == "slime" then
-		if #data.inventory >= data.maxSlots then
+		if Storage.captureTarget(data, Config) == nil then
 			if type(entry.pityGroup) == "string" and type(entry.pityAt) == "number" then
 				data.dropPity[entry.pityGroup] = entry.pityAt - 1
 			end
-			return "Laboratório cheio. O slime raro continua na fila da pity."
+			return "Laboratório e Depósito cheios. O slime raro continua na fila da pity."
 		end
-		table.insert(data.inventory, {
+		local where = Storage.addNew(data, Config, {
 			uid = HttpService:GenerateGUID(false),
 			slimeId = entry.slimeId,
 			mutations = {},
@@ -173,6 +183,9 @@ local function applyDrop(player: Player, data: any, entry: any): string
 			ivs = Potential.roll(Config, ivRng),
 			tradeLockedUntil = tradeLock(),
 		})
+		if where == "depot" then
+			return `Drop: {entry.displayName} (laboratório cheio: foi para o Depósito).`
+		end
 		return `Drop: {entry.displayName} no frasco.`
 	end
 	return "Drop desconhecido."
@@ -269,6 +282,11 @@ local function battlePayload(player: Player, session: Session, note: string?): a
 		captureRows = {},
 		pityLeft = 0,
 		drops = {},
+		-- Rodada 12: alvo da pistola e tempo segurando para aspirar.
+		wildKey = if session.wild ~= nil then session.wild.key else "",
+		aspireSeconds = if data ~= nil then GunRules.aspireSeconds(Config, data) else 2,
+		gunRange = if data ~= nil then GunRules.range(Config, data) else 30,
+		aspiring = session.aspire ~= nil,
 	}
 	if session.kind == "wild" and data ~= nil then
 		local pity = pityOf(data, Capture.pityKey(session.rarityId, session.superRare))
@@ -285,7 +303,10 @@ local function battlePayload(player: Player, session: Session, note: string?): a
 			),
 		}, captureLuck(player, session.slimeId), gunLevelOf(data), pity, data.charges)
 		if rarity ~= nil then
-			payload.pityLeft = math.max(1, rarity.capturePity - pity)
+			payload.pityLeft = math.max(
+				1,
+				(Capture.pityAt(Config, session.rarityId, session.superRare) or 0) - pity
+			)
 		end
 	end
 	if session.kind == "boss" then
@@ -415,7 +436,7 @@ local function onWin(player: Player, session: Session)
 	local definition = Config.slimesById[session.slimeId]
 	Remotes.push(
 		player,
-		`Vitória! {definition.displayName} está atordoado: aspire com a pistola agora (chance máxima). {dropNote}`
+		`Vitória! {definition.displayName} está atordoado: segure o clique nele com a pistola para aspirar. {dropNote}`
 	)
 	pushBattle(player, session)
 end
@@ -555,7 +576,9 @@ end
 local START_TOLERANCE = 14
 local startWildSession: (Player, any, any, any) -> ()
 
-function BattleService.fightWild(player: Player, wild: any)
+-- `reach` (rodada 12): distância máxima aceita. Pela pistola é o alcance dela
+-- (mais a folga); pelo prompt "E" é o alcance do prompt mais START_TOLERANCE.
+function BattleService.fightWild(player: Player, wild: any, reach: number?)
 	local data = canFight(player)
 	if data == nil then
 		return
@@ -573,8 +596,11 @@ function BattleService.fightWild(player: Player, wild: any)
 	if
 		root == nil
 		or (root.Position - wild.body.Position).Magnitude
-			> Constants.WILD_PROMPT_DISTANCE + START_TOLERANCE
+			> (reach or Constants.WILD_PROMPT_DISTANCE + START_TOLERANCE)
 	then
+		if reach ~= nil then
+			Remotes.push(player, "Longe demais: chegue mais perto ou melhore o alcance da pistola.")
+		end
 		return
 	end
 	if levelDenial(player, data, encounter.zoneId) then
@@ -616,7 +642,7 @@ startWildSession = function(player: Player, data: any, wild: any, encounter: any
 	local prefix = if wild.superRare then "SUPER RARO! " else ""
 	Remotes.push(
 		player,
-		`{prefix}Luta contra {enemy.name}! Atire com a pistola a qualquer momento.{if assist
+		`{prefix}Luta contra {enemy.name}! Quando ele cair atordoado, segure o clique nele com a pistola para aspirar.{if assist
 				~= nil
 			then " Ajuda de iniciante: ele luta mais fraco até a sua 1ª captura."
 			else ""}`
@@ -720,73 +746,144 @@ local function captureFx(player: Player, session: Session, result: string, captu
 	Remotes.event("CapturaFx"):FireClient(player, payload)
 end
 
-local function attemptCapture(player: Player, chargeId: any)
-	if not captureLimiter:allow(player, os.clock()) then
-		Remotes.push(player, "Espere um instante para disparar de novo.")
-		return
+-- Rodada 12: dados para validar o começo da aspiração (GunRules.aspireStartDeny).
+local function aspireInput(
+	player: Player,
+	data: any,
+	session: Session?,
+	wildKey: any,
+	chargeId: any
+): any
+	local input: any = { hasSession = session ~= nil and not session.ended }
+	if session == nil or session.ended then
+		return input
 	end
-	if type(chargeId) ~= "string" then
+	input.kind = session.kind
+	local wild = session.wild
+	input.sameTarget = wild ~= nil and wild.model.Parent ~= nil and wild.key == wildKey
+	input.stunned = session.status == "stunned"
+	input.stunnedLeft = session.stunnedUntil - os.clock()
+	local root = rootOf(player)
+	input.distance = if root ~= nil and wild ~= nil
+		then (root.Position - wild.body.Position).Magnitude
+		else math.huge
+	input.range = GunRules.range(Config, data)
+	local charge = if type(chargeId) == "string" then Config.chargesById[chargeId] else nil
+	input.chargeLevelOk = charge ~= nil
+		and PlayerLevel.of(data, Config) >= PlayerLevel.chargeLevel(Config, chargeId)
+	input.chargeOwned = if charge ~= nil then chargeCount(data, chargeId) else 0
+	input.throwsLeft = session.throwsLeft
+	input.space = Storage.captureTarget(data, Config) ~= nil
+	return input
+end
+
+local ASPIRE_DENIAL: { [string]: string } = {
+	no_fight = "Sem luta agora. Mire e clique num slime selvagem com a pistola para lutar.",
+	not_wild = "Chefes e treinadores não podem ser aspirados. Vença para ganhar os prêmios.",
+	not_yours = "Mire no slime da SUA luta para aspirar.",
+	not_stunned = "Primeiro vença a luta: aspire quando ele cair atordoado.",
+	woke = "Ele acordou! Tarde demais para aspirar.",
+	far = "Longe demais para aspirar: chegue mais perto.",
+	no_charge = "Você não tem essa carga. Escolha outra (teclas 1-4) ou compre na Loja.",
+	charge_level = "Essa carga ainda não libera no seu nível.",
+	no_throws = "Sem arremessos nesta luta.",
+}
+
+-- Laboratório E Depósito cheios: o cliente abre o aviso com os atalhos.
+local function inventoryFull(player: Player, data: any, source: string)
+	Remotes.event("InventarioCheio"):FireClient(player, {
+		source = source,
+		used = Storage.used(data),
+		max = data.maxSlots,
+		depotUsed = Storage.depotUsed(data),
+		depotMax = Storage.depotMax(Config),
+	})
+end
+
+local function startAspire(player: Player, sessionId: any, wildKey: any, chargeId: any)
+	if not captureLimiter:allow(player, os.clock()) then
 		return
 	end
 	local data = activeData(player)
 	if data == nil then
-		Remotes.push(player, "Dados ainda carregando.")
 		return
 	end
 	local session = sessions[player]
-	if session == nil or session.ended then
-		Remotes.push(
-			player,
-			"Sem luta agora. Aperte E num slime selvagem para lutar e depois aspire."
-		)
+	if session ~= nil and session.id ~= sessionId then
 		return
 	end
-	if session.kind ~= "wild" then
-		Remotes.push(player, "Chefes não podem ser aspirados. Vença para ganhar os drops.")
+	local denial =
+		GunRules.aspireStartDeny(Config, aspireInput(player, data, session, wildKey, chargeId))
+	if denial == "no_space" then
+		inventoryFull(player, data, "capture")
+		Remotes.push(player, "Laboratório e Depósito cheios: libere espaço para aspirar.")
 		return
 	end
-	-- Rodada 11: longe demais ou o selvagem já sumiu: a rodada da luta encerra.
-	if gaveUp(player, session) or (session.wild ~= nil and session.wild.model.Parent == nil) then
+	if denial ~= nil then
+		Remotes.push(player, ASPIRE_DENIAL[denial] or "Não dá para aspirar agora.")
 		return
 	end
-	if os.clock() - session.lastShot < Config.Hunting.captureCooldownSeconds then
+	local active = session :: Session
+	active.aspire = { chargeId = chargeId, startedAt = os.clock() }
+	pushBattle(player, active)
+end
+
+local function cancelAspire(player: Player)
+	local session = sessions[player]
+	if session ~= nil and session.aspire ~= nil then
+		session.aspire = nil
+		pushBattle(player, session, "Você soltou: a carga não foi gasta.")
+	end
+end
+
+-- A captura em si (rodada 12: só depois de segurar o tempo todo no atordoado).
+local function finishCapture(player: Player, sessionId: any)
+	local data = activeData(player)
+	local session = sessions[player]
+	if data == nil or session == nil or session.ended or session.id ~= sessionId then
 		return
 	end
-	if session.throwsLeft <= 0 then
-		Remotes.push(player, "Sem arremessos nesta luta.")
+	local aspire = session.aspire
+	local finishDenial = GunRules.aspireFinishDeny(
+		Config,
+		if aspire ~= nil then aspire.startedAt else nil,
+		os.clock(),
+		GunRules.aspireSeconds(Config, data)
+	)
+	if finishDenial == "too_soon" then
 		return
 	end
-	local charge = Config.chargesById[chargeId]
-	if charge == nil then
-		Remotes.push(player, "Carga desconhecida.")
+	session.aspire = nil
+	if finishDenial ~= nil or aspire == nil then
+		pushBattle(player, session)
 		return
 	end
-	local chargeLevel = PlayerLevel.chargeLevel(Config, chargeId)
-	if PlayerLevel.of(data, Config) < chargeLevel then
-		Remotes.push(player, `{charge.displayName} libera no nível {chargeLevel}.`)
+	local chargeId = aspire.chargeId
+	-- Revalida tudo no fim (a carga, o atordoamento e a distância podem ter mudado).
+	local denial = GunRules.aspireStartDeny(
+		Config,
+		aspireInput(player, data, session, session.wild ~= nil and session.wild.key or "", chargeId)
+	)
+	if denial == "no_space" then
+		inventoryFull(player, data, "capture")
+		Remotes.push(player, "Laboratório e Depósito cheios: libere espaço para aspirar.")
+		pushBattle(player, session)
 		return
 	end
-	if chargeCount(data, chargeId) <= 0 then
-		Remotes.push(player, "Essa carga não está no pente.")
+	if denial ~= nil then
+		Remotes.push(player, ASPIRE_DENIAL[denial] or "Não dá para aspirar agora.")
+		pushBattle(player, session)
 		return
 	end
-	if #data.inventory >= data.maxSlots then
-		Remotes.push(player, "O laboratório está cheio.")
+	if gaveUp(player, session) then
 		return
 	end
 	session.lastShot = os.clock()
 	session.throwsLeft -= 1
 
+	local charge = Config.chargesById[chargeId]
 	local rarity = Config.raritiesById[session.rarityId]
 	local rules = Config.Combat.capture
-	-- Rodada 11: o atordoamento vence no relógio; entre o fim e a próxima rodada da
-	-- luta (até 1 s) ainda dava para atirar com a chance máxima.
-	if session.status == "stunned" and os.clock() >= session.stunnedUntil then
-		session.lastShot = 0
-		session.throwsLeft += 1
-		Remotes.push(player, "Ele acordou! Tarde demais para aspirar.")
-		return
-	end
 	local stunned = session.status == "stunned"
 	local pityKey = Capture.pityKey(session.rarityId, session.superRare)
 	local chance = Capture.chance(
@@ -803,14 +900,15 @@ local function attemptCapture(player: Player, chargeId: any)
 		data.capturePity = {}
 	end
 	local pityCount = pityOf(data, pityKey)
-	local shown = Capture.displayed(chance, pityCount, rarity.capturePity)
+	local pityAt = Capture.pityAt(Config, session.rarityId, session.superRare)
+	local shown = Capture.displayed(chance, pityCount, pityAt)
 	if Capture.firstGuaranteed(Config, session.rarityId, stunned, capturesOf(data)) then
 		shown = 1
 	end
 	data.charges[chargeId] = chargeCount(data, chargeId) - 1
 	local success, nextPity = Capture.attempt(shown, function()
 		return Random.new():NextNumber()
-	end, pityCount, rarity.capturePity)
+	end, pityCount, pityAt)
 	data.capturePity[pityKey] = Capture.pityAfter(pityCount, success, nextPity, stunned)
 
 	local definition = Config.slimesById[session.slimeId]
@@ -838,7 +936,7 @@ local function attemptCapture(player: Player, chargeId: any)
 	local auraId = if type(charge.auraId) == "string" then charge.auraId else ""
 	-- Lua Prisma: chance de aura extra se a carga não deu nenhuma.
 	auraId = EventService.rollBonusAura(auraId)
-	table.insert(data.inventory, {
+	local captured = {
 		uid = HttpService:GenerateGUID(false),
 		slimeId = session.slimeId,
 		mutations = {},
@@ -849,12 +947,13 @@ local function attemptCapture(player: Player, chargeId: any)
 		-- Rodada 6: IV sorteado na captura; carga Robux sobe só o piso do meio.
 		ivs = Potential.roll(Config, ivRng, Potential.chargeFloor(Config, chargeId)),
 		tradeLockedUntil = tradeLock(),
-	})
+	}
+	-- Rodada 12: laboratório cheio → Depósito (antes o slime era perdido).
+	local where = Storage.addNew(data, Config, captured)
 	if session.wild ~= nil then
 		WorldService.removeWild(session.wild)
 	end
 	endSession(player, session)
-	local captured = data.inventory[#data.inventory]
 	captureFx(player, session, "success", captured)
 	Progress.record(player, "capture", {
 		slimeId = session.slimeId,
@@ -885,12 +984,18 @@ local function attemptCapture(player: Player, chargeId: any)
 	local aura = Config.aurasById[auraId]
 	local auraNote = if aura ~= nil then ` Ele brilha com a aura {aura.displayName}!` else ""
 	local superNote = if session.superRare then " SUPER RARO capturado!" else ""
+	local whereNote = if where == "depot"
+		then " Laboratório cheio: ele foi para o Depósito (Armazém → Depósito)."
+		else ""
 	Remotes.push(
 		player,
-		`{definition.displayName} foi aspirado para um frasco.{auraNote}{superNote}{LevelService.note(
+		`Capturado! {definition.displayName} foi aspirado para um frasco.{auraNote}{superNote}{whereNote}{LevelService.note(
 			xpGained
 		)}`
 	)
+	if where == "depot" then
+		inventoryFull(player, data, "capture_depot")
+	end
 end
 
 local function buyCharge(player: Player, chargeId: any)
@@ -951,9 +1056,55 @@ function BattleService.start()
 		shopLimiter:forget(player)
 	end)
 
-	Remotes.event("AttemptCapture").OnServerEvent:Connect(function(player: Player, chargeId: any)
-		attemptCapture(player, chargeId)
+	-- Rodada 12: o clique antigo (tiro instantâneo) não captura mais.
+	Remotes.event("AttemptCapture").OnServerEvent:Connect(function(player: Player)
+		Remotes.push(player, "Segure o clique no slime atordoado com a pistola para aspirar.")
 	end)
+	Remotes.event("Pistola").OnServerEvent
+		:Connect(function(player: Player, action: any, a: any, b: any, c: any)
+			if action == "lutar" then
+				local data = activeData(player)
+				local wild = if type(a) == "string" then WorldService.wildByKey(a) else nil
+				if data == nil or wild == nil then
+					return
+				end
+				local root = rootOf(player)
+				local denial = GunRules.fightDeny(Config, {
+					alive = wild.model.Parent ~= nil,
+					busy = wild.busy,
+					fighting = sessions[player] ~= nil,
+					distance = if root ~= nil
+						then (root.Position - wild.body.Position).Magnitude
+						else math.huge,
+					range = GunRules.range(Config, data),
+				})
+				if denial == "busy" then
+					Remotes.push(player, "Esse slime já está em luta com outro jogador.")
+					return
+				elseif denial == "fighting" then
+					return
+				elseif denial == "far" then
+					Remotes.push(
+						player,
+						"Longe demais: chegue mais perto ou melhore o alcance da pistola."
+					)
+					return
+				elseif denial ~= nil then
+					return
+				end
+				BattleService.fightWild(
+					player,
+					wild,
+					GunRules.range(Config, data) + (Config.Gun.rangeTolerance or 0)
+				)
+			elseif action == "aspirar" then
+				startAspire(player, a, b, c)
+			elseif action == "soltar" then
+				cancelAspire(player)
+			elseif action == "concluir" then
+				finishCapture(player, a)
+			end
+		end)
 	Remotes.event("BuyCharge").OnServerEvent:Connect(function(player: Player, chargeId: any)
 		buyCharge(player, chargeId)
 	end)

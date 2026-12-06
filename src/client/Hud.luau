@@ -21,7 +21,6 @@ local CosmeticPanel = require(script.Parent:WaitForChild("CosmeticPanel")) :: an
 local ZonesPanel = require(script.Parent:WaitForChild("ZonesPanel")) :: any
 local FusionPanel = require(script.Parent:WaitForChild("FusionPanel")) :: any
 local Showcase = require(script.Parent:WaitForChild("Showcase")) :: any
-local WildFx = require(script.Parent:WaitForChild("WildFx")) :: any
 local BattleUi = require(script.Parent:WaitForChild("BattleUi")) :: any
 local BagMenu = require(script.Parent:WaitForChild("BagMenu")) :: any
 local TutorialUi = require(script.Parent:WaitForChild("TutorialUi")) :: any
@@ -50,12 +49,14 @@ local AnnounceUi = require(script.Parent:WaitForChild("AnnounceUi")) :: any
 local FarmPanel = require(script.Parent:WaitForChild("FarmPanel")) :: any
 local UpgradePanel = require(script.Parent:WaitForChild("UpgradePanel")) :: any
 local EngagementClient = require(script.Parent:WaitForChild("EngagementClient")) :: any
+local PistolClient = require(script.Parent:WaitForChild("PistolClient")) :: any
+local ZoneLocks = require(script.Parent:WaitForChild("ZoneLocks")) :: any
+local FullStorage = require(script.Parent:WaitForChild("FullStorage")) :: any
 local Locale = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Locale")) :: any
 local UiScale = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("UiScale")) :: any
 
 local Hud = {}
 
-local GUN_NAME = "Pistola de Vácuo"
 local TOAST_SECONDS = 6
 -- Colunas do menu: 3 no PC; 4 no toque (grade mais baixa, não cobre a Bolsa).
 
@@ -118,7 +119,6 @@ function Hud.mount(remotes: any)
 	local tradeState: any = nil
 	local offlineShown = false
 	local openPanel: string? = nil
-	local selectedCharge = "carga_basica"
 	local lastHatch = 0
 	local toastToken = 0
 	local affordKey = ""
@@ -158,6 +158,8 @@ function Hud.mount(remotes: any)
 	Ui.corner(top, 10)
 	local stats = Ui.label(top, "Carregando seus dados...", 16)
 	stats.Size = UDim2.fromScale(1, 1)
+	-- Rodada 12: o contador "Slimes x/y" muda de cor (amarelo perto, vermelho cheio).
+	stats.RichText = true
 	stats.TextXAlignment = Enum.TextXAlignment.Center
 	stats.Font = Enum.Font.GothamBold
 	-- Rodada 7: nível do jogador e barra de XP logo abaixo do status.
@@ -281,6 +283,7 @@ function Hud.mount(remotes: any)
 			lastRenderedPanel = nil
 			panel.Visible = false
 			Sprint.setHidden(false)
+			PistolClient.setHidden(false)
 			return
 		end
 		local entry = PANELS[key]
@@ -291,6 +294,7 @@ function Hud.mount(remotes: any)
 		lastRenderedPanel = key
 		panel.Visible = true
 		Sprint.setHidden(true)
+		PistolClient.setHidden(true)
 		panelTitle.Text = Locale.t(entry.title)
 		local scroll = body.CanvasPosition
 		Ui.clear(body)
@@ -420,7 +424,7 @@ function Hud.mount(remotes: any)
 		stats.Text = table.concat({
 			`Moedas {Ui.formatCoins(tonumber(state.coins) or 0)}{bonusText}`,
 			`+{Ui.formatRate((tonumber(state.incomePerSecond) or 0) * 60)}/min`,
-			`Slimes {tostring(state.usedSlots or 0)}/{tostring(state.maxSlots or 0)}`,
+			FullStorage.counterText(state, true),
 			luckText,
 			`Pistola nv {tostring(state.gunLevel or 1)}`,
 		}, "   ·   ") .. (if type(state.seasonal) == "table"
@@ -528,10 +532,10 @@ function Hud.mount(remotes: any)
 	end
 	actions.refreshPanel = renderPanel
 	actions.getSelectedCharge = function(): string
-		return selectedCharge
+		return PistolClient.selectedCharge()
 	end
 	actions.selectCharge = function(chargeId: string)
-		selectedCharge = chargeId
+		PistolClient.select(chargeId)
 		renderPanel()
 	end
 	actions.hatch = function(eggId: string)
@@ -558,8 +562,8 @@ function Hud.mount(remotes: any)
 	actions.buyCharge = function(chargeId: string)
 		remotes.buyCharge:FireServer(chargeId)
 	end
-	actions.upgradeGun = function()
-		remotes.upgradeGun:FireServer()
+	actions.upgradeGun = function(track: string?)
+		remotes.upgradeGun:FireServer(track)
 	end
 	actions.upgradeShelf = function()
 		remotes.upgradeShelf:FireServer()
@@ -589,19 +593,16 @@ function Hud.mount(remotes: any)
 	actions.flee = function()
 		remotes.flee:FireServer()
 	end
+	-- Rodada 12: a captura é segurando o clique com a pistola (client/PistolClient).
 	actions.capture = function(chargeId: string)
-		selectedCharge = chargeId
-		if not BattleUi.isOpen() then
-			showToast(
-				"Sem luta agora. Aperte E num slime selvagem para lutar e aspire durante a luta."
-			)
-			return
-		end
+		PistolClient.select(chargeId)
 		if ownedCharge(chargeId) <= 0 then
 			showToast("Você não tem essa carga. Compre na Loja ou escolha outra.")
 			return
 		end
-		remotes.capture:FireServer(chargeId)
+		showToast(
+			"Mire e clique no slime para lutar; quando ele cair atordoado, segure o clique nele para aspirar."
+		)
 	end
 	actions.buyProduct = function(productId: number)
 		local ok, err = pcall(function()
@@ -861,44 +862,27 @@ function Hud.mount(remotes: any)
 	SeasonalFx.start()
 	BattleUi.mount(gui, actions)
 	BagMenu.mount(gui, Config, actions)
-	TutorialUi.mount(gui)
+	TutorialUi.mount(gui, remotes.dicaVista)
 	Followers.start(Config)
 
-	-- Pistola: cada mochila nova (respawn) precisa ser observada de novo.
-	-- Rodada 10: marca no próprio Tool (atributo local do cliente). A tabela fraca
-	-- antiga podia perder a entrada com o Tool vivo (indo e voltando da mochila) e
-	-- ligar o Activated duas vezes (dois tiros por clique).
-	local function hookTool(child: Instance)
-		if
-			not child:IsA("Tool")
-			or child.Name ~= GUN_NAME
-			or child:GetAttribute("GanchoCliente")
-		then
+	-- Rodada 12: pistola como centro da caça (mirar/clicar, segurar para aspirar,
+	-- seletor de cargas 1-4) em client/PistolClient.
+	PistolClient.mount(gui, Config, remotes.pistola, showToast, function()
+		return state
+	end)
+	ZoneLocks.mount(gui, Config, remotes.zonaLiberada, showToast)
+	FullStorage.mount(gui, remotes.inventarioCheio, actions)
+	remotes.raroNoBioma.OnClientEvent:Connect(function(payload: any)
+		if type(payload) ~= "table" then
 			return
 		end
-		child:SetAttribute("GanchoCliente", true)
-		child.Activated:Connect(function()
-			WildFx.beam(child)
-			actions.capture(selectedCharge)
-		end)
-	end
-	local function watch(container: Instance)
-		container.ChildAdded:Connect(hookTool)
-		for _, child in container:GetChildren() do
-			hookTool(child)
-		end
-	end
-	local function onCharacter(character: Model)
-		watch(character)
-		local backpack = player:WaitForChild("Backpack", 10)
-		if backpack ~= nil then
-			watch(backpack)
-		end
-	end
-	player.CharacterAdded:Connect(onCharacter)
-	if player.Character ~= nil then
-		task.spawn(onCharacter, player.Character)
-	end
+		SettingsPanel.play("anuncio")
+		showToast(
+			`★ Um {tostring(payload.rarityName)} selvagem apareceu em {tostring(payload.biomeName)}: {tostring(
+				payload.name
+			)}! Procure a coluna de luz.`
+		)
+	end)
 
 	-- Prompts do mapa (Incubadora, Loja, Terminal, Ateliê) abrem painéis.
 	ProximityPromptService.PromptTriggered:Connect(function(prompt: ProximityPrompt, who: Player)
@@ -914,6 +898,7 @@ function Hud.mount(remotes: any)
 
 	remotes.battle.OnClientEvent:Connect(function(payload: any)
 		BattleUi.render(payload)
+		PistolClient.onBattle(payload)
 	end)
 
 	-- Rodada 8: animação de chocagem (resultado já sorteado no servidor) e auto-abrir.
@@ -1011,6 +996,8 @@ function Hud.mount(remotes: any)
 			end
 		end
 		renderAll()
+		PistolClient.refresh()
+		ZoneLocks.render(state)
 		relabelInvite()
 		offerOfflineCollect()
 		if type(payload.message) == "string" then

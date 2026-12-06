@@ -34,6 +34,11 @@ local SellRules = require(Shared:WaitForChild("SellRules")) :: any
 local Reroll = require(Shared:WaitForChild("Reroll")) :: any
 local Compliance = require(Shared:WaitForChild("Compliance")) :: any
 local LabUpgrades = require(Shared:WaitForChild("LabUpgrades")) :: any
+local Storage = require(Shared:WaitForChild("Storage")) :: any
+local GunRules = require(Shared:WaitForChild("GunRules")) :: any
+local ZoneGate = require(Shared:WaitForChild("ZoneGate")) :: any
+local Hints = require(Shared:WaitForChild("Hints")) :: any
+local WildRare = require(Shared:WaitForChild("WildRare")) :: any
 
 local Snapshot = {}
 
@@ -327,6 +332,99 @@ local MATERIAL_NAMES: { [string]: string } = {
 	cristal_ancestral = "Cristal Ancestral",
 }
 
+-- Rodada 12: Depósito (linhas leves para o Armazém e a venda).
+function Snapshot.depot(data: any, config: any, now: number): { any }
+	local rows = {}
+	for _, slime in (if type(data.depot) == "table" then data.depot else {}) do
+		local definition = config.slimesById[slime.slimeId]
+		local rarity = if definition ~= nil then config.raritiesById[definition.rarityId] else nil
+		local element = if definition ~= nil then config.elementsById[definition.elementId] else nil
+		local stars = Fusion.starsOf(slime)
+		table.insert(rows, {
+			uid = slime.uid,
+			slimeId = slime.slimeId,
+			displayName = if definition ~= nil then definition.displayName else slime.slimeId,
+			label = Nickname.display(
+				slime,
+				if definition ~= nil then definition.displayName else slime.slimeId
+			),
+			elementId = if definition ~= nil then definition.elementId else "",
+			elementName = if element ~= nil then element.displayName else "",
+			secondaryElementId = if definition ~= nil
+				then definition.secondaryElementId or ""
+				else "",
+			rarityId = if definition ~= nil then definition.rarityId else "",
+			rarityName = if rarity ~= nil then rarity.displayName else "",
+			rarityOrder = if rarity ~= nil then rarity.order else 0,
+			rarityColor = if rarity ~= nil then rarity.color else { 255, 255, 255 },
+			stars = stars,
+			starsText = Snapshot.starsText(stars, Fusion.maxStars(config)),
+			ivAverage = Potential.average(Potential.of(slime)),
+			auraId = if type(slime.auraId) == "string" then slime.auraId else "",
+			favorite = slime.favorite == true,
+			locked = slime.locked == true,
+			inDepot = true,
+			visual = CosmeticRules.visual(slime, data, config),
+			sellPrice = if definition ~= nil then SellRules.price(config, slime) else 0,
+			sellWarn = definition ~= nil and SellRules.needsWarning(config, slime),
+			sellDeny = SellRules.slimeDeny(data, slime, now, nil) or "",
+		})
+	end
+	return rows
+end
+
+-- Rodada 12: espaço (contador da HUD, Armazém, aviso de cheio).
+function Snapshot.storage(data: any, config: any, playerLevel: number): any
+	local used = Storage.used(data)
+	local max = tonumber(data.maxSlots) or 0
+	local nextLevel = nil
+	local current = Storage.levelSlots(config, playerLevel)
+	for level = playerLevel + 1, playerLevel + 20 do
+		if Storage.levelSlots(config, level) > current then
+			nextLevel = level
+			break
+		end
+	end
+	local armazemLevel = LabUpgrades.level(data, "armazem")
+	return {
+		used = used,
+		max = max,
+		state = Storage.fillState(config, used, max),
+		depotUsed = Storage.depotUsed(data),
+		depotMax = Storage.depotMax(config),
+		levelSlots = current,
+		nextLevelSlot = nextLevel,
+		armazemCost = LabUpgrades.cost(config, "armazem", armazemLevel),
+		armazemDeny = LabUpgrades.deny(data, config, "armazem", playerLevel),
+	}
+end
+
+-- Rodada 12: melhorias da pistola (Precisão, Alcance, Aspiração rápida).
+function Snapshot.gun(data: any, config: any, playerLevel: number): any
+	local rows = {}
+	for _, track in GunRules.TRACKS do
+		local rules = config.Gun[track]
+		local level = GunRules.level(data, track)
+		local cost = GunRules.upgradeCost(config, track, level)
+		table.insert(rows, {
+			id = track,
+			displayName = rules.displayName,
+			level = level,
+			maxLevel = rules.maxLevel,
+			cost = cost or 0,
+			levelNeeded = if cost ~= nil
+				then GunRules.upgradeLevelNeeded(config, track, level)
+				else 0,
+			deny = GunRules.upgradeDeny(data, config, track, playerLevel) or "",
+		})
+	end
+	return {
+		range = GunRules.range(config, data),
+		aspireSeconds = GunRules.aspireSeconds(config, data),
+		tracks = rows,
+	}
+end
+
 function Snapshot.tutorial(data: any, config: any): any
 	local choices = {}
 	for _, choice in config.Tutorial.choices do
@@ -346,6 +444,8 @@ function Snapshot.tutorial(data: any, config: any): any
 		firstZoneId = config.Tutorial.firstZoneId,
 		firstZoneName = if zone ~= nil then zone.displayName else "",
 		guideSeconds = config.Tutorial.guideSeconds,
+		-- Rodada 12: dica única (zonas por nível, laboratório quase cheio).
+		hint = Hints.next(data, config),
 	}
 end
 
@@ -381,6 +481,23 @@ function Snapshot.biomes(config: any, luck: number): { any }
 					probability = odd.probability,
 					superRare = odd.superRare,
 				})
+			end
+			-- Rodada 12: Lendário/Mítico do bioma pelo modelo shiny (por nascimento,
+			-- sozinho no bioma e sem sorte extra).
+			local chances = WildRare.chances(config, {})
+			for _, rarityId in WildRare.RARITIES do
+				local pool = WildRare.pool(config, biome, rarityId)
+				local rarity = config.raritiesById[rarityId]
+				for _, slimeId in pool do
+					local slime = config.slimesById[slimeId]
+					table.insert(rows, {
+						displayName = if slime ~= nil then slime.displayName else slimeId,
+						rarityName = rarity.displayName,
+						rarityColor = rarity.color,
+						probability = chances[rarityId] / #pool,
+						superRare = true,
+					})
+				end
 			end
 			local elementNames = {}
 			for _, elementId in biome.elementIds do
@@ -438,6 +555,16 @@ function Snapshot.captureRules(config: any): any
 		premiumAffectsChance = rules.premiumAffectsChance == true,
 		superRareSpawnChance = superRare.spawnChance,
 		superRareCaptureMultiplier = superRare.captureMultiplier,
+		-- Rodada 12: modelo shiny e captura própria do super raro.
+		wildRare = {
+			legendary = config.Hunting.wildRare.chance.Lendario,
+			mythic = config.Hunting.wildRare.chance.Mitico,
+			hiddenMult = config.Hunting.wildRare.hiddenMult,
+			legendaryCapture = (superRare.captureBase or {}).Lendario,
+			mythicCapture = (superRare.captureBase or {}).Mitico,
+			legendaryPity = (superRare.capturePity or {}).Lendario,
+			mythicPity = (superRare.capturePity or {}).Mitico,
+		},
 		stunSeconds = config.Hunting.stunSeconds,
 		throwsPerFight = config.Hunting.throwsPerFight or 1,
 		rarities = rarities,
@@ -1042,6 +1169,12 @@ function Snapshot.build(data: any, config: any, luck: number, _pending: any, ext
 		products = products,
 		items = items,
 		tutorial = Snapshot.tutorial(data, config),
+		-- Rodada 12.
+		depot = Snapshot.depot(data, config, now),
+		storage = Snapshot.storage(data, config, playerLevel),
+		gun = Snapshot.gun(data, config, playerLevel),
+		nextArea = ZoneGate.nextArea(data, config),
+		areas = ZoneGate.rows(data, config),
 		biomes = Snapshot.biomes(config, luck),
 		captureRules = Snapshot.captureRules(config),
 		cosmetics = Snapshot.cosmetics(data, config),

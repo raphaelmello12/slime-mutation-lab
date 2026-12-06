@@ -21,6 +21,7 @@ local CosmeticRules = require(Shared:WaitForChild("CosmeticRules")) :: any
 local Passes = require(Shared:WaitForChild("Passes")) :: any
 local BagRules = require(Shared:WaitForChild("BagRules")) :: any
 local PlayerLevel = require(Shared:WaitForChild("PlayerLevel")) :: any
+local GunRules = require(Shared:WaitForChild("GunRules")) :: any
 
 local GUN_NAME = "Pistola de Vácuo"
 local MAX_UID_LENGTH = 80
@@ -73,7 +74,8 @@ end
 local function buildGun(): Tool
 	local tool = Instance.new("Tool")
 	tool.Name = GUN_NAME
-	tool.ToolTip = "Aspira um slime na luta para um frasco. Gasta uma Carga de Contenção."
+	tool.ToolTip =
+		"Mire e clique no slime para lutar. Atordoado: segure o clique para aspirar (gasta 1 carga)."
 	tool.CanBeDropped = false
 	tool.RequiresHandle = true
 	-- A mão segura o cabo de pistola, embaixo do cano.
@@ -271,9 +273,32 @@ local function displayName(slime: any): string
 	return if definition ~= nil then definition.displayName else "Slime"
 end
 
-local function upgradeGun(player: Player)
+local GUN_DENIAL: { [string]: string } = {
+	bad_track = "Melhoria desconhecida.",
+	max = "Essa melhoria da pistola já está no máximo.",
+	level = "Essa melhoria da pistola ainda não libera no seu nível.",
+	coins = "Moedas insuficientes para melhorar a pistola.",
+}
+
+-- Rodada 12: `track` "range" (alcance) ou "aspire" (aspiração rápida); sem
+-- `track`, a Precisão de sempre (gunLevel, +chance com teto).
+local function upgradeGun(player: Player, track: any)
 	local data = activeData(player)
 	if data == nil then
+		return
+	end
+	if track ~= nil then
+		local denial = GunRules.upgradeDeny(data, Config, track, PlayerLevel.of(data, Config))
+		if denial ~= nil then
+			Remotes.push(player, GUN_DENIAL[denial] or "Não foi possível melhorar.")
+			return
+		end
+		local cost = GunRules.buyUpgrade(data, Config, track)
+		Economy.spent(player, data, cost, `pistola_{track}`, "Shop")
+		Remotes.push(
+			player,
+			`Pistola: {Config.Gun[track].displayName} nível {GunRules.level(data, track)}.`
+		)
 		return
 	end
 	local level = if type(data.gunLevel) == "number" then data.gunLevel else Config.Gun.startLevel

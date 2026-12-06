@@ -274,6 +274,13 @@ function Remotes.start()
 	-- Rodada 10 (parte 2): telemetria do cliente (loja aberta, erros de script).
 	ensureEvent(folder, "Telemetria")
 	ensureEvent(folder, "LabMelhoria")
+	-- Rodada 12: pistola (luta à distância e aspirar segurando), laboratório
+	-- cheio (aviso com atalhos), dica vista, área nova liberada e raro no bioma.
+	ensureEvent(folder, "Pistola")
+	ensureEvent(folder, "InventarioCheio")
+	ensureEvent(folder, "DicaVista")
+	ensureEvent(folder, "ZonaLiberada")
+	ensureEvent(folder, "RaroNoBioma")
 	-- Só existem no Studio: creditam produto/gamepass sem Robux para testar a loja.
 	for _, name in { "SimulatePurchase", "SimulatePass" } do
 		local simulate = folder:FindFirstChild(name)

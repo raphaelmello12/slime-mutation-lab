@@ -1,9 +1,10 @@
 --!strict
 
 -- Painel da luta (embaixo, no centro). Montado uma vez por luta e só atualizado
--- a cada rodada, para os botões de carga não sumirem no meio do clique.
--- Mostra HP do time e do inimigo, a chance de captura de cada carga AGORA
--- (sobe quando o HP cai; atordoado = máxima) e, nos chefes, as chances de drop.
+-- a cada rodada. Mostra HP do time e do inimigo e, nos chefes, as chances de drop.
+-- Rodada 12: os botões grandes de captura saíram. A captura é com a pistola
+-- (client/PistolClient): seletor de carga na HUD da pistola (1-4) e segurar o
+-- clique no slime atordoado.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
@@ -26,7 +27,6 @@ local status: TextLabel? = nil
 local note: TextLabel? = nil
 local enemyBar: Bar? = nil
 local teamBars: { [string]: Bar } = {}
-local chargeButtons: { [string]: TextButton } = {}
 local dropsLabel: TextLabel? = nil
 local helpLabel: TextLabel? = nil
 local actionsRef: any = nil
@@ -212,7 +212,6 @@ local function build(payload: any)
 	local frame = root :: Frame
 	Ui.clear(frame)
 	teamBars = {}
-	chargeButtons = {}
 	currentId = payload.id
 
 	local head = Ui.label(frame, "", 17)
@@ -244,17 +243,6 @@ local function build(payload: any)
 		local help = Ui.paragraph(frame, "", 12, Ui.COLORS.muted)
 		help.LayoutOrder = 6
 		helpLabel = help
-		local row = Ui.row(frame, 7, 44)
-		local rows = payload.captureRows or {}
-		local buttonWidth = UDim2.new(1 / math.max(#rows, 1), -6, 1, 0)
-		for _, chance in rows do
-			local chargeId = tostring(chance.chargeId)
-			local button = Ui.button(row, "", "normal", buttonWidth, function()
-				actionsRef.capture(chargeId)
-			end)
-			button.TextSize = 13
-			chargeButtons[chargeId] = button
-		end
 	else
 		local drops = Ui.paragraph(frame, "", 12, Ui.COLORS.muted)
 		drops.LayoutOrder = 6
@@ -302,8 +290,9 @@ local function update(payload: any)
 	lastStatus = payload.status
 	if payload.status == "stunned" then
 		local left = math.ceil(tonumber(payload.stunnedLeft) or 0);
-		(status :: TextLabel).Text =
-			`ATORDOADO! Aspire agora: chance máxima. Ele acorda e foge em {left} s.`
+		(status :: TextLabel).Text = if payload.aspiring == true
+			then `ASPIRANDO... não solte! Ele acorda e foge em {left} s.`
+			else `ATORDOADO! Segure o clique nele para aspirar. Ele acorda e foge em {left} s.`
 	else
 		local poder =
 			`Poder {tostring(view.poderPlayer or 0)} contra {tostring(view.poderEnemy or 0)}`
@@ -334,33 +323,22 @@ local function update(payload: any)
 
 	if payload.kind == "wild" then
 		local selected = actionsRef.getSelectedCharge()
+		local selectedText = ""
 		for _, chance in payload.captureRows or {} do
-			local button = chargeButtons[tostring(chance.chargeId)]
-			if button ~= nil then
-				local owned = tonumber(chance.owned) or 0
-				local text = `{shortCharge(tostring(chance.displayName))} {Ui.formatPercent(
+			if tostring(chance.chargeId) == selected then
+				selectedText = `{shortCharge(tostring(chance.displayName))}: {Ui.formatPercent(
 					tonumber(chance.chance) or 0
-				)} (x{owned})`
-				if type(chance.auraName) == "string" and chance.auraName ~= "" then
-					text ..= ` + aura {chance.auraName}`
-				end
-				button.Text = text
-				local color = Ui.COLORS.panelAlt
-				if owned <= 0 or (tonumber(payload.throwsLeft) or 1) <= 0 then
-					color = Ui.COLORS.disabled
-				elseif tostring(chance.chargeId) == selected then
-					color = Ui.COLORS.accentDark
-				end
-				button.BackgroundColor3 = color
+				)} (você tem {tonumber(chance.owned) or 0}). `
 			end
 		end
 		local pity = tonumber(payload.pityLeft) or 0
 		local throwsLeft = tonumber(payload.throwsLeft) or 0
-		local help = "Chance de captura AGORA por carga (clique com a Pistola de Vácuo ou numa carga). "
-			.. "Quanto menos HP, maior a chance; derrotado (atordoado) é a maior. "
-			.. "Cargas premium (Robux): ~1,9x de chance e aura garantida. "
-			.. `Arremessos nesta luta: {throwsLeft}/{tonumber(payload.throwsPerFight) or 1} `
-			.. "(se falhar, ele rompe o feixe e foge; a carga é gasta)."
+		local help = if payload.status == "stunned"
+			then "Segure o clique (ou o toque) no slime com a pistola para aspirar. Soltar cancela sem gastar a carga. "
+			else "Vença a luta: quando ele cair atordoado, segure o clique nele com a pistola para aspirar. "
+		help ..= selectedText .. "Troque a carga na HUD da pistola (teclas 1-4). " .. `Arremessos nesta luta: {throwsLeft}/{tonumber(
+			payload.throwsPerFight
+		) or 1} ` .. "(se falhar, ele rompe o feixe e foge; a carga é gasta)."
 		if pity > 0 then
 			help ..= ` Captura garantida em até {pity} tentativas.`
 		end
