@@ -42,7 +42,8 @@ local Charges: { ChargeDef } = {
 		displayName = "Carga de Contenção Super",
 		multiplier = 1.9,
 		auraId = "Brilho",
-		softCost = 0,
+		-- Rodada 10 (5c + regra de ouro): também à venda por moedas (nv 12), caro.
+		softCost = 2500,
 		devProductId = 0,
 		premium = true,
 	},
@@ -51,7 +52,8 @@ local Charges: { ChargeDef } = {
 		displayName = "Carga de Contenção Mestra",
 		multiplier = 2.5,
 		auraId = "Prisma",
-		softCost = 0,
+		-- Rodada 10: à venda por moedas a partir do nv 25.
+		softCost = 15000,
 		devProductId = 0,
 		premium = true,
 	},

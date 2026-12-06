@@ -11,6 +11,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config")) :: any
 local Constants = require(Shared:WaitForChild("Constants")) :: any
 local Income = require(Shared:WaitForChild("Income")) :: any
+local AfkFarm = require(Shared:WaitForChild("AfkFarm")) :: any
 
 local IncomeService = {}
 
@@ -20,6 +21,8 @@ local function tick(player: Player, profile: any)
 	-- Rodada 6: Moedas x2 e VIP multiplicam a renda.
 	local rate = Income.shelfPerSecond(data, Config, EventService.flaskMult())
 		* Economy.multiplier(player, data)
+		-- Rodada 10: farm ligada = parado, frascos a 25%.
+		* AfkFarm.flaskFactor(data, Config)
 	local whole, remainder =
 		Income.grant(data.coinRemainder or 0, rate, Constants.INCOME_TICK_SECONDS)
 	data.coinRemainder = remainder

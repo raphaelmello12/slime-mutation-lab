@@ -3,6 +3,18 @@
 -- Renda passiva. Se o slime tiver várias mutações salvas, só a de maior rank conta.
 -- Rodada 7: slime não tem nível no v1 (as estrelas entram na renda da prateleira).
 
+local function loadSibling(name: string): any
+	local ok, className = pcall(function()
+		return script.ClassName
+	end)
+	if ok and className == "ModuleScript" then
+		return require(script.Parent[name])
+	end
+	return (require :: any)("./" .. name)
+end
+
+local LabUpgrades = loadSibling("LabUpgrades")
+
 local Income = {}
 
 function Income.mutationMultiplier(
@@ -119,7 +131,8 @@ function Income.shelfPerSecond(data: any, config: any, multiplier: number?): num
 			total += Income.flaskPerMinute(slime, config)
 		end
 	end
-	return total / 60 * (multiplier or 1)
+	-- Rodada 10: Destilador de Frascos (melhoria do laboratório).
+	return total / 60 * (multiplier or 1) * LabUpgrades.flaskMult(data, config)
 end
 
 -- Renda offline dos frascos: (moedas inteiras, resto) para `elapsed` segundos.

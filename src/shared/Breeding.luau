@@ -18,6 +18,7 @@ local function loadSibling(name: string): any
 end
 
 local Index = loadSibling("Index")
+local LabUpgrades = loadSibling("LabUpgrades")
 local Potential = loadSibling("Potential")
 
 local Breeding = {}
@@ -435,6 +436,8 @@ function Breeding.start(
 ): (any, any)
 	local inputs = Breeding.describeUids(data, config, uids) :: { any }
 	local plan = Breeding.planFor(config, inputs)
+	-- Rodada 10: Incubadora Rápida (melhoria do laboratório).
+	plan.seconds = math.max(math.floor(plan.seconds * LabUpgrades.incubatorMult(data, config)), 1)
 	local consumed = {}
 	for _, uid in uids do
 		table.insert(consumed, takeSlime(data, uid))

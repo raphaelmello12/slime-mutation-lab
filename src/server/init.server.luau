@@ -72,6 +72,7 @@ local AnnounceService = require(script.Services.AnnounceService)
 local ZoneGuard = require(script.Services.ZoneGuard)
 local EngagementService = require(script.Services.EngagementService)
 local FarmService = require(script.Services.FarmService)
+local UpgradeService = require(script.Services.UpgradeService)
 local Remotes = require(script.Remotes)
 
 Remotes.start()
@@ -119,6 +120,7 @@ ZoneGuard.start()
 -- Rodada 10: convite/Premium/favorito/notificações e Modo Laboratório (farm AFK).
 EngagementService.start()
 FarmService.start()
+UpgradeService.start()
 StudioDebug.start()
 
 DataService.onPlayerReady(function(player)

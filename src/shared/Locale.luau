@@ -71,6 +71,8 @@ local STRINGS: { [string]: { pt: string, en: string } } = {
 	["panel.reroll"] = { pt = "Reroll de Elemento", en = "Element Reroll" },
 	-- Rodada 10.
 	["panel.farm"] = { pt = "Estação de Farm", en = "Farm Station" },
+	["panel.upgrades"] = { pt = "Melhorias do Laboratório", en = "Lab Upgrades" },
+	["menu.upgrades"] = { pt = "Melhorias", en = "Upgrades" },
 	["invite.button"] = { pt = "👥 Convidar", en = "👥 Invite" },
 	["settings.notifications"] = { pt = "Avisos fora do jogo", en = "Out-of-game notifications" },
 	["settings.notificationsHint"] = {

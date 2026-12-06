@@ -15,8 +15,10 @@ local Flasks = {
 		Incomum = 5,
 		Raro = 12,
 		Epico = 30,
-		Lendario = 90,
-		Mitico = 360,
+		-- Rodada 10 (5c): Lendário 90→55 e Mítico 360→140. Com a prateleira cheia de
+		-- Míticos 5★ a renda passava de 900 mil/h e o saldo acumulava sem uso.
+		Lendario = 55,
+		Mitico = 140,
 	} :: { [string]: number },
 	starBonus = 0.25,
 	offlineFactor = 0.1,

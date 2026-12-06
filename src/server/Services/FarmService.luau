@@ -84,6 +84,7 @@ local function view(player: Player, data: any): any
 		secondsLeftToday = AfkFarm.secondsLeftToday(data, Config, now),
 		maxHoursPerDay = rules.maxHoursPerDay,
 		radius = rules.radius,
+		flaskFactor = rules.flaskFactor or 1,
 		rejoinAfterIdleSeconds = rules.rejoinAfterIdleSeconds,
 		warnIdleSeconds = rules.warnIdleSeconds,
 	}

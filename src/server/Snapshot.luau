@@ -33,8 +33,50 @@ local EggRules = require(Shared:WaitForChild("EggRules")) :: any
 local SellRules = require(Shared:WaitForChild("SellRules")) :: any
 local Reroll = require(Shared:WaitForChild("Reroll")) :: any
 local Compliance = require(Shared:WaitForChild("Compliance")) :: any
+local LabUpgrades = require(Shared:WaitForChild("LabUpgrades")) :: any
 
 local Snapshot = {}
+
+-- Rodada 10 (5c): melhorias do laboratório e Tônico de Sorte.
+function Snapshot.labUpgrades(data: any, config: any, now: number): any
+	local rules = config.LabUpgrades
+	if type(rules) ~= "table" then
+		return nil
+	end
+	local playerLevel = PlayerLevel.of(data, config)
+	local rows = {}
+	for _, upgrade in rules.upgrades do
+		local level = LabUpgrades.level(data, upgrade.id)
+		local total = upgrade.effectPerLevel * level
+		local effectText = if upgrade.id == "armazem"
+			then `+{total} espaços`
+			elseif upgrade.id == "incubadora" then `-{math.floor(total * 100 + 0.5)}% no tempo`
+			else `+{(string.format("%.1f", total * 100):gsub("%.0$", ""):gsub("%.", ","))}%`
+		table.insert(rows, {
+			id = upgrade.id,
+			displayName = upgrade.displayName,
+			description = upgrade.description,
+			level = level,
+			maxLevel = upgrade.maxLevel,
+			cost = LabUpgrades.cost(config, upgrade.id, level),
+			requiredLevel = LabUpgrades.requiredLevel(config, upgrade.id, level + 1),
+			effectText = effectText,
+		})
+	end
+	local tonic = rules.tonic
+	return {
+		upgrades = rows,
+		tonic = if tonic ~= nil
+			then {
+				displayName = tonic.displayName,
+				description = tonic.description,
+				cost = LabUpgrades.tonicCost(config, playerLevel),
+				minLevel = tonic.minLevel,
+				seconds = LabUpgrades.tonicSeconds(data, now),
+			}
+			else nil,
+	}
+end
 
 -- Rodada 6: Potencial (IV) de um slime: nota, IV e valor efetivo de cada atributo
 -- e o custo do próximo treino com moedas.
@@ -967,7 +1009,12 @@ function Snapshot.build(data: any, config: any, luck: number, _pending: any, ext
 		luckBoostSeconds = extra.luckBoostSeconds or 0,
 		isStudio = extra.isStudio == true,
 		incomePerSecond = Income.shelfPerSecond(data, config, extraEarly.flaskMult or 1)
-			* (extra.coinMult or Passes.coinMultiplier(data, config)),
+			* (extra.coinMult or Passes.coinMultiplier(data, config))
+			* (
+				if type(data.afkFarm) == "table" and data.afkFarm.active == true
+					then ((config.Engagement or {}).afk or {}).flaskFactor or 1
+					else 1
+			),
 		inventory = inventory,
 		team = teamUids,
 		teamExplicit = #explicitTeam > 0,
@@ -1033,6 +1080,7 @@ function Snapshot.build(data: any, config: any, luck: number, _pending: any, ext
 		friendsInServer = extra.friendsInServer or 0,
 		premium = extra.premium == true,
 		farm = extra.farm,
+		labUpgrades = Snapshot.labUpgrades(data, config, now),
 		engagement = {
 			favoritePrompted = data.favoritePrompted == true,
 			notifyPrompted = data.notifyPrompted == true,

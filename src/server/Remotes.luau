@@ -19,6 +19,7 @@ local CosmeticRules = require(Shared:WaitForChild("CosmeticRules")) :: any
 local Passes = require(Shared:WaitForChild("Passes")) :: any
 local Rewards = require(Shared:WaitForChild("Rewards")) :: any
 local CoinBonus = require(Shared:WaitForChild("CoinBonus")) :: any
+local AfkFarm = require(Shared:WaitForChild("AfkFarm")) :: any
 
 local Remotes = {}
 
@@ -203,7 +204,8 @@ function Remotes.pushCoins(player: Player)
 		coinsOnly = true,
 		coins = data.coins,
 		incomePerSecond = Income.shelfPerSecond(data, Config, EventService.flaskMult())
-			* coinMult(player, data),
+			* coinMult(player, data)
+			* AfkFarm.flaskFactor(data, Config),
 		luckBoostSeconds = Luck.boostSeconds(player),
 	})
 end
@@ -269,6 +271,7 @@ function Remotes.start()
 	ensureEvent(folder, "Engajamento")
 	ensureEvent(folder, "FarmAction")
 	ensureEvent(folder, "CapturaFx")
+	ensureEvent(folder, "LabMelhoria")
 	-- Só existem no Studio: creditam produto/gamepass sem Robux para testar a loja.
 	for _, name in { "SimulatePurchase", "SimulatePass" } do
 		local simulate = folder:FindFirstChild(name)

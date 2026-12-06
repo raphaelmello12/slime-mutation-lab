@@ -77,6 +77,10 @@ local Engagement = {
 		warnIdleSeconds = 15 * 60,
 		-- Teto de horas que a farm rende por dia (dia UTC). Depois disso fica em 0.
 		maxHoursPerDay = 8,
+		-- Com a farm ligada (jogador parado) os frascos da prateleira rendem só esta
+		-- fração. Sem isso, parado rendia quase o mesmo que caçar (os frascos são a
+		-- maior fonte do jogo). Offline continua 10% (Config/Flasks).
+		flaskFactor = 0.25,
 	},
 }
 

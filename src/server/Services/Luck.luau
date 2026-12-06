@@ -13,6 +13,7 @@ local Constants = require(Shared:WaitForChild("Constants")) :: any
 local Boosts = require(Shared:WaitForChild("Boosts")) :: any
 local Config = require(Shared:WaitForChild("Config")) :: any
 local Passes = require(Shared:WaitForChild("Passes")) :: any
+local LabUpgrades = require(Shared:WaitForChild("LabUpgrades")) :: any
 
 local Luck = {}
 
@@ -67,7 +68,12 @@ function Luck.multiplier(player: Player): number
 	if data.groupMember == true and group ~= nil and (group.luckBonus or 0) > 0 then
 		base += group.luckBonus
 	end
-	return base * Passes.luckMultiplier(data, Config) * Luck.serverMultiplier()
+	-- Rodada 10: Tônico de Sorte (moedas) soma; teto combinado de todas as fontes.
+	base += LabUpgrades.tonicBonus(data, Config, os.time())
+	return LabUpgrades.capLuck(
+		Config,
+		base * Passes.luckMultiplier(data, Config) * Luck.serverMultiplier()
+	)
 end
 
 return Luck

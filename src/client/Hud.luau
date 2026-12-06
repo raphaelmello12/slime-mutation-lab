@@ -47,6 +47,7 @@ local SellPanel = require(script.Parent:WaitForChild("SellPanel")) :: any
 local RerollPanel = require(script.Parent:WaitForChild("RerollPanel")) :: any
 local AnnounceUi = require(script.Parent:WaitForChild("AnnounceUi")) :: any
 local FarmPanel = require(script.Parent:WaitForChild("FarmPanel")) :: any
+local UpgradePanel = require(script.Parent:WaitForChild("UpgradePanel")) :: any
 local EngagementClient = require(script.Parent:WaitForChild("EngagementClient")) :: any
 local Locale = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Locale")) :: any
 
@@ -83,12 +84,14 @@ local PANELS: { [string]: { title: string, menu: string, module: any } } = {
 	reroll = { title = "panel.reroll", menu = "panel.reroll", module = RerollPanel },
 	-- Rodada 10: Estação de Farm (abre pelo prompt no laboratório).
 	farm = { title = "panel.farm", menu = "panel.farm", module = FarmPanel },
+	melhorias = { title = "panel.upgrades", menu = "menu.upgrades", module = UpgradePanel },
 }
 local MENU_ORDER = {
 	"natal",
 	"missoes",
 	"laboratorio",
 	"armazem",
+	"melhorias",
 	"ovos",
 	"loja",
 	"mutacao",
@@ -782,6 +785,11 @@ function Hud.mount(remotes: any)
 		end
 	end
 	actions.invite = EngagementClient.invite
+	actions.labUpgrade = function(action: string, id: string?)
+		if remotes.labMelhoria ~= nil then
+			remotes.labMelhoria:FireServer(action, id)
+		end
+	end
 	actions.setNotifications = EngagementClient.setNotifications
 
 	-- Moedas dos frascos enquanto estava fora: aviso com "Coletar" (uma vez).

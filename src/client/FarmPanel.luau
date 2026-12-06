@@ -28,7 +28,9 @@ function FarmPanel.render(body: Instance, state: any, actions: any)
 	)
 	Ui.paragraph(
 		intro,
-		"Rende bem menos que caçar: é para quando você precisa sair do teclado.",
+		`Rende bem menos que caçar: com a farm ligada os frascos rendem {math.floor(
+			(tonumber(farm.flaskFactor) or 1) * 100 + 0.5
+		)}% (parado), mais as moedas da estação. É para quando você precisa sair do teclado.`,
 		13,
 		Ui.COLORS.muted
 	)

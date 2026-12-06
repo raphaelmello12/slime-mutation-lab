@@ -69,6 +69,7 @@ Hud.mount({
 	engajamento = remote("Engajamento"),
 	farmAction = remote("FarmAction"),
 	capturaFx = remote("CapturaFx"),
+	labMelhoria = remote("LabMelhoria"),
 	-- Só existe no Studio (o servidor não cria em jogo publicado).
 	simulate = if simulate ~= nil and simulate:IsA("RemoteEvent") then simulate else nil,
 	simulatePass = if simulatePass ~= nil and simulatePass:IsA("RemoteEvent")

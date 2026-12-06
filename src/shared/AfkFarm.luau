@@ -13,6 +13,18 @@
 -- }
 -- Moedas da sessão ficam no servidor (zera ao sair).
 
+local function loadSibling(name: string): any
+	local ok, className = pcall(function()
+		return script.ClassName
+	end)
+	if ok and className == "ModuleScript" then
+		return require(script.Parent[name])
+	end
+	return (require :: any)("./" .. name)
+end
+
+local LabUpgrades = loadSibling("LabUpgrades")
+
 local AfkFarm = {}
 
 local function rules(config: any): any
@@ -72,6 +84,15 @@ end
 
 function AfkFarm.perMinute(config: any, level: number, minutes: number): number
 	return AfkFarm.basePerMinute(config, level) * AfkFarm.tierMult(config, minutes)
+end
+
+-- Fator dos frascos enquanto a farm está ligada (1 quando desligada).
+function AfkFarm.flaskFactor(data: any, config: any): number
+	local farm = data.afkFarm
+	if type(farm) ~= "table" or farm.active ~= true then
+		return 1
+	end
+	return rules(config).flaskFactor or 1
 end
 
 -- Liga. Se a última batida foi há pouco (reconexão anti-kick), o tempo contínuo segue.
@@ -136,7 +157,11 @@ function AfkFarm.step(
 	end
 	farm.secondsToday += seconds
 	local minutes = AfkFarm.minutesActive(data, now)
-	local amount = AfkFarm.perMinute(config, level, minutes) * seconds / 60 * math.max(num(mult), 0)
+	local amount = AfkFarm.perMinute(config, level, minutes)
+			* LabUpgrades.farmMult(data, config)
+			* seconds
+			/ 60
+			* math.max(num(mult), 0)
 		+ farm.remainder
 	local whole = math.floor(amount)
 	farm.remainder = amount - whole

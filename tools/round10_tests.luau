@@ -3,6 +3,8 @@
 local CoinBonus = require("../src/shared/CoinBonus")
 local AfkFarm = require("../src/shared/AfkFarm")
 local NotifySchedule = require("../src/shared/NotifySchedule")
+local LabUpgrades = require("../src/shared/LabUpgrades")
+local Income = require("../src/shared/Income")
 
 return function(test, eq, close, config)
 	local function withPasses(list: { string }): any
@@ -167,6 +169,144 @@ return function(test, eq, close, config)
 		eq(config.raritiesById.Raro.order, order, "Raro dispara o pedido")
 		if config.raritiesById.Incomum.order >= order then
 			error("Incomum não pode disparar")
+		end
+	end)
+
+	test("r10 melhorias: custo cresce, nível de jogador e máximo", function()
+		for _, upgrade in config.LabUpgrades.upgrades do
+			local previous = 0
+			for level = 0, upgrade.maxLevel - 1 do
+				local cost = LabUpgrades.cost(config, upgrade.id, level) :: number
+				if cost <= previous then
+					error(`{upgrade.id}: custo do nível {level + 1} não cresceu`)
+				end
+				previous = cost
+			end
+			eq(
+				LabUpgrades.cost(config, upgrade.id, upgrade.maxLevel),
+				nil,
+				`{upgrade.id} sem custo no máximo`
+			)
+			eq(
+				LabUpgrades.requiredLevel(config, upgrade.id, 1),
+				upgrade.minLevel,
+				`{upgrade.id} nível mínimo`
+			)
+		end
+		local data: any = { coins = 10 ^ 12, maxSlots = 25 }
+		eq(LabUpgrades.deny(data, config, "nada", 100), "unknown", "desconhecida")
+		eq(LabUpgrades.deny(data, config, "destilador", 1), "level", "nível baixo")
+		eq(LabUpgrades.deny({ coins = 0 }, config, "destilador", 100), "not_enough_coins", "pobre")
+		local before = data.coins
+		local level, cost = LabUpgrades.buy(data, config, "destilador")
+		eq(level, 1, "nível 1")
+		eq(data.coins, before - cost, "desconta")
+		-- Armazém soma espaços.
+		LabUpgrades.buy(data, config, "armazem")
+		eq(data.maxSlots, 30, "+5 espaços")
+		-- Até o máximo e não passa.
+		for _ = 1, 100 do
+			if LabUpgrades.deny(data, config, "destilador", 100) ~= nil then
+				break
+			end
+			LabUpgrades.buy(data, config, "destilador")
+		end
+		local maxLevel = LabUpgrades.def(config, "destilador").maxLevel
+		eq(LabUpgrades.level(data, "destilador"), maxLevel, "parou no máximo")
+		eq(LabUpgrades.deny(data, config, "destilador", 100), "max", "máximo")
+		close(
+			LabUpgrades.flaskMult(data, config),
+			1 + 0.015 * maxLevel,
+			1e-9,
+			"destilador no máximo"
+		)
+	end)
+
+	test(
+		"r10 melhorias: efeitos (frascos, incubadora com piso, farm) e perfil estragado",
+		function()
+			local data: any =
+				{ labUpgrades = { incubadora = 10, estacao_farm = 3, destilador = -4 } }
+			close(LabUpgrades.incubatorMult(data, config), 1 - 0.4, 1e-9, "incubadora -40%")
+			close(LabUpgrades.farmMult(data, config), 1 + 0.24, 1e-9, "farm +24%")
+			close(LabUpgrades.flaskMult(data, config), 1, 1e-9, "nível negativo vira 0")
+			data.labUpgrades.incubadora = 999
+			eq(LabUpgrades.incubatorMult(data, config) >= 0.1, true, "piso de 10% do tempo")
+			data.labUpgrades = "lixo"
+			eq(LabUpgrades.level(data, "destilador"), 0, "tabela inválida")
+			-- O Destilador entra na renda da prateleira.
+			local shelfData: any = {
+				inventory = {
+					{ uid = "a", slimeId = "slime_normal_01", stars = 0, mutations = {} },
+				},
+				shelf = { "a" },
+				labUpgrades = {},
+			}
+			local base = Income.shelfPerSecond(shelfData, config)
+			shelfData.labUpgrades.destilador = 10
+			close(Income.shelfPerSecond(shelfData, config), base * 1.15, 1e-9, "+15% nos frascos")
+		end
+	)
+
+	test("r10 tônico: preço sobe com o nível, soma tempo até 1 h, sorte com teto", function()
+		local tonic = config.LabUpgrades.tonic
+		eq(LabUpgrades.tonicCost(config, 1), tonic.minCost, "preço mínimo")
+		eq(LabUpgrades.tonicCost(config, 20), 150 * 20 + 8 * 400, "nv 20")
+		eq(LabUpgrades.tonicCost(config, 100), 150 * 100 + 8 * 10000, "nv 100")
+		if LabUpgrades.tonicCost(config, 60) <= LabUpgrades.tonicCost(config, 40) then
+			error("preço deveria subir")
+		end
+		local data: any = { coins = 10 ^ 9 }
+		local now = 1000
+		eq(LabUpgrades.tonicDeny(data, config, 1, now), "level", "nível mínimo")
+		for _ = 1, 6 do
+			eq(LabUpgrades.tonicDeny(data, config, 30, now), nil, "pode")
+			LabUpgrades.buyTonic(data, config, 30, now)
+		end
+		eq(LabUpgrades.tonicSeconds(data, now), 3600, "1 h")
+		eq(LabUpgrades.tonicDeny(data, config, 30, now), "cap", "teto de 1 h")
+		eq(LabUpgrades.tonicBonus(data, config, now), tonic.luckBonus, "bônus ativo")
+		eq(LabUpgrades.tonicBonus(data, config, now + 3601), 0, "acabou")
+		eq(LabUpgrades.tonicDeny({ coins = 0 }, config, 30, now), "not_enough_coins", "pobre")
+		-- Teto combinado: x2 passe × x2 servidor × (1 + poção 1 + grupo 0,1 + tônico 0,5).
+		local luck = (1 + 1 + 0.1 + 0.5) * 2 * 2
+		eq(LabUpgrades.capLuck(config, luck), config.LabUpgrades.luckCap, "sorte com teto")
+		eq(LabUpgrades.capLuck(config, 2), 2, "abaixo do teto")
+	end)
+
+	test("r10 regra de ouro: Super e Mestra também por moedas, nível certo", function()
+		local super = config.chargesById.carga_super
+		local mestra = config.chargesById.carga_mestra
+		if super.softCost <= config.chargesById.carga_boa.softCost then
+			error("Super deve custar mais que a Boa")
+		end
+		if mestra.softCost <= super.softCost then
+			error("Mestra deve custar mais que a Super")
+		end
+		local PlayerLevel = require("../src/shared/PlayerLevel")
+		eq(PlayerLevel.chargeLevel(config, "carga_super"), 12, "Super no nv 12")
+		eq(PlayerLevel.chargeLevel(config, "carga_mestra"), 25, "Mestra no nv 25")
+	end)
+
+	test("r10 frascos: farm ligada rende 25%, desligada 100%, valores do ajuste", function()
+		eq(AfkFarm.flaskFactor({}, config), 1, "sem farm")
+		eq(AfkFarm.flaskFactor({ afkFarm = { active = false } }, config), 1, "desligada")
+		eq(AfkFarm.flaskFactor({ afkFarm = { active = true } }, config), 0.25, "ligada")
+		eq(config.Flasks.perMinute.Lendario, 55, "Lendário")
+		eq(config.Flasks.perMinute.Mitico, 140, "Mítico")
+	end)
+
+	test("r10 farm AFK rende bem menos por hora que caçar (nv 20/50/80)", function()
+		-- Caça: derrotas (média do drop de moedas do bioma) + frascos cheios.
+		-- Farm: degrau máximo + frascos a 25%. Mesma prateleira nos dois.
+		for _, level in { 20, 50, 80 } do
+			local shelfPerHour = 10 * config.Flasks.perMinute.Epico * 60
+			local farmPerHour = AfkFarm.perMinute(config, level, 90) * 60
+			local afk = farmPerHour + shelfPerHour * config.Engagement.afk.flaskFactor
+			local active = shelfPerHour + 1500
+			if afk > active * 0.5 then
+				error(`nv {level}: AFK {afk}/h não é bem menor que ativo {active}/h`)
+			end
 		end
 	end)
 end
