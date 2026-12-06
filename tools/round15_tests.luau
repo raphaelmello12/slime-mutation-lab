@@ -4,7 +4,7 @@
 local Capture = require("../src/shared/Capture")
 local StarterOdds = require("./starter_odds")
 
-return function(test, eq, _close, config)
+return function(test, eq, close, config)
 	-- A2: o inicial de Água vencia 32% das lutas sozinho na Clareira e o de
 	-- Elétrico 18%. Com a ajuda leve até a 3ª captura, todo inicial vence >= 60%.
 	test("r15 A2 todo inicial vence >= 60% sozinho na Clareira até a 3ª captura", function()
@@ -38,4 +38,82 @@ return function(test, eq, _close, config)
 		-- A 1ª captura garantida continua só na 1ª.
 		eq(Capture.firstGuaranteed(config, "Comum", true, 1), false, "garantia só na 1ª")
 	end)
+
+	-- B1: o jogador evoluído (Boa + pistola nv 5+, sorte) capturava com ~13
+	-- tentativas no Lendário e ~25 no Mítico. A meta vale para todo perfil.
+	test(
+		"r15 B1 tentativas médias na meta para todo perfil (Básica nv1 até Mestra+sorte)",
+		function()
+			local sr = config.Hunting.superRare
+			eq(sr.capturePity.Lendario >= 35 and sr.capturePity.Mitico >= 60, true, "pity >= 35/60")
+			local function mean(
+				rarityId: string,
+				chargeId: string,
+				luck: number,
+				gun: number
+			): number
+				local p = Capture.chargeChance(config, {
+					rarityId = rarityId,
+					superRare = true,
+					hpFraction = 0,
+					stunned = true,
+				}, chargeId, luck, gun)
+				local pityAt = sr.capturePity[rarityId]
+				local total = 0
+				for k = 0, pityAt - 1 do
+					total += (1 - p) ^ k
+				end
+				return total
+			end
+			local profiles = {
+				{ "carga_basica", 1, 1 },
+				{ "carga_basica", 1, 10 },
+				{ "carga_boa", 1, 5 },
+				{ "carga_boa", 1, 10 },
+				{ "carga_boa", 1.5, 10 },
+				{ "carga_super", 2, 10 },
+				{ "carga_mestra", 8, 10 },
+			}
+			for _, profile in profiles do
+				local label = `{profile[1]} sorte {profile[2]} pistola {profile[3]}`
+				local legend = mean("Lendario", profile[1], profile[2], profile[3])
+				local myth = mean("Mitico", profile[1], profile[2], profile[3])
+				eq(legend >= 15 and legend <= 25, true, `Lendário {label}: {legend}`)
+				eq(myth >= 30 and myth <= 45, true, `Mítico {label}: {myth}`)
+			end
+			-- Carga melhor ainda ajuda (nunca piora) e o bônus nunca passa do teto.
+			eq(
+				mean("Lendario", "carga_boa", 1, 1) < mean("Lendario", "carga_basica", 1, 1),
+				true,
+				"Boa ajuda"
+			)
+			close(Capture.superBonus(config.Hunting, 100), sr.maxBonus, 1e-9, "teto")
+			eq(Capture.superBonus(config.Hunting, 0.5), 0.5, "bônus < 1 passa")
+			eq(
+				Capture.superBonus(config.Hunting, 0 / 0)
+					~= Capture.superBonus(config.Hunting, 0 / 0),
+				true,
+				"NaN não vira bônus"
+			)
+			-- Selvagem normal continua com a fórmula de sempre (sorte cheia).
+			local normal = Capture.chargeChance(config, {
+				rarityId = "Comum",
+				superRare = false,
+				hpFraction = 0,
+				stunned = true,
+			}, "carga_basica", 2, 1)
+			local base = Capture.chargeChance(config, {
+				rarityId = "Comum",
+				superRare = false,
+				hpFraction = 0,
+				stunned = true,
+			}, "carga_basica", 1, 1)
+			close(
+				normal,
+				math.min(base * 2, config.Combat.capture.chanceCap),
+				1e-9,
+				"normal sem amortecer"
+			)
+		end
+	)
 end

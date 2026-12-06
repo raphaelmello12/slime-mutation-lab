@@ -130,8 +130,14 @@ local Hunting = {
 		-- Rodada 14 (raros aparecem mais, captura mais difícil): 7%/3,5% com pity
 		-- 6/8 → 4%/2% com pity 35/60. Com a Básica: ~19 tentativas em média no
 		-- Lendário e ~35 no Mítico (Boa: ~16 e ~30). O raro não foge ao falhar.
-		captureBase = { Lendario = 0.04, Mitico = 0.02 },
-		capturePity = { Lendario = 35, Mitico = 60 },
+		-- Rodada 15 (B1): a média fica na meta para TODO perfil (Básica nv 1 até
+		-- Mestra + pistola nv 10 + sorte): 3,2%/1,6% com pity 45/75 e bônus de
+		-- carga × sorte × pistola amortecidos (raiz, teto ×1,8). Tentativas em
+		-- média: Lendário ~24 (Básica nv 1) a ~16 (bônus no teto); Mítico ~44 a ~31.
+		captureBase = { Lendario = 0.032, Mitico = 0.016 },
+		capturePity = { Lendario = 45, Mitico = 75 },
+		bonusExponent = 0.5,
+		maxBonus = 1.8,
 		-- Raridades que só aparecem soltas como super raro (chances na loja).
 		wildRarities = { "Lendario", "Mitico" },
 		-- O super raro nasce com a dificuldade do bioma + isto (não é nível de slime).

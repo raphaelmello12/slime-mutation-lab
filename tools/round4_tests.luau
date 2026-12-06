@@ -382,12 +382,13 @@ return function(test, eq, close, config)
 		local superRare = Capture.baseFor(config.raritiesById.Lendario, true, config.Hunting)
 		-- Rodada 12: base própria do super raro (era 0,7% × 0,45 ≈ 0,3%).
 		-- Rodada 14: 7%/3,5% → 4%/2% (raros aparecem mais, captura mais difícil).
-		close(superRare, 0.04, 1e-6, "super raro lendário 4% (rodada 14)")
+		-- Rodada 15 (B1): 4%/2% → 3,2%/1,6% com bônus amortecidos (round15_tests).
+		close(superRare, 0.032, 1e-6, "super raro lendário 3,2% (rodada 15)")
 		close(
 			Capture.baseFor(config.raritiesById.Mitico, true, config.Hunting),
-			0.02,
+			0.016,
 			1e-6,
-			"super raro mítico 2% (rodada 14)"
+			"super raro mítico 1,6% (rodada 15)"
 		)
 		eq(config.Hunting.throwsPerFight, 1, "1 arremesso por luta")
 	end)

@@ -43,6 +43,21 @@ function Capture.chargeFactor(charge: any, rules: any): number
 	return number(charge.multiplier, 1)
 end
 
+-- Rodada 15 (B1): no super raro (Lendário/Mítico selvagem) os bônus de carga ×
+-- sorte × pistola entram amortecidos: bônus^bonusExponent, no máximo maxBonus
+-- (Hunting.superRare). Sem isso o jogador evoluído (Boa + pistola nv 10, sorte)
+-- capturava com ~13 tentativas no Lendário e ~25 no Mítico, abaixo da meta
+-- (15-25 e 30-45). Bônus <= 1 passa sem mudança.
+function Capture.superBonus(hunting: any, bonus: number): number
+	local rules = if type(hunting) == "table" then hunting.superRare else nil
+	if type(rules) ~= "table" or not (bonus > 1) then
+		return bonus
+	end
+	local exponent = number(rules.bonusExponent, 1)
+	local cap = number(rules.maxBonus, math.huge)
+	return math.min(bonus ^ exponent, math.max(1, cap))
+end
+
 -- Base da raridade, reduzida se o selvagem é um super raro.
 function Capture.baseFor(rarity: any, superRare: boolean, hunting: any): number
 	local base = number(rarity.captureBase, 0)
@@ -207,9 +222,14 @@ function Capture.oddsText(config: any, chargeId: string): string
 	-- Rodada 12: Lendário e Mítico selvagens só aparecem como super raro.
 	local superOnly = (config.Hunting.superRare or {}).wildRarities or {}
 	for _, rarity in config.Rarities do
+		local isSuper = table.find(superOnly, rarity.id) ~= nil
+		local factor = Capture.chargeFactor(charge, rules)
+		if isSuper then
+			factor = Capture.superBonus(config.Hunting, factor)
+		end
 		local chance = Capture.chance(
-			Capture.baseFor(rarity, table.find(superOnly, rarity.id) ~= nil, config.Hunting),
-			Capture.chargeFactor(charge, rules),
+			Capture.baseFor(rarity, isSuper, config.Hunting),
+			factor,
 			0,
 			true,
 			1,
@@ -242,9 +262,24 @@ function Capture.chargeChance(
 		return 0
 	end
 	local rules = config.Combat.capture
+	local factor = Capture.chargeFactor(charge, rules)
+	if target.superRare == true then
+		-- Rodada 15 (B1): carga × sorte × pistola amortecidos no super raro.
+		local bonus = factor * number(luck, 1) * Capture.gunFactor(gunLevel, config.Gun)
+		return Capture.chance(
+			Capture.baseFor(rarity, true, config.Hunting),
+			Capture.superBonus(config.Hunting, bonus),
+			target.hpFraction,
+			target.stunned,
+			1,
+			1,
+			rules,
+			config.Gun
+		)
+	end
 	return Capture.chance(
 		Capture.baseFor(rarity, target.superRare, config.Hunting),
-		Capture.chargeFactor(charge, rules),
+		factor,
 		target.hpFraction,
 		target.stunned,
 		luck,

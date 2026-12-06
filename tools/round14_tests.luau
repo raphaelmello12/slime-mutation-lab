@@ -32,11 +32,12 @@ return function(test, eq, close, config)
 	local rules = config.Hunting.wildRare
 	local sr = config.Hunting.superRare
 
-	test("r14 captura mais difícil: base 4%/2%, pity >= 30/50", function()
-		close(sr.captureBase.Lendario, 0.04, 1e-9, "base lendário")
-		close(sr.captureBase.Mitico, 0.02, 1e-9, "base mítico")
-		eq(sr.capturePity.Lendario >= 30, true, "pity lendário >= 30")
-		eq(sr.capturePity.Mitico >= 50, true, "pity mítico >= 50")
+	-- Rodada 15 (B1): base 3,2%/1,6% com pity 45/75 e bônus amortecidos.
+	test("r14 captura mais difícil: base <= 4%/2%, pity >= 35/60", function()
+		eq(sr.captureBase.Lendario <= 0.04, true, "base lendário")
+		eq(sr.captureBase.Mitico <= 0.02, true, "base mítico")
+		eq(sr.capturePity.Lendario >= 35, true, "pity lendário >= 35")
+		eq(sr.capturePity.Mitico >= 60, true, "pity mítico >= 60")
 		eq(Capture.pityAt(config, "Lendario", true), sr.capturePity.Lendario, "pityAt lendário")
 		eq(Capture.pityAt(config, "Mitico", true), sr.capturePity.Mitico, "pityAt mítico")
 	end)
