@@ -103,6 +103,36 @@ export type Target = {
 	stunned: boolean,
 }
 
+-- Rodada 9 (auditoria, conformidade): chances de captura com uma carga, por
+-- raridade, para mostrar ANTES de comprar um pacote de cargas com Robux.
+-- Selvagem atordoado, pistola nv 1, sorte 1, sem pity (o caso padrão).
+function Capture.oddsText(config: any, chargeId: string): string
+	local charge = config.chargesById[chargeId]
+	if charge == nil then
+		return ""
+	end
+	local rules = config.Combat.capture
+	local parts = {}
+	for _, rarity in config.Rarities do
+		local chance = Capture.chance(
+			Capture.baseFor(rarity, false, config.Hunting),
+			Capture.chargeFactor(charge, rules),
+			0,
+			true,
+			1,
+			1,
+			rules,
+			config.Gun
+		)
+		local percent = math.floor(chance * 1000 + 0.5) / 10
+		table.insert(parts, `{rarity.displayName} {percent}%`)
+	end
+	return `Chance de captura por arremesso com {charge.displayName} (selvagem atordoado, pistola nv 1): {table.concat(
+		parts,
+		" · "
+	)}.`
+end
+
 -- Uma linha por carga, com a chance que o jogador vê agora (já com pity).
 -- `owned` é o mapa chargeId → quantidade do perfil.
 function Capture.rows(

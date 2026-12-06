@@ -540,10 +540,17 @@ function BattleService.fightWild(player: Player, wild: any)
 	if data == nil then
 		return
 	end
+	-- Rodada 9 (auditoria S16): o selvagem é de quem chegou primeiro; trava antes
+	-- de qualquer coisa que possa ceder a thread.
+	if wild.busy or wild.model.Parent == nil then
+		Remotes.push(player, "Esse slime já está em luta com outro jogador.")
+		return
+	end
 	local encounter = Config.encountersById[wild.encounterId]
 	if levelDenial(player, data, encounter.zoneId) then
 		return
 	end
+	WorldService.engageWild(wild, player.DisplayName)
 	local seed = Random.new():NextInteger(1, 2147483646)
 	local enemy = Battle.wildFighter(wild.slimeId, wild.difficulty, Config)
 	local sim = Battle.newSim(partyOf(data), { enemy }, seed, Config)
@@ -555,7 +562,6 @@ function BattleService.fightWild(player: Player, wild: any)
 	session.difficulty = wild.difficulty
 	sessions[player] = session
 	Progress.record(player, "battle_start", { kind = "wild" })
-	WorldService.engageWild(wild, player.DisplayName)
 	player:SetAttribute("AlvoLuta", wild.body.Position)
 	local prefix = if wild.superRare then "SUPER RARO! " else ""
 	Remotes.push(

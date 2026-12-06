@@ -49,6 +49,7 @@ local DevProducts: { DevProductDef } = {
 	{
 		id = "pacote_cargas_super",
 		displayName = "Pacote de Cargas Super",
+		robuxLabel = 99,
 		productId = 0,
 		grants = { { chargeId = "carga_super", amount = 5 } },
 		luckBonus = 0,
@@ -57,6 +58,7 @@ local DevProducts: { DevProductDef } = {
 	{
 		id = "pacote_cargas_mestras",
 		displayName = "Pacote de Cargas Mestras",
+		robuxLabel = 149,
 		productId = 0,
 		grants = { { chargeId = "carga_mestra", amount = 3 } },
 		luckBonus = 0,
@@ -65,6 +67,7 @@ local DevProducts: { DevProductDef } = {
 	{
 		id = "pocao_sorte",
 		displayName = "Poção de sorte",
+		robuxLabel = 49,
 		productId = 0,
 		grants = {},
 		luckBonus = 1,
@@ -74,6 +77,7 @@ local DevProducts: { DevProductDef } = {
 	{
 		id = "cosm_coroa_dourada",
 		displayName = "Coroa Dourada",
+		robuxLabel = 99,
 		productId = 0,
 		grants = {},
 		luckBonus = 0,
@@ -83,6 +87,7 @@ local DevProducts: { DevProductDef } = {
 	{
 		id = "cosm_chapeu_mago",
 		displayName = "Chapéu de Mago",
+		robuxLabel = 79,
 		productId = 0,
 		grants = {},
 		luckBonus = 0,
@@ -92,6 +97,7 @@ local DevProducts: { DevProductDef } = {
 	{
 		id = "cosm_oculos_estrela",
 		displayName = "Óculos Estrela",
+		robuxLabel = 59,
 		productId = 0,
 		grants = {},
 		luckBonus = 0,
@@ -101,6 +107,7 @@ local DevProducts: { DevProductDef } = {
 	{
 		id = "cosm_asas_anjo",
 		displayName = "Asas de Anjo",
+		robuxLabel = 149,
 		productId = 0,
 		grants = {},
 		luckBonus = 0,
@@ -110,6 +117,7 @@ local DevProducts: { DevProductDef } = {
 	{
 		id = "cosm_rastro_arcoiris",
 		displayName = "Rastro Arco-íris",
+		robuxLabel = 129,
 		productId = 0,
 		grants = {},
 		luckBonus = 0,
@@ -119,6 +127,7 @@ local DevProducts: { DevProductDef } = {
 	{
 		id = "pacote_realeza",
 		displayName = "Pacote Realeza (cosméticos)",
+		robuxLabel = 299,
 		productId = 0,
 		grants = {},
 		luckBonus = 0,
@@ -130,6 +139,7 @@ local DevProducts: { DevProductDef } = {
 	{
 		id = "fusao_robux_p",
 		displayName = "Fusão P (até 2.500 moedas)",
+		robuxLabel = 25,
 		productId = 0,
 		grants = {},
 		luckBonus = 0,
@@ -139,6 +149,7 @@ local DevProducts: { DevProductDef } = {
 	{
 		id = "fusao_robux_m",
 		displayName = "Fusão M (até 6.000 moedas)",
+		robuxLabel = 49,
 		productId = 0,
 		grants = {},
 		luckBonus = 0,
@@ -148,6 +159,7 @@ local DevProducts: { DevProductDef } = {
 	{
 		id = "fusao_robux_g",
 		displayName = "Fusão G (até 15.000 moedas)",
+		robuxLabel = 99,
 		productId = 0,
 		grants = {},
 		luckBonus = 0,
@@ -157,6 +169,7 @@ local DevProducts: { DevProductDef } = {
 	{
 		id = "fusao_robux_xg",
 		displayName = "Fusão XG (até 60.000 moedas)",
+		robuxLabel = 199,
 		productId = 0,
 		grants = {},
 		luckBonus = 0,
@@ -166,6 +179,7 @@ local DevProducts: { DevProductDef } = {
 	{
 		id = "fusao_robux_xxg",
 		displayName = "Fusão XXG (até 200.000 moedas)",
+		robuxLabel = 399,
 		productId = 0,
 		grants = {},
 		luckBonus = 0,
@@ -178,6 +192,7 @@ local DevProducts: { DevProductDef } = {
 	{
 		id = "pular_incubadora",
 		displayName = "Pular incubadora",
+		robuxLabel = 49,
 		productId = 0,
 		grants = {},
 		luckBonus = 0,

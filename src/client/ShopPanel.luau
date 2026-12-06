@@ -45,8 +45,6 @@ local function chargeCard(
 	end
 	if charge.premium == true then
 		table.insert(lines, "Premium: a chance de captura é igual à da Básica; só muda a aura.")
-	elseif (tonumber(charge.devProductId) or 0) > 0 then
-		table.insert(lines, "Premium (Robux): aura garantida na captura.")
 	end
 	if chargeId == "carga_super" or chargeId == "carga_mestra" then
 		table.insert(

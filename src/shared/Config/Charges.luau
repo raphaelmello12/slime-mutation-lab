@@ -43,7 +43,7 @@ local Charges: { ChargeDef } = {
 		multiplier = 1.9,
 		auraId = "Brilho",
 		softCost = 0,
-		devProductId = 1001,
+		devProductId = 0,
 		premium = true,
 	},
 	{
@@ -52,7 +52,7 @@ local Charges: { ChargeDef } = {
 		multiplier = 2.5,
 		auraId = "Prisma",
 		softCost = 0,
-		devProductId = 1002,
+		devProductId = 0,
 		premium = true,
 	},
 }

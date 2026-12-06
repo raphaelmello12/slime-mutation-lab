@@ -136,7 +136,7 @@ local function speciesName(slimeId: string): string
 	return if definition ~= nil then definition.displayName else slimeId
 end
 
-local function slimeRow(data: any, slime: any, now: number): any
+local function slimeRow(_data: any, slime: any, now: number): any
 	local definition = Config.slimesById[slime.slimeId]
 	local rarity = if definition ~= nil then Config.raritiesById[definition.rarityId] else nil
 	local aura = Config.aurasById[slime.auraId or ""]
@@ -156,7 +156,8 @@ local function slimeRow(data: any, slime: any, now: number): any
 		auraName = if aura ~= nil then aura.displayName else "",
 		mutant = definition ~= nil and definition.mutant == true,
 		lockLeft = Trade.lockLeft(slime, now),
-		visual = CosmeticRules.visual(slime, data, Config),
+		-- Rodada 9 (auditoria B11): sem os cosméticos do dono (eles não vão junto).
+		visual = CosmeticRules.visual(slime, { equipped = {} }, Config),
 		-- Rodada 6: IVs reais (lidos do perfil no servidor, nunca do cliente).
 		ivs = Potential.of(slime),
 		grade = Potential.grade(Config, Potential.of(slime)),

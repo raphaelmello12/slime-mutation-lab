@@ -38,6 +38,23 @@ local Snapshot = {}
 
 -- Rodada 6: Potencial (IV) de um slime: nota, IV e valor efetivo de cada atributo
 -- e o custo do próximo treino com moedas.
+-- Rodada 9 (auditoria, conformidade): produto aleatório pago com cargas mostra a
+-- chance de captura de cada carga já no cartão da loja, antes da compra.
+local function productDescription(config: any, product: any): string
+	local text = Receipts.describe(product, config.chargesById, config.cosmeticsById)
+	if table.find(config.Policy.paidRandomProducts, product.id) == nil then
+		return text
+	end
+	local seen = {}
+	for _, grant in product.grants or {} do
+		if not seen[grant.chargeId] then
+			seen[grant.chargeId] = true
+			text ..= " | " .. Capture.oddsText(config, grant.chargeId)
+		end
+	end
+	return text
+end
+
 local function potentialInfo(
 	config: any,
 	slime: any,
@@ -898,7 +915,7 @@ function Snapshot.build(data: any, config: any, luck: number, _pending: any, ext
 			id = product.id,
 			displayName = product.displayName,
 			productId = product.productId,
-			description = Receipts.describe(product, config.chargesById, config.cosmeticsById),
+			description = productDescription(config, product),
 			kind = if type(product.cosmeticIds) == "table" and #product.cosmeticIds > 0
 				then "cosmetico"
 				else "geral",

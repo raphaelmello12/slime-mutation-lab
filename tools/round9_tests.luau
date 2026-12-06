@@ -13,6 +13,7 @@ local ProfileData = require("../src/shared/ProfileData")
 local BagRules = require("../src/shared/BagRules")
 local Nickname = require("../src/shared/Nickname")
 local fs = require("@lune/fs")
+local Capture = require("../src/shared/Capture")
 
 local function slime(uid: string, slimeId: string, extra: any?): any
 	local s: any = {
@@ -362,6 +363,41 @@ return function(test: any, eq: any, close: any, config: any)
 		eq(empty, nil, "só invisíveis vira vazio")
 		eq(only, "", "vazio volta ao nome da espécie")
 	end)
+
+	test(
+		"rodada 9: todo produto Robux tem preço no botão e cargas aleatórias mostram chances",
+		function()
+			for _, product in config.DevProducts do
+				assert(
+					type(product.robuxLabel) == "number" and product.robuxLabel > 0,
+					`{product.id} sem robuxLabel`
+				)
+			end
+			for _, bracket in config.Fusion.robuxBrackets do
+				local product = config.devProductsById[bracket.productKey]
+				eq(
+					`{product.robuxLabel} Robux`,
+					bracket.robuxLabel,
+					`preço da {bracket.productKey}`
+				)
+			end
+			for _, charge in config.Charges do
+				eq(charge.devProductId, 0, `{charge.id} sem id falso`)
+			end
+			for _, productId in config.Policy.paidRandomProducts do
+				local product = config.devProductsById[productId]
+				for _, grant in product.grants do
+					local text = Capture.oddsText(config, grant.chargeId)
+					for _, rarity in config.Rarities do
+						assert(
+							string.find(text, rarity.displayName, 1, true),
+							`{productId}: chance de {rarity.id}`
+						)
+					end
+				end
+			end
+		end
+	)
 
 	test("rodada 9: oferta gigante recusada cedo (sem n²)", function()
 		local uids = {}

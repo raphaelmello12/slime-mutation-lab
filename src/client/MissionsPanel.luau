@@ -10,6 +10,12 @@ local Locale = require(
 
 local MissionsPanel = {}
 
+-- Rodada 9 (auditoria B13): o painel é redesenhado a cada estado novo; o texto do
+-- código (e o foco) sobrevivem ao redesenho.
+local codeText = ""
+local codeFocused = false
+local codeLostAt = 0
+
 local function group(body: Instance, state: any, actions: any, key: string, order: number)
 	local data = (state.missions or {})[key]
 	if type(data) ~= "table" then
@@ -149,15 +155,42 @@ function MissionsPanel.render(body: Instance, state: any, actions: any)
 	box.PlaceholderColor3 = Ui.COLORS.muted
 	box.Font = Enum.Font.GothamBold
 	box.TextSize = 15
-	box.Text = ""
+	box.Text = codeText
 	box.ClearTextOnFocus = false
 	box.AutoLocalize = false
 	box.Parent = row
 	Ui.corner(box, 6)
+	box:GetPropertyChangedSignal("Text"):Connect(function()
+		codeText = box.Text
+	end)
+	box.Focused:Connect(function()
+		codeFocused = true
+	end)
+	box.FocusLost:Connect(function()
+		-- Perde o foco também quando o painel é redesenhado (a caixa é destruída).
+		task.defer(function()
+			if box.Parent ~= nil then
+				codeFocused = false
+			else
+				codeLostAt = os.clock()
+			end
+		end)
+	end)
+	-- Só devolve o foco se a caixa sumiu agora há pouco (redesenho), não ao reabrir.
+	if codeFocused and os.clock() - codeLostAt < 1 then
+		task.defer(function()
+			if box.Parent ~= nil then
+				box:CaptureFocus()
+				box.CursorPosition = #box.Text + 1
+			end
+		end)
+	end
 	Ui.button(row, Locale.t("codes.redeem"), "primary", UDim2.new(0.38, -6, 1, 0), function()
 		if box.Text ~= "" then
 			actions.rewards("redeemCode", box.Text)
 			box.Text = ""
+			codeText = ""
+			codeFocused = false
 		end
 	end)
 
