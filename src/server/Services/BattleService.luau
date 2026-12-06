@@ -96,7 +96,7 @@ type Session = {
 	ended: boolean,
 	trainer: any?,
 	-- Rodada 12: aspiração em andamento (carga e quando começou, relógio do servidor).
-	aspire: { chargeId: string, startedAt: number }?,
+	aspire: { chargeId: string, startedAt: number, retry: boolean? }?,
 }
 
 local sessions: { [Player]: Session } = {}
@@ -1002,7 +1002,8 @@ local function cancelAspire(player: Player)
 end
 
 -- A captura em si (rodada 12: só depois de segurar o tempo todo no atordoado).
-local function finishCapture(player: Player, sessionId: any)
+local finishCapture: (Player, any) -> ()
+finishCapture = function(player: Player, sessionId: any)
 	local data = activeData(player)
 	local session = sessions[player]
 	if data == nil or session == nil or session.ended or session.id ~= sessionId then
@@ -1016,6 +1017,21 @@ local function finishCapture(player: Player, sessionId: any)
 		GunRules.aspireSeconds(Config, data)
 	)
 	if finishDenial == "too_soon" then
+		-- Rodada 15: com atraso na rede o "concluir" do cliente chega antes do
+		-- tempo medido aqui, e a captura falhava calada (barra cheia, nada
+		-- acontecia). Agora conclui sozinho quando o tempo fecha, se o jogador
+		-- ainda estiver segurando (soltar zera session.aspire).
+		if aspire ~= nil and not aspire.retry then
+			aspire.retry = true
+			local remaining = GunRules.aspireSeconds(Config, data)
+				- (Config.Gun.aspireTolerance or 0)
+				- (os.clock() - aspire.startedAt)
+			task.delay(math.max(0, remaining) + 0.05, function()
+				if sessions[player] == session and session.aspire == aspire then
+					finishCapture(player, sessionId)
+				end
+			end)
+		end
 		return
 	end
 	session.aspire = nil
@@ -1294,6 +1310,10 @@ function BattleService.start()
 						player,
 						"Longe demais: chegue mais perto ou melhore o alcance da pistola."
 					)
+					return
+				elseif denial == "gone" then
+					-- Rodada 15: antes saía calado (o slime sumiu ou foi capturado).
+					Remotes.push(player, "Esse slime não está mais aqui.")
 					return
 				elseif denial ~= nil then
 					return

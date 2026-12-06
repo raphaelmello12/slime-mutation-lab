@@ -159,12 +159,31 @@ function ChargeShopPanel.render(body: Instance, state: any, actions: any)
 		)
 	elseif (tonumber(shop.rescueCooldown) or 0) > 0 then
 		local rescue = Ui.card(body, "Gratis", 2)
-		Ui.paragraph(
-			rescue,
-			`Cargas grátis de novo em {math.ceil(tonumber(shop.rescueCooldown) or 0)} s. Enquanto isso: venda um slime no Comprador ou resgate uma missão.`,
-			13,
-			Ui.COLORS.muted
-		)
+		local endsAt = os.clock() + (tonumber(shop.rescueCooldown) or 0)
+		local function text(): string
+			return `Cargas grátis de novo em {math.max(0, math.ceil(endsAt - os.clock()))} s. Enquanto isso: venda um slime no Comprador ou resgate uma missão.`
+		end
+		local note = Ui.paragraph(rescue, text(), 13, Ui.COLORS.muted)
+		-- Rodada 15: o contador ficava parado no valor da hora em que o painel
+		-- abriu. Agora anda e, no fim, vira o botão (o servidor confere a regra).
+		task.spawn(function()
+			while note.Parent ~= nil and os.clock() < endsAt do
+				note.Text = text()
+				task.wait(1)
+			end
+			if note.Parent ~= nil then
+				note:Destroy()
+				Ui.button(
+					rescue,
+					"🎁 Pegar Cargas Básicas grátis",
+					"primary",
+					UDim2.new(1, 0, 0, 38),
+					function()
+						actions.buyCharge("gratis")
+					end
+				)
+			end
+		end)
 	end
 
 	local coinTitle = Ui.label(body, "💰 Cargas com moedas (base do jogo)", 15, Ui.COLORS.warn)

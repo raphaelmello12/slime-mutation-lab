@@ -31,7 +31,9 @@ local musicGroup: SoundGroup? = nil
 local effectsGroup: SoundGroup? = nil
 local music: Sound? = nil
 local lowConnection: RBXScriptConnection? = nil
-local savedEffects: { [Instance]: boolean } = {}
+-- Rodada 15: chaves fracas. Com "gráficos leves" ligado, todo efeito criado no
+-- mundo entrava aqui e ficava preso na memória depois de destruído.
+local savedEffects: { [Instance]: boolean } = setmetatable({}, { __mode = "k" }) :: any
 local savedShadows: boolean? = nil
 
 local function group(name: string): SoundGroup

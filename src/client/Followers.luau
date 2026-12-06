@@ -187,8 +187,20 @@ local function groundBelow(position: Vector3, fallback: number): number
 	return fallback
 end
 
-local function step(dt: number)
+-- Rodada 15 (desempenho): com 30 jogadores, cada frame movia ~90 modelos e
+-- refazia a lista de exclusão do raio. Agora a lista é refeita 1×/s e os
+-- acompanhantes de quem está longe da câmera andam a 10 Hz.
+local FAR_STUDS = 160
+local FAR_INTERVAL = 0.1
+local lastExclude = -math.huge
+local lastStepOf: { [Player]: number } = {}
+
+local function step(_dt: number)
 	local now = os.clock()
+	if now - lastExclude < 1 then
+		return now
+	end
+	lastExclude = now
 	local exclude: { Instance } = { ensureFolder() }
 	for _, player in Players:GetPlayers() do
 		if player.Character ~= nil then
@@ -203,13 +215,29 @@ local function step(dt: number)
 		end
 	end
 	rayParams.FilterDescendantsInstances = exclude
+	return now
+end
 
-	local alpha = 1 - math.exp(-dt * 6)
+local function moveAll(dt: number)
+	local now = step(dt)
+	local camera = Workspace.CurrentCamera
+	local eye = if camera ~= nil then camera.CFrame.Position else nil
 	for player, owner in owners do
 		local root = rootOf(player)
 		if root == nil then
 			continue
 		end
+		local last = lastStepOf[player] or (now - dt)
+		if
+			player ~= Players.LocalPlayer
+			and eye ~= nil
+			and (root.Position - eye).Magnitude > FAR_STUDS
+			and now - last < FAR_INTERVAL
+		then
+			continue
+		end
+		lastStepOf[player] = now
+		local alpha = 1 - math.exp(-math.min(now - last, 0.5) * 6)
 		local target = player:GetAttribute("AlvoLuta")
 		local fighting = typeof(target) == "Vector3"
 		local count = #owner.followers
@@ -287,7 +315,10 @@ function Followers.start(sharedConfig: any)
 	for _, player in Players:GetPlayers() do
 		watch(player)
 	end
-	RunService.Heartbeat:Connect(step)
+	Players.PlayerRemoving:Connect(function(player: Player)
+		lastStepOf[player] = nil
+	end)
+	RunService.Heartbeat:Connect(moveAll)
 end
 
 return Followers

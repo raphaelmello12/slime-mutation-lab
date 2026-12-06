@@ -195,4 +195,15 @@ return function(test, eq, close, config)
 		RareHunt.restore(data, "Lendario", 3)
 		eq(RareHunt.state(data).Lendario, limit, "nunca baixa o atual")
 	end)
+
+	-- BUG-14 (baixa): a busca do Depósito usava string.lower, que não mexe em
+	-- letra acentuada: "LENDÁRIO" não achava "lendário".
+	test("bug14 busca sem acento e sem maiúscula", function()
+		local Locale = require("../src/shared/Locale")
+		eq(Locale.searchKey("LENDÁRIO Mítico"), "lendario mitico", "dobra acento")
+		eq(Locale.searchKey("Ação ÇÃO"), "acao cao", "ç e til")
+		local text = Locale.searchKey("Gotícula Água Lendário")
+		eq(string.find(text, Locale.searchKey("LENDARIO"), 1, true) ~= nil, true, "acha")
+		eq(string.find(text, Locale.searchKey("água"), 1, true) ~= nil, true, "acha com acento")
+	end)
 end

@@ -281,9 +281,29 @@ function Hud.mount(remotes: any)
 
 	local actions: any = {}
 	local lastRenderedPanel: string? = nil
+	local waitingFocus = false
 
 	local function renderPanel()
 		local key = openPanel
+		-- Rodada 15: não redesenha o painel enquanto o jogador digita numa caixa
+		-- dele (moedas da troca, busca do Depósito). Antes o redesenho apagava o
+		-- texto no meio da digitação. Redesenha quando a caixa perde o foco.
+		local focused = UserInputService:GetFocusedTextBox()
+		if
+			key ~= nil
+			and key == lastRenderedPanel
+			and focused ~= nil
+			and focused:IsDescendantOf(body)
+		then
+			if not waitingFocus then
+				waitingFocus = true
+				focused.FocusLost:Once(function()
+					waitingFocus = false
+					task.defer(renderPanel)
+				end)
+			end
+			return
+		end
 		if key == nil or state == nil then
 			lastRenderedPanel = nil
 			panel.Visible = false
@@ -472,6 +492,23 @@ function Hud.mount(remotes: any)
 		end
 		return table.concat(parts)
 	end
+
+	-- Rodada 15: quais pacotes de carga cabem no bolso (o Mercado aberto ficava
+	-- com o total e os botões parados enquanto as moedas mudavam).
+	local function chargeAffordKey(): string
+		if state == nil or type(state.charges) ~= "table" then
+			return ""
+		end
+		local coins = tonumber(state.coins) or 0
+		local parts: { string } = {}
+		for _, charge in state.charges do
+			for _, bundle in (if type(charge.bundles) == "table" then charge.bundles else {}) do
+				table.insert(parts, if coins >= (tonumber(bundle.price) or 0) then "1" else "0")
+			end
+		end
+		return table.concat(parts)
+	end
+	local chargeKey = ""
 
 	local function renderAll()
 		if state ~= nil then
@@ -994,6 +1031,13 @@ function Hud.mount(remotes: any)
 				if key ~= affordKey then
 					affordKey = key
 					if openPanel == "ovos" then
+						renderPanel()
+					end
+				end
+				local charges = chargeAffordKey()
+				if charges ~= chargeKey then
+					chargeKey = charges
+					if openPanel == "cargas" then
 						renderPanel()
 					end
 				end

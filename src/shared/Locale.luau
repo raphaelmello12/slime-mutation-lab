@@ -366,4 +366,55 @@ do
 	end
 end
 
+-- Rodada 15: chave de busca sem acento e sem maiúscula. string.lower não mexe
+-- em letra acentuada ("LENDÁRIO" virava "lendÁrio"), e a busca do Depósito
+-- não achava "lendário" digitado em maiúsculas (nem "lendario" sem acento).
+local FOLD: { [string]: string } = {
+	["á"] = "a",
+	["à"] = "a",
+	["â"] = "a",
+	["ã"] = "a",
+	["ä"] = "a",
+	["Á"] = "a",
+	["À"] = "a",
+	["Â"] = "a",
+	["Ã"] = "a",
+	["Ä"] = "a",
+	["é"] = "e",
+	["ê"] = "e",
+	["è"] = "e",
+	["É"] = "e",
+	["Ê"] = "e",
+	["È"] = "e",
+	["í"] = "i",
+	["î"] = "i",
+	["Í"] = "i",
+	["Î"] = "i",
+	["ó"] = "o",
+	["ô"] = "o",
+	["õ"] = "o",
+	["ö"] = "o",
+	["Ó"] = "o",
+	["Ô"] = "o",
+	["Õ"] = "o",
+	["Ö"] = "o",
+	["ú"] = "u",
+	["ü"] = "u",
+	["Ú"] = "u",
+	["Ü"] = "u",
+	["ç"] = "c",
+	["Ç"] = "c",
+	["ñ"] = "n",
+	["Ñ"] = "n",
+}
+
+function Locale.searchKey(text: string): string
+	local out = {}
+	for _, code in utf8.codes(text) do
+		local char = utf8.char(code)
+		table.insert(out, FOLD[char] or string.lower(char))
+	end
+	return table.concat(out)
+end
+
 return Locale

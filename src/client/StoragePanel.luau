@@ -17,6 +17,7 @@ local RarityCard = require(script.Parent:WaitForChild("RarityCard")) :: any
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config")) :: any
 local RarityStyle = require(Shared:WaitForChild("RarityStyle")) :: any
+local Locale = require(Shared:WaitForChild("Locale")) :: any
 
 local StoragePanel = {}
 
@@ -68,9 +69,11 @@ local function matches(slime: any): boolean
 		return false
 	end
 	if search ~= "" then
-		local text =
-			string.lower(`{slime.label} {slime.displayName} {slime.elementName} {slime.rarityName}`)
-		return string.find(text, string.lower(search), 1, true) ~= nil
+		-- Rodada 15: sem acento e sem maiúscula dos dois lados (Locale.searchKey).
+		local text = Locale.searchKey(
+			`{slime.label} {slime.displayName} {slime.elementName} {slime.rarityName}`
+		)
+		return string.find(text, Locale.searchKey(search), 1, true) ~= nil
 	end
 	return true
 end

@@ -2443,6 +2443,11 @@ local function freeSlot(wild: Wild, cooldown: number)
 	if list ~= nil and list[wild.index] == wild then
 		list[wild.index] = nil
 	end
+	-- Rodada 15: vaga de raro (índice único, nunca reusado) não guarda espera;
+	-- antes ganhava uma entrada nova por raro, para sempre.
+	if wild.index >= RARE_BASE then
+		return
+	end
 	if emptyUntil[wild.biomeId] == nil then
 		emptyUntil[wild.biomeId] = {}
 	end
