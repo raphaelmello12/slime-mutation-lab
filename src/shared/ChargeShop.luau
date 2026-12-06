@@ -135,6 +135,12 @@ function ChargeShop.rescueDeny(data: any, config: any, now: number): (string?, n
 		return "has_coins", 0
 	end
 	local last = tonumber(data.rescueChargesAt) or 0
+	-- Rodada 15: marca no futuro (save estragado, relógio de outro servidor
+	-- adiantado) travava as cargas grátis para sempre: sem carga e sem moeda, o
+	-- jogador não caçava mais. Marca inválida ou no futuro vale como "nunca".
+	if last ~= last or last > now then
+		last = 0
+	end
 	local left = last + (rescue.cooldownSeconds or 0) - now
 	if last > 0 and left > 0 then
 		return "cooldown", math.ceil(left)

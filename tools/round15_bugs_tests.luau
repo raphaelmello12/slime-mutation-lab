@@ -206,4 +206,141 @@ return function(test, eq, close, config)
 		eq(string.find(text, Locale.searchKey("LENDARIO"), 1, true) ~= nil, true, "acha")
 		eq(string.find(text, Locale.searchKey("água"), 1, true) ~= nil, true, "acha com acento")
 	end)
+
+	-- BUG-19 (média): marca das cargas grátis no futuro travava o resgate para
+	-- sempre (sem carga e sem moeda = sem caça).
+	test("bug19 cargas grátis: marca no futuro ou NaN não trava", function()
+		local ChargeShop = require("../src/shared/ChargeShop")
+		local now = 1000000
+		local broke: any = { coins = 0, charges = {}, rescueChargesAt = now + 10 ^ 9 }
+		eq((ChargeShop.rescueDeny(broke, config, now)), nil, "futuro distante não trava")
+		broke.rescueChargesAt = 0 / 0
+		eq((ChargeShop.rescueDeny(broke, config, now)), nil, "NaN não trava")
+		eq(ChargeShop.rescue(broke, config, now) > 0, true, "recebe")
+		local denial, left = ChargeShop.rescueDeny(
+			{ coins = 0, charges = {}, rescueChargesAt = now },
+			config,
+			now + 1
+		)
+		eq(denial, "cooldown", "espera normal continua")
+		eq(left > 0, true, "faltam segundos")
+	end)
+
+	-- Bateria (exploits do mercado): só pacotes 1/10/50, nada de quantidade
+	-- negativa/NaN/fração/texto, sem moedas não compra, grátis só sem nada.
+	test("bateria mercado de cargas: entradas inválidas e cargas grátis", function()
+		local ChargeShop = require("../src/shared/ChargeShop")
+		local rich: any = { coins = 10 ^ 6, charges = {} }
+		for _, amount in { 0, -1, -50, 0.5, 2, 49, 51, 100, 0 / 0, math.huge, "50", {}, true } do
+			eq(
+				ChargeShop.buyDeny(rich, config, "carga_basica", amount, 100, 1),
+				"bad_amount",
+				`quantidade {tostring(amount)}`
+			)
+		end
+		for _, amount in { 1, 10, 50 } do
+			eq(ChargeShop.buyDeny(rich, config, "carga_basica", amount, 100, 1), nil, `x{amount}`)
+		end
+		eq(
+			ChargeShop.buyDeny(rich, config, "carga_x", 1, 100, 1),
+			"bad_charge",
+			"carga inexistente"
+		)
+		eq(ChargeShop.buyDeny(rich, config, nil, 1, 100, 1), "bad_charge", "nil")
+		eq(
+			ChargeShop.buyDeny({ coins = 0 }, config, "carga_basica", 1, 100, 1),
+			"coins",
+			"sem moedas"
+		)
+		eq(ChargeShop.buyDeny(rich, config, "carga_boa", 1, 1, 6), "level", "nível baixo")
+		eq(ChargeShop.price(config, "carga_basica", 50), 600, "x50 = 12 cada")
+		local before = rich.coins
+		local paid = ChargeShop.buy(rich, config, "carga_basica", 10)
+		eq(rich.coins, before - paid, "paga o preço")
+		eq(rich.charges.carga_basica, 10, "recebe 10")
+		-- Grátis: só com 0 cargas e menos moedas que 1 Básica; espera de 3 min.
+		local now = 5000
+		eq((ChargeShop.rescueDeny(rich, config, now)), "has_charges", "tem cargas")
+		local poor: any = { coins = 5, charges = {} }
+		eq((ChargeShop.rescueDeny(poor, config, now)), nil, "pode")
+		ChargeShop.rescue(poor, config, now)
+		poor.charges = {}
+		local denial, left = ChargeShop.rescueDeny(poor, config, now + 60)
+		eq(denial, "cooldown", "espera")
+		eq(left, 120, "faltam 120 s")
+		eq((ChargeShop.rescueDeny(poor, config, now + 180)), nil, "3 min depois pode de novo")
+		eq(
+			(ChargeShop.rescueDeny({ coins = 15, charges = {} }, config, now)),
+			"has_coins",
+			"tem moedas"
+		)
+	end)
+
+	-- Bateria (troca): slime recém-obtido trava 24 h; uid estranho não entra.
+	test("bateria troca: trava de 24 h e entradas inválidas", function()
+		local now = 10 ^ 6
+		eq(config.Trading.lockSeconds, 24 * 3600, "trava de 24 h")
+		local data: any = {
+			inventory = {
+				{ uid = "novo", slimeId = "slime_normal_01", tradeLockedUntil = now + 3600 },
+				{ uid = "velho", slimeId = "slime_normal_01", tradeLockedUntil = now - 1 },
+			},
+			depot = {},
+		}
+		eq(Trade.slimeDeny(data, "novo", now), "locked", "recém-obtido travado")
+		eq(Trade.slimeDeny(data, "velho", now), nil, "liberado")
+		eq(Trade.slimeDeny(data, "outro", now), "missing", "de outro jogador / inexistente")
+		eq(Trade.slimeDeny(data, 5, now), "missing", "número")
+		eq(Trade.slimeDeny(data, nil, now), "missing", "nil")
+		local rules = config.Trading
+		for _, raw in
+			{
+				{ coins = 0 / 0 },
+				{ coins = -100 },
+				{ coins = math.huge },
+				{ uids = { "a", "a" } },
+				{ uids = { string.rep("x", 200) } },
+			}
+		do
+			local offer = Trade.sanitizeOffer(raw, rules)
+			if offer ~= nil then
+				eq(
+					offer.coins >= 0 and offer.coins < math.huge and offer.coins == offer.coins,
+					true,
+					"moedas sãs"
+				)
+				local seen = {}
+				for _, uid in offer.uids do
+					eq(seen[uid], nil, "sem uid duplicado")
+					eq(#uid <= 80, true, "uid curto")
+					seen[uid] = true
+				end
+			end
+		end
+	end)
+
+	-- Bateria (cheio): laboratório e Depósito no limite exato (60 slots).
+	test("bateria laboratório e Depósito cheios: captura recusa sem perder", function()
+		local data: any = { inventory = {}, depot = {}, maxSlots = 25 }
+		for i = 1, 25 do
+			table.insert(data.inventory, slime(`l{i}`))
+		end
+		eq(Storage.depotMax(config), 60, "Depósito de 60")
+		for i = 1, 59 do
+			table.insert(data.depot, slime(`d{i}`))
+		end
+		eq(Storage.captureTarget(data, config), "depot", "59/60: vai para o Depósito")
+		eq(Storage.addNew(data, config, slime("x")), "depot", "entrou")
+		eq(Storage.captureTarget(data, config), nil, "60/60: sem espaço")
+		eq(Storage.addNew(data, config, slime("y")), nil, "não entra")
+		eq(#data.depot, 60, "nada passou do limite")
+		eq(#data.inventory, 25, "laboratório igual")
+	end)
+
+	-- Bateria (regra de ouro): tudo que se compra com Robux também sai de graça.
+	test("bateria regra de ouro: nada pago sem caminho grátis", function()
+		local FreePaths = require("../src/shared/FreePaths")
+		local problems = FreePaths.violations(config)
+		eq(#problems, 0, table.concat(problems, "; "))
+	end)
 end
