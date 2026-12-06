@@ -25,7 +25,7 @@ local DT = 0.5
 local REACH = 40
 local PROMPT = 12
 local WALK = hunting.walkSpeed
-local INSTANCES_PER_WILD = 38 -- modelo + placa + prompt + ícones (medido no Studio)
+local INSTANCES_PER_WILD = 60 -- modelo + placa + prompt + ícones (medido no Studio, rodada 9)
 
 local LoadTest = {}
 
@@ -246,6 +246,7 @@ function LoadTest.scenarios(count: number): { { name: string, placement: { strin
 	}
 end
 
+-- selene: allow(global_usage)
 if process.args[1] ~= "--module" and not _G.__LOAD_TEST_AS_MODULE then
 	print(`Teste de carga dos selvagens ({DURATION} s simulados, teto {hunting.serverWildCap})`)
 	for _, scenario in LoadTest.scenarios(hunting.maxServerPlayers) do

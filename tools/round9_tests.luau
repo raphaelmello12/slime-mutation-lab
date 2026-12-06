@@ -50,10 +50,10 @@ local function profile(slimes: { any }, coins: number?): any
 	}
 end
 
-return function(test: any, eq: any, close: any, config: any)
+return function(test: any, eq: any, _close: any, config: any)
 	-- Troca ---------------------------------------------------------------------
 
-	local function openTrade(a: any, b: any): any
+	local function openTrade(_a: any, _b: any): any
 		local session = Trade.newSession("t9", 1, 2)
 		Trade.setOffer(session, 1, { coins = 0, uids = { "a1" }, materials = {} })
 		Trade.setOffer(session, 2, { coins = 100, uids = {}, materials = {} })
@@ -346,7 +346,9 @@ return function(test: any, eq: any, close: any, config: any)
 	test("rodada 9: Bolsa só aceita lista limpa (tabela com buracos recusada)", function()
 		eq(BagRules.cleanList({ "a", "b" }, 10) ~= nil, true, "lista normal")
 		eq(BagRules.cleanList({ [1] = "a", [3] = "c" }, 10), nil, "buraco")
-		eq(BagRules.cleanList({ "a", x = "b" }, 10), nil, "chave de texto")
+		local mixed: any = { "a" }
+		mixed.x = "b"
+		eq(BagRules.cleanList(mixed, 10), nil, "chave de texto")
 		eq(BagRules.cleanList({ "a", 5 :: any }, 10), nil, "não-texto")
 		local many = {}
 		for index = 1, 11 do
@@ -466,6 +468,7 @@ return function(test: any, eq: any, close: any, config: any)
 	end)
 
 	test("rodada 9: teste de carga com 30 jogadores (espera curta, teto, sem vazamento)", function()
+		-- selene: allow(global_usage)
 		_G.__LOAD_TEST_AS_MODULE = true
 		local LoadTest = require("./load_test_wilds")
 		for _, scenario in LoadTest.scenarios(config.Hunting.maxServerPlayers) do

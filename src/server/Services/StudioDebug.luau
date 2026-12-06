@@ -10,6 +10,11 @@
 --   StudioDebug:Invoke("incubatorReady")  (ovo da incubadora fica pronto)
 --   StudioDebug:Invoke("json", { keys = { "missions", "login" } })  (lê campos do perfil)
 --   StudioDebug:Invoke("patch", { fields = { coins = 5000 } })  (troca campos de topo)
+--   Rodada 9 (teste de carga, não precisa de jogador):
+--   StudioDebug:Invoke("simulatePlayers", { count = 30, mode = "espalhados" | "clareira" })
+--     (posições falsas que andam pelos biomas e contam como jogadores; count 0 desliga)
+--   StudioDebug:Invoke("wildStats")  (selvagens vivos, desejados, custo da rodada,
+--     instâncias no Workspace e memória)
 
 local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
@@ -20,6 +25,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local DataService = require(script.Parent.DataService)
 local EventService = require(script.Parent.EventService)
+local WorldService = require(script.Parent.WorldService)
 local Remotes = require(script.Parent.Parent.Remotes)
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -38,7 +44,86 @@ local function dataOf(): (Player?, any?)
 	return player, if profile ~= nil then profile.Data else nil
 end
 
+-- Rodada 9: jogadores simulados para o teste de carga no Studio.
+local simulation = 0
+
+local function simulatePlayers(args: any): string
+	simulation += 1
+	local run = simulation
+	local count = math.clamp(tonumber(args.count) or 0, 0, 60)
+	local mode = if args.mode == "clareira" then "clareira" else "espalhados"
+	if count == 0 then
+		WorldService.setSimulatedSpots({})
+		return "simulação desligada"
+	end
+	local WorldLayout = require(Shared:WaitForChild("WorldLayout")) :: any
+	local biomes = Config.Hunting.biomes
+	local random = Random.new(9)
+	local spots = {}
+	local homes = {}
+	for index = 1, count do
+		local biome = if mode == "clareira" then biomes[1] else biomes[(index - 1) % #biomes + 1]
+		local bounds = WorldLayout.zones[biome.id]
+		local p = WorldLayout.randomPoint(bounds, 12, function()
+			return random:NextNumber()
+		end)
+		spots[index] = Vector3.new(p[1], 3, p[3])
+		homes[index] = biome.id
+	end
+	WorldService.setSimulatedSpots(spots)
+	-- Andam 16 studs/s em direção a pontos aleatórios do próprio bioma.
+	task.spawn(function()
+		local goals = {}
+		while simulation == run do
+			local dt = task.wait(0.5)
+			if simulation ~= run then
+				break -- desligada/trocada enquanto esperava: não regrava as posições
+			end
+			for index, spot in spots do
+				local goal = goals[index]
+				if goal == nil or (goal - spot).Magnitude < 4 then
+					local p = WorldLayout.randomPoint(
+						WorldLayout.zones[homes[index]],
+						12,
+						function()
+							return random:NextNumber()
+						end
+					)
+					goal = Vector3.new(p[1], 3, p[3])
+					goals[index] = goal
+				end
+				local step = math.min(16 * dt, (goal - spot).Magnitude)
+				spots[index] = spot + (goal - spot).Unit * step
+			end
+			WorldService.setSimulatedSpots(spots)
+		end
+	end)
+	return `{count} jogadores simulados ({mode})`
+end
+
+local function wildStats(): string
+	local stats = WorldService.wildStats()
+	local folder = WorldService.folder()
+	local wildFolder = if folder ~= nil then folder:FindFirstChild("Selvagens") else nil
+	local wildInstances = if wildFolder ~= nil then #wildFolder:GetDescendants() else 0
+	local models = if wildFolder ~= nil then #wildFolder:GetChildren() else 0
+	return HttpService:JSONEncode({
+		wilds = stats.wilds,
+		wildModels = models,
+		desired = stats.desired,
+		tickMs = math.floor(stats.seconds * 100000) / 100,
+		wildInstances = wildInstances,
+		workspaceInstances = #workspace:GetDescendants(),
+		memoryMb = math.floor(game:GetService("Stats"):GetTotalMemoryUsageMb()),
+	})
+end
+
 local function handle(command: string, args: any): any
+	if command == "simulatePlayers" then
+		return simulatePlayers(args or {})
+	elseif command == "wildStats" then
+		return wildStats()
+	end
 	local player, data = dataOf()
 	if player == nil or data == nil then
 		return "sem perfil"
