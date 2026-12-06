@@ -42,6 +42,7 @@ local Sprint = require(script.Parent:WaitForChild("Sprint")) :: any
 local NatalPanel = require(script.Parent:WaitForChild("NatalPanel")) :: any
 local SeasonalFx = require(script.Parent:WaitForChild("SeasonalFx")) :: any
 local HatchFx = require(script.Parent:WaitForChild("HatchFx")) :: any
+local CaptureFx = require(script.Parent:WaitForChild("CaptureFx")) :: any
 local StoragePanel = require(script.Parent:WaitForChild("StoragePanel")) :: any
 local SellPanel = require(script.Parent:WaitForChild("SellPanel")) :: any
 local RerollPanel = require(script.Parent:WaitForChild("RerollPanel")) :: any
@@ -922,6 +923,11 @@ function Hud.mount(remotes: any)
 		end)
 	end
 	AnnounceUi.mount(Config)
+	-- Rodada 10 (5d): animação de captura (resultado já decidido no servidor).
+	CaptureFx.mount(Config)
+	if remotes.capturaFx ~= nil then
+		remotes.capturaFx.OnClientEvent:Connect(CaptureFx.play)
+	end
 	EngagementClient.mount(remotes.engajamento, remotes.farmAction, showToast)
 	-- Rodada 10: botão "Convidar" fixo (o bônus aparece no status: x1,1 por amigo).
 	local inviteButton = Ui.button(

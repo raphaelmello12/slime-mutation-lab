@@ -5,6 +5,8 @@ local AfkFarm = require("../src/shared/AfkFarm")
 local NotifySchedule = require("../src/shared/NotifySchedule")
 local LabUpgrades = require("../src/shared/LabUpgrades")
 local Income = require("../src/shared/Income")
+local CaptureFxRules = require("../src/shared/CaptureFxRules")
+local RarityStyle = require("../src/shared/RarityStyle")
 
 return function(test, eq, close, config)
 	local function withPasses(list: { string }): any
@@ -306,6 +308,140 @@ return function(test, eq, close, config)
 			local active = shelfPerHour + 1500
 			if afk > active * 0.5 then
 				error(`nv {level}: AFK {afk}/h não é bem menor que ativo {active}/h`)
+			end
+		end
+	end)
+	test("r10 captura: nível da animação por raridade e promoção do especial", function()
+		local tiers = {
+			Comum = "quick",
+			Incomum = "quick",
+			Raro = "glow",
+			Epico = "glow",
+			Lendario = "epic",
+			Mitico = "epic",
+		}
+		for rarityId, tier in tiers do
+			eq(CaptureFxRules.tier(config, rarityId, false), tier, rarityId)
+			eq(CaptureFxRules.tier(config, rarityId, true), "epic", rarityId .. " especial")
+		end
+		eq(CaptureFxRules.tier(config, "naoexiste", false), "quick", "id desconhecido")
+	end)
+
+	test("r10 captura: balanços sobem com a raridade (1 a 3)", function()
+		local last = 0
+		for _, rarity in config.Rarities do
+			local plan =
+				CaptureFxRules.plan(config, { result = "success", rarityId = rarity.id }, false)
+			if plan.shakes < 1 or plan.shakes > 3 then
+				error(`{rarity.id}: {plan.shakes} balanços`)
+			end
+			if plan.shakes < last then
+				error(`{rarity.id}: balanços caíram`)
+			end
+			last = plan.shakes
+		end
+		eq(
+			CaptureFxRules.plan(
+				config,
+				{ result = "success", rarityId = "Comum", superRare = true },
+				false
+			).shakes,
+			3,
+			"super raro"
+		)
+	end)
+
+	test("r10 captura: Comum/Incomum em menos de 1,5 s e pulável a qualquer hora", function()
+		for _, rarityId in { "Comum", "Incomum" } do
+			local plan =
+				CaptureFxRules.plan(config, { result = "success", rarityId = rarityId }, false)
+			if CaptureFxRules.totalSeconds(plan) >= 1.5 + 1e-9 then
+				error(`{rarityId}: {CaptureFxRules.totalSeconds(plan)} s`)
+			end
+			eq(plan.skipAfter, 0, rarityId .. " pula já")
+			eq(plan.zoom, false, rarityId .. " sem zoom")
+		end
+	end)
+
+	test(
+		"r10 captura: Raro/Épico brilham; Lendário+ zoom, raios, confete, pular após 1 s",
+		function()
+			local raro =
+				CaptureFxRules.plan(config, { result = "success", rarityId = "Raro" }, false)
+			eq(raro.glow and raro.flash, true, "Raro brilha")
+			eq(raro.zoom, false, "Raro sem zoom")
+			local mitico =
+				CaptureFxRules.plan(config, { result = "success", rarityId = "Mitico" }, false)
+			eq(
+				mitico.zoom and mitico.rays and mitico.confetti and mitico.darken,
+				true,
+				"Mítico épico"
+			)
+			eq(mitico.skipAfter, 1, "pular após 1 s")
+			eq(mitico.soundKey, "captura_epica", "som próprio")
+			local escondido = CaptureFxRules.plan(
+				config,
+				{ result = "success", rarityId = "Comum", hidden = true },
+				false
+			)
+			eq(escondido.tier, "epic", "canto escondido")
+			eq(escondido.special, true, "especial")
+			if escondido.cardSeconds < config.RarityStyle.capture.specialSeconds then
+				error("especial com cartão curto")
+			end
+		end
+	)
+
+	test("r10 captura: efeitos reduzidos cortam partículas, zoom e raios", function()
+		local full = CaptureFxRules.plan(config, { result = "success", rarityId = "Mitico" }, false)
+		local reduced =
+			CaptureFxRules.plan(config, { result = "success", rarityId = "Mitico" }, true)
+		if reduced.particles >= full.particles then
+			error("partículas não caíram")
+		end
+		eq(reduced.zoom, false, "sem zoom")
+		eq(reduced.rays, false, "sem raios")
+		eq(reduced.confetti, true, "confete continua (leve)")
+		if full.particles > config.RarityStyle.capture.poolSize then
+			error("passou do pool")
+		end
+	end)
+
+	test("r10 captura: escape e fuga são curtos, sem cartão nem épico", function()
+		for _, result in { "escape", "fled" } do
+			local plan =
+				CaptureFxRules.plan(config, { result = result, rarityId = "Mitico" }, false)
+			eq(plan.result, result, result)
+			eq(plan.shakes, 1, result .. " 1 balanço")
+			eq(plan.zoom or plan.confetti or plan.flash, false, result .. " sem festa")
+			eq(plan.soundKey, "captura_escape", result .. " som")
+			if CaptureFxRules.totalSeconds(plan) > 2 then
+				error(`{result} longo demais`)
+			end
+		end
+		eq(
+			CaptureFxRules.plan(config, { result = "??", rarityId = "Raro" }, false).result,
+			"escape",
+			"resultado inválido vira escape"
+		)
+	end)
+
+	test("r10 captura: super raro/escondido vão para o banner; sons existem no Audio", function()
+		eq(RarityStyle.announceLevel(config, "Comum", true), "banner", "Comum super raro")
+		eq(RarityStyle.announceLevel(config, "Comum", false), nil, "Comum normal")
+		eq(RarityStyle.announceLevel(config, "Lendario", false), "banner", "Lendário")
+		for _, key in
+			{
+				"captura_feixe",
+				"captura_balanco",
+				"captura_ok",
+				"captura_brilho",
+				"captura_epica",
+				"captura_escape",
+			}
+		do
+			if config.Audio.effects[key] == nil then
+				error(`falta som {key} em Config/Audio`)
 			end
 		end
 	end)

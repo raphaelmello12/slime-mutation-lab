@@ -25,6 +25,13 @@ local Audio = {
 		choca_mitico = 0,
 		musica_mitico = 0,
 		anuncio = 0,
+		-- Rodada 10 (5d): captura (feixe, balanço do frasco, sucesso por nível, escape).
+		captura_feixe = 0,
+		captura_balanco = 0,
+		captura_ok = 0,
+		captura_brilho = 0,
+		captura_epica = 0,
+		captura_escape = 0,
 		volume = 0.6,
 	},
 }

@@ -76,10 +76,14 @@ function RarityStyle.byOrder(config: any, order: number): string
 end
 
 -- Nível do anúncio: "banner", "chat" ou nil.
-function RarityStyle.announceLevel(config: any, rarityId: string): string?
+-- special = super raro ou canto escondido (banner com `bannerSpecial`).
+function RarityStyle.announceLevel(config: any, rarityId: string, special: boolean?): string?
 	local rules = if type(config.RarityStyle) == "table" then config.RarityStyle.announce else nil
 	if type(rules) ~= "table" then
 		return nil
+	end
+	if special == true and rules.bannerSpecial == true then
+		return "banner"
 	end
 	if RarityStyle.atLeast(config, rarityId, rules.bannerMin) then
 		return "banner"

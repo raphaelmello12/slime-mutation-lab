@@ -643,6 +643,30 @@ function BattleService.fightTrainer(player: Player, trainer: any, at: Vector3): 
 	return true
 end
 
+-- Rodada 10 (5d): animação de captura no cliente (client/CaptureFx). Só visual:
+-- o resultado já foi decidido e salvo antes disto.
+local function captureFx(player: Player, session: Session, result: string, captured: any?)
+	local wild = session.wild
+	local payload: { [string]: any } = {
+		result = result,
+		slimeId = session.slimeId,
+		rarityId = session.rarityId,
+		superRare = session.superRare == true,
+		hidden = wild ~= nil and wild.hidden == true,
+		position = session.at,
+	}
+	if captured ~= nil then
+		local ivs = Potential.of(captured)
+		payload.uid = captured.uid
+		payload.auraId = captured.auraId or ""
+		payload.stars = captured.stars or 0
+		payload.ivs = ivs
+		payload.ivAverage = math.floor(Potential.average(ivs) + 0.5)
+		payload.ivGrade = Potential.grade(Config, ivs)
+	end
+	Remotes.event("CapturaFx"):FireClient(player, payload)
+end
+
 local function attemptCapture(player: Player, chargeId: any)
 	if not captureLimiter:allow(player, os.clock()) then
 		Remotes.push(player, "Espere um instante para disparar de novo.")
@@ -730,11 +754,13 @@ local function attemptCapture(player: Player, chargeId: any)
 			if session.wild ~= nil then
 				WorldService.removeWild(session.wild)
 			end
+			captureFx(player, session, "fled", nil)
 			endSession(player, session)
 			Remotes.push(player, text)
 			return
 		end
 		local text = `{definition.displayName} escapou do feixe (chance era {percent}%).`
+		captureFx(player, session, "escape", nil)
 		Remotes.push(player, text)
 		pushBattle(player, session, text)
 		return
@@ -760,11 +786,13 @@ local function attemptCapture(player: Player, chargeId: any)
 	end
 	endSession(player, session)
 	local captured = data.inventory[#data.inventory]
+	captureFx(player, session, "success", captured)
 	Progress.record(player, "capture", {
 		slimeId = session.slimeId,
 		rarityId = session.rarityId,
 		auraId = auraId,
 		superRare = session.superRare,
+		hidden = session.wild ~= nil and session.wild.hidden == true,
 		ivs = captured.ivs,
 	})
 	-- Rodada 7: XP da captura (+50% da derrota). Captura antes de vencer também

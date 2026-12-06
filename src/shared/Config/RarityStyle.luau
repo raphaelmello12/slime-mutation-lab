@@ -125,6 +125,44 @@ local RarityStyle = {
 		chatMin = "Raro",
 		bannerMin = "Lendario",
 		bannerSeconds = 6,
+		-- Rodada 10 (5d): super raro e canto escondido também vão para o banner,
+		-- qualquer que seja a raridade.
+		bannerSpecial = true,
+	},
+	-- Rodada 10 (5d): animação de captura (regras puras em shared/CaptureFxRules).
+	--   tier      "quick" (curta, pula a qualquer momento), "glow" (brilho e clarão
+	--             na cor da raridade) ou "epic" (zoom, raios, tela escura, confete,
+	--             som próprio, banner; pula só depois de skipAfter)
+	--   shakes    quantas vezes o frasco balança antes de fechar (1–3)
+	--   seconds   duração do cartão "Capturado!"
+	--   particles partículas na explosão (cortadas pela metade com efeitos reduzidos)
+	capture = {
+		byRarity = {
+			Comum = { tier = "quick", shakes = 1, seconds = 1.0, particles = 10 },
+			Incomum = { tier = "quick", shakes = 1, seconds = 1.1, particles = 14 },
+			Raro = { tier = "glow", shakes = 2, seconds = 1.8, particles = 22 },
+			Epico = { tier = "glow", shakes = 2, seconds = 2.2, particles = 30 },
+			Lendario = { tier = "epic", shakes = 3, seconds = 3.2, particles = 44 },
+			Mitico = { tier = "epic", shakes = 3, seconds = 3.8, particles = 60 },
+		},
+		-- Super raro e canto escondido sobem para "epic" (com 3 balanços).
+		specialTier = "epic",
+		-- ...e o cartão fica pelo menos isto na tela (um Comum super raro é festa).
+		specialSeconds = 3.2,
+		-- Duração do puxão do feixe (o slime esticando até o frasco).
+		pullSeconds = 0.35,
+		-- Cada balanço do frasco.
+		shakeSeconds = 0.22,
+		-- "quick" deve terminar em menos de 1,5 s no total.
+		quickMaxSeconds = 1.5,
+		-- "epic": o botão Pular só aparece depois disto.
+		skipAfter = 1.0,
+		-- Escape: o frasco balança 1x e o slime pula para fora.
+		escapeSeconds = 0.9,
+		-- Efeitos reduzidos (Configurações): partículas × isto e sem zoom/raios.
+		reducedParticleFactor = 0.4,
+		-- Teto de partículas vivas (pool reaproveitado).
+		poolSize = 80,
 	},
 }
 

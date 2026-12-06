@@ -36,7 +36,8 @@ function AnnounceService.text(
 	return `{playerName} {action} um {rarityName} {name}{auraText}!`
 end
 
--- slime = { slimeId, auraId }. verb = "chocou" | "capturou" | "mutou".
+-- slime = { slimeId, auraId, superRare?, hidden? }. verb = "chocou" | "capturou" | "mutou".
+-- Rodada 10 (5d): super raro e canto escondido vão para o banner de todos.
 function AnnounceService.announce(player: Player, slime: any, verb: string)
 	if not VERBS[verb] or type(slime) ~= "table" then
 		return
@@ -45,13 +46,15 @@ function AnnounceService.announce(player: Player, slime: any, verb: string)
 	if def == nil then
 		return
 	end
-	local level = RarityStyle.announceLevel(Config, def.rarityId)
+	local special = slime.superRare == true or slime.hidden == true
+	local level = RarityStyle.announceLevel(Config, def.rarityId, special)
 	if level == nil then
 		return
 	end
 	local event = Remotes.event("Anuncio")
 	local payload = {
-		text = AnnounceService.text(player.DisplayName, verb, slime.slimeId, slime.auraId),
+		text = (if slime.superRare == true then "SUPER RARO! " else "")
+			.. AnnounceService.text(player.DisplayName, verb, slime.slimeId, slime.auraId),
 		level = level,
 		rarityId = def.rarityId,
 		slimeId = slime.slimeId,
@@ -67,11 +70,12 @@ end
 function AnnounceService.start()
 	Progress.listen(function(player, kind, info)
 		if kind == "capture" and type(info.slimeId) == "string" then
-			AnnounceService.announce(
-				player,
-				{ slimeId = info.slimeId, auraId = info.auraId },
-				"capturou"
-			)
+			AnnounceService.announce(player, {
+				slimeId = info.slimeId,
+				auraId = info.auraId,
+				superRare = info.superRare,
+				hidden = info.hidden,
+			}, "capturou")
 		end
 	end)
 end
