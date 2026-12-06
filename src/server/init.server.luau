@@ -70,6 +70,8 @@ local RerollService = require(script.Services.RerollService)
 local PurchaseGate = require(script.Services.PurchaseGate)
 local AnnounceService = require(script.Services.AnnounceService)
 local ZoneGuard = require(script.Services.ZoneGuard)
+local EngagementService = require(script.Services.EngagementService)
+local FarmService = require(script.Services.FarmService)
 local Remotes = require(script.Remotes)
 
 Remotes.start()
@@ -114,6 +116,9 @@ ReceiptService.setRerollHandler(RerollService.onCreditGranted)
 ReceiptService.setDirectSlimeHandler(PurchaseGate.onDirectSlimeCredit)
 -- Rodada 9: barreira física das zonas travadas + conferência de posição.
 ZoneGuard.start()
+-- Rodada 10: convite/Premium/favorito/notificações e Modo Laboratório (farm AFK).
+EngagementService.start()
+FarmService.start()
 StudioDebug.start()
 
 DataService.onPlayerReady(function(player)

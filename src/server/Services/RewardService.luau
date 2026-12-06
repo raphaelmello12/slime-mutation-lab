@@ -354,6 +354,9 @@ local function saveSettings(_player: Player, data: any, settings: any)
 		lowGraphics = settings.lowGraphics == true,
 		-- Rodada 8: "sempre pular" a animação de chocagem.
 		skipHatch = settings.skipHatch == true,
+		-- Rodada 10: avisos fora do jogo (padrão ligado) e efeitos reduzidos.
+		notifications = settings.notifications ~= false,
+		reduceFx = settings.reduceFx == true,
 	}
 	data.settings = clean
 	-- Sem mensagem: o cliente aplica na hora; aqui só persiste.

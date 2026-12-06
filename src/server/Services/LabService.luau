@@ -415,7 +415,7 @@ local function collectFlasks(player: Player)
 		return
 	end
 	data.flaskPending = 0
-	local got = Economy.earn(player, data, pending, "coleta_frascos", true)
+	local got = Economy.earn(player, data, pending, "coleta_frascos", true, nil, true)
 	Remotes.push(player, `Você coletou {got} moedas dos frascos!`)
 end
 

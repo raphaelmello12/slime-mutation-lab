@@ -106,6 +106,8 @@ local function start(player: Player, data: any, uids: any, confirmed: any)
 			plan.seconds
 		)}.`
 	)
+	-- Rodada 10: notificações (pedido de opt-in na 1ª mutação e aviso agendado).
+	Progress.record(player, "mutation_start", { seconds = plan.seconds })
 end
 
 local function collect(player: Player, data: any)

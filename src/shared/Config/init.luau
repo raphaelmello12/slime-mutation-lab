@@ -51,4 +51,6 @@ return Index.build({
 	Selling = require(script.Selling),
 	Reroll = require(script.Reroll),
 	Policy = require(script.Policy),
+	-- Rodada 10.
+	Engagement = require(script.Engagement),
 })

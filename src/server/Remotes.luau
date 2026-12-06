@@ -9,6 +9,7 @@ local Snapshot = require(script.Parent.Snapshot)
 local Luck = require(script.Parent.Services.Luck)
 local EventService = require(script.Parent.Services.EventService)
 local PolicyGate = require(script.Parent.Services.PolicyGate)
+local BonusContext = require(script.Parent.Services.BonusContext)
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config")) :: any
@@ -17,6 +18,7 @@ local Team = require(Shared:WaitForChild("Team")) :: any
 local CosmeticRules = require(Shared:WaitForChild("CosmeticRules")) :: any
 local Passes = require(Shared:WaitForChild("Passes")) :: any
 local Rewards = require(Shared:WaitForChild("Rewards")) :: any
+local CoinBonus = require(Shared:WaitForChild("CoinBonus")) :: any
 
 local Remotes = {}
 
@@ -28,6 +30,17 @@ local seasonalProvider: ((Player, any) -> (any?, string?))? = nil
 
 function Remotes.setSeasonalProvider(provider: (Player, any) -> (any?, string?))
 	seasonalProvider = provider
+end
+
+-- Rodada 10: a farm AFK registra quem monta a parte dela do snapshot.
+local farmProvider: ((Player, any) -> any)? = nil
+
+function Remotes.setFarmProvider(provider: (Player, any) -> any)
+	farmProvider = provider
+end
+
+local function coinMult(player: Player, data: any): number
+	return CoinBonus.multiplier(data, Config, BonusContext.get(player))
 end
 
 local stateEvent: RemoteEvent? = nil
@@ -143,6 +156,14 @@ function Remotes.push(player: Player, message: string?)
 			warn(`[Slime Mutation Lab] evento sazonal no snapshot: {tostring(view)}`)
 		end
 	end
+	local farmView = nil
+	if farmProvider ~= nil then
+		local ok, view = pcall(farmProvider, player, data)
+		if ok then
+			farmView = view
+		end
+	end
+	local ctx = BonusContext.get(player)
 	event:FireClient(player, {
 		message = message or "",
 		state = Snapshot.build(profile.Data, Config, Luck.multiplier(player), nil, {
@@ -156,6 +177,12 @@ function Remotes.push(player: Player, message: string?)
 			serverLuckBy = ReplicatedStorage:GetAttribute("SorteServidorDe") or "",
 			groupRewardText = groupRewardText,
 			policy = PolicyGate.get(player),
+			-- Rodada 10.
+			coinMult = CoinBonus.multiplier(data, Config, ctx),
+			coinBonus = CoinBonus.describe(data, Config, ctx),
+			friendsInServer = ctx.friends,
+			premium = ctx.premium,
+			farm = farmView,
 		}),
 	})
 end
@@ -176,7 +203,7 @@ function Remotes.pushCoins(player: Player)
 		coinsOnly = true,
 		coins = data.coins,
 		incomePerSecond = Income.shelfPerSecond(data, Config, EventService.flaskMult())
-			* Passes.coinMultiplier(data, Config),
+			* coinMult(player, data),
 		luckBoostSeconds = Luck.boostSeconds(player),
 	})
 end
@@ -238,6 +265,10 @@ function Remotes.start()
 	ensureEvent(folder, "RerollAction")
 	ensureEvent(folder, "RequestPurchase")
 	ensureEvent(folder, "Anuncio")
+	-- Rodada 10: convite/favorito/notificações, farm AFK e animação de captura.
+	ensureEvent(folder, "Engajamento")
+	ensureEvent(folder, "FarmAction")
+	ensureEvent(folder, "CapturaFx")
 	-- Só existem no Studio: creditam produto/gamepass sem Robux para testar a loja.
 	for _, name in { "SimulatePurchase", "SimulatePass" } do
 		local simulate = folder:FindFirstChild(name)

@@ -65,6 +65,10 @@ Hud.mount({
 	rerollAction = remote("RerollAction"),
 	requestPurchase = remote("RequestPurchase"),
 	anuncio = remote("Anuncio"),
+	-- Rodada 10.
+	engajamento = remote("Engajamento"),
+	farmAction = remote("FarmAction"),
+	capturaFx = remote("CapturaFx"),
 	-- Só existe no Studio (o servidor não cria em jogo publicado).
 	simulate = if simulate ~= nil and simulate:IsA("RemoteEvent") then simulate else nil,
 	simulatePass = if simulatePass ~= nil and simulatePass:IsA("RemoteEvent")

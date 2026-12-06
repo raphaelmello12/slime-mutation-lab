@@ -69,6 +69,15 @@ local STRINGS: { [string]: { pt: string, en: string } } = {
 	["panel.storage"] = { pt = "Armazém de Slimes", en = "Slime Storage" },
 	["panel.sell"] = { pt = "Comprador de Slimes", en = "Slime Buyer" },
 	["panel.reroll"] = { pt = "Reroll de Elemento", en = "Element Reroll" },
+	-- Rodada 10.
+	["panel.farm"] = { pt = "Estação de Farm", en = "Farm Station" },
+	["invite.button"] = { pt = "👥 Convidar", en = "👥 Invite" },
+	["settings.notifications"] = { pt = "Avisos fora do jogo", en = "Out-of-game notifications" },
+	["settings.notificationsHint"] = {
+		pt = "Mutação pronta e Ovo de Chefe de volta (no máximo 1 aviso por dia; precisa permitir no Roblox).",
+		en = "Mutation ready and Boss Egg back (at most 1 per day; must be allowed in Roblox).",
+	},
+	["settings.reduceFx"] = { pt = "Reduzir efeitos", en = "Reduce effects" },
 	["hatch.skip"] = { pt = "Pular", en = "Skip" },
 	["hatch.new"] = { pt = "NOVO!", en = "NEW!" },
 	["eggs.odds"] = { pt = "Chances", en = "Odds" },

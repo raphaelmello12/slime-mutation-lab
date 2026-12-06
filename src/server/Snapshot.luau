@@ -967,7 +967,7 @@ function Snapshot.build(data: any, config: any, luck: number, _pending: any, ext
 		luckBoostSeconds = extra.luckBoostSeconds or 0,
 		isStudio = extra.isStudio == true,
 		incomePerSecond = Income.shelfPerSecond(data, config, extraEarly.flaskMult or 1)
-			* Passes.coinMultiplier(data, config),
+			* (extra.coinMult or Passes.coinMultiplier(data, config)),
 		inventory = inventory,
 		team = teamUids,
 		teamExplicit = #explicitTeam > 0,
@@ -1026,7 +1026,17 @@ function Snapshot.build(data: any, config: any, luck: number, _pending: any, ext
 		-- Rodada 7: evento sazonal ativo (painel Natal) ou nil.
 		seasonal = extra.seasonal,
 		vip = Passes.isVip(data, config),
-		coinMultiplier = Passes.coinMultiplier(data, config),
+		coinMultiplier = extra.coinMult or Passes.coinMultiplier(data, config),
+		-- Rodada 10: bônus de moedas (amigos, Premium, passes), farm AFK, favorito.
+		coinBonus = extra.coinBonus or {},
+		coinBonusCap = (config.Engagement or {}).coinBonus,
+		friendsInServer = extra.friendsInServer or 0,
+		premium = extra.premium == true,
+		farm = extra.farm,
+		engagement = {
+			favoritePrompted = data.favoritePrompted == true,
+			notifyPrompted = data.notifyPrompted == true,
+		},
 		group = {
 			active = (config.Monetization.group.groupId or 0) > 0,
 			groupId = config.Monetization.group.groupId or 0,

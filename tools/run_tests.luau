@@ -436,6 +436,9 @@ local round9 = require("./round9_tests")
 round9(test, eq, close, config)
 local round9b = require("./round9b_tests")
 round9b(test, eq, close, config)
+-- Rodada 10: parte 0 (convite, Premium, farm AFK, avisos) e loja.
+local round10 = require("./round10_tests")
+round10(test, eq, close, config)
 
 test("simulação de 200000 chocas", function()
 	local report = Odds.simulate(200000, 2)

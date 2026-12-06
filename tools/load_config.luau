@@ -49,6 +49,7 @@ local config = Index.build({
 	Selling = require("../src/shared/Config/Selling"),
 	Reroll = require("../src/shared/Config/Reroll"),
 	Policy = require("../src/shared/Config/Policy"),
+	Engagement = require("../src/shared/Config/Engagement"),
 })
 -- Rodada 9 (auditoria S6): os códigos moram no servidor; o servidor (e os testes)
 -- copiam a lista para a config.

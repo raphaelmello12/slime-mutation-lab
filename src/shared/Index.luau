@@ -76,6 +76,8 @@ function Index.build(parts: {
 	Selling: any?,
 	Reroll: any?,
 	Policy: any?,
+	Engagement: any?,
+	LabUpgrades: any?,
 }): any
 	-- Os quatro últimos são opcionais para os testes montarem configs parciais.
 	local hunting = parts.Hunting or { biomes = {} }
@@ -156,6 +158,9 @@ function Index.build(parts: {
 		Selling = parts.Selling,
 		Reroll = parts.Reroll,
 		Policy = parts.Policy,
+		-- Rodada 10.
+		Engagement = parts.Engagement,
+		LabUpgrades = parts.LabUpgrades,
 		Mutants = mutants,
 		EventSlimes = eventSlimes,
 		Seasonal = seasonal,

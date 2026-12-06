@@ -165,4 +165,67 @@ function LabProps.buildRerollStation(): Model?
 	return model
 end
 
+-- Rodada 10: Estação de Farm (Modo Laboratório). Esteira com frascos e um
+-- contador; o prompt abre o painel "farm" (ligar/desligar e contador da sessão).
+function LabProps.buildFarmStation(): (Model?, BasePart?)
+	local lab = labFolder()
+	if lab == nil then
+		return nil, nil
+	end
+	local at = spotOf("farmStation")
+	local model = Instance.new("Model")
+	model.Name = "EstacaoFarm"
+	model.Parent = lab
+	local base = Build.block(
+		model,
+		"Base",
+		Vector3.new(4, 1, 7),
+		CFrame.new(at + Vector3.new(0, 0.5, 0)),
+		Color3.fromRGB(70, 80, 110),
+		Enum.Material.Metal
+	)
+	local tank = Build.cylinder(
+		model,
+		"Tanque",
+		2.6,
+		3.4,
+		at + Vector3.new(0, 1, -1.8),
+		Color3.fromRGB(120, 255, 170),
+		Enum.Material.Glass
+	)
+	tank.Transparency = 0.35
+	Build.decor(tank)
+	local core = ball(
+		model,
+		"Nucleo",
+		Vector3.new(1.4, 1.4, 1.4),
+		at + Vector3.new(0, 2.7, -1.8),
+		Color3.fromRGB(255, 215, 80),
+		Enum.Material.Neon
+	)
+	core:SetAttribute("FarmNucleo", true)
+	for index = 1, 3 do
+		local flask = ball(
+			model,
+			"Frasco",
+			Vector3.new(0.8, 0.8, 0.8),
+			at + Vector3.new(0, 1.4, 0.2 + (index - 1) * 1.1),
+			Color3.fromRGB(110, 210, 255),
+			Enum.Material.Neon
+		)
+		flask.Transparency = 0.2
+	end
+	Build.billboard(
+		model,
+		"Placa",
+		at + Vector3.new(0, 6, 0),
+		UDim2.fromOffset(240, 46),
+		Color3.fromRGB(255, 225, 120),
+		60
+	).Text =
+		"Estação de Farm (AFK)"
+	Build.prompt(base, "Modo Laboratório", "Estação de Farm", "farm")
+	return model, base
+end
+
 return LabProps

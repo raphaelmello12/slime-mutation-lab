@@ -9,15 +9,24 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Analytics = require(script.Parent.Analytics)
 local Progress = require(script.Parent.Progress)
+local BonusContext = require(script.Parent.BonusContext)
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config")) :: any
-local Passes = require(Shared:WaitForChild("Passes")) :: any
+local CoinBonus = require(Shared:WaitForChild("CoinBonus")) :: any
 
 local Economy = {}
 
 -- Fontes de renda contínua (agrupadas no Analytics).
-local GROUPED: { [string]: boolean } = { renda_frascos = true }
+local GROUPED: { [string]: boolean } = { renda_frascos = true, farm_afk = true }
+
+-- Rodada 10: multiplicador total (passes × amigos/Premium, com teto). `offline`
+-- (coleta dos frascos de quando estava fora) só leva os passes.
+function Economy.multiplier(player: Player, data: any, offline: boolean?): number
+	local ctx = BonusContext.get(player)
+	ctx.offline = offline == true
+	return CoinBonus.multiplier(data, Config, ctx)
+end
 
 -- Credita moedas. Devolve o valor final creditado.
 -- `kind` do Analytics: Gameplay, TimedReward, Onboarding, IAP, Shop.
@@ -27,14 +36,15 @@ function Economy.earn(
 	amount: number,
 	source: string,
 	boostable: boolean,
-	kind: string?
+	kind: string?,
+	offline: boolean?
 ): number
 	if type(amount) ~= "number" or amount ~= amount or amount <= 0 then
 		return 0
 	end
 	local final = amount
 	if boostable then
-		final = math.floor(amount * Passes.coinMultiplier(data, Config) + 0.5)
+		final = math.floor(amount * Economy.multiplier(player, data, offline) + 0.5)
 	end
 	data.coins = (data.coins or 0) + final
 	Economy.earned(player, data, final, source, kind)

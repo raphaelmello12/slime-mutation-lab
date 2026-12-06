@@ -46,6 +46,8 @@ local StoragePanel = require(script.Parent:WaitForChild("StoragePanel")) :: any
 local SellPanel = require(script.Parent:WaitForChild("SellPanel")) :: any
 local RerollPanel = require(script.Parent:WaitForChild("RerollPanel")) :: any
 local AnnounceUi = require(script.Parent:WaitForChild("AnnounceUi")) :: any
+local FarmPanel = require(script.Parent:WaitForChild("FarmPanel")) :: any
+local EngagementClient = require(script.Parent:WaitForChild("EngagementClient")) :: any
 local Locale = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Locale")) :: any
 
 local Hud = {}
@@ -79,6 +81,8 @@ local PANELS: { [string]: { title: string, menu: string, module: any } } = {
 	armazem = { title = "panel.storage", menu = "menu.storage", module = StoragePanel },
 	venda = { title = "panel.sell", menu = "panel.sell", module = SellPanel },
 	reroll = { title = "panel.reroll", menu = "panel.reroll", module = RerollPanel },
+	-- Rodada 10: Estação de Farm (abre pelo prompt no laboratório).
+	farm = { title = "panel.farm", menu = "panel.farm", module = FarmPanel },
 }
 local MENU_ORDER = {
 	"natal",
@@ -392,16 +396,37 @@ function Hud.mount(remotes: any)
 		if serverLuck > 0 then
 			luckText ..= " 🍀"
 		end
+		-- Rodada 10: bônus de moedas ativo (amigos/Premium/passes) e farm da sessão.
+		local mult = tonumber(state.coinMultiplier) or 1
+		local bonusText = if mult > 1.001
+			then ` (x{Ui.formatRate(math.floor(mult * 100 + 0.5) / 100)})`
+			else ""
+		local farmSession = tonumber(player:GetAttribute("FarmSessao")) or 0
+		local farmText = if player:GetAttribute("FarmAtiva") == true
+			then `   ·   🧪 Farm +{Ui.formatCoins(farmSession)}`
+			else ""
 		stats.Text = table.concat({
-			`Moedas {Ui.formatCoins(tonumber(state.coins) or 0)}`,
+			`Moedas {Ui.formatCoins(tonumber(state.coins) or 0)}{bonusText}`,
 			`+{Ui.formatRate((tonumber(state.incomePerSecond) or 0) * 60)}/min`,
 			`Slimes {tostring(state.usedSlots or 0)}/{tostring(state.maxSlots or 0)}`,
 			luckText,
 			`Pistola nv {tostring(state.gunLevel or 1)}`,
 		}, "   ·   ") .. (if type(state.seasonal) == "table"
 			then `   ·   ❄ {Ui.formatCoins(tonumber(state.seasonal.flocos) or 0)}`
-			else "")
+			else "") .. farmText
 	end
+	player:GetAttributeChangedSignal("FarmSessao"):Connect(function()
+		renderStats()
+		if openPanel == "farm" then
+			renderPanel()
+		end
+	end)
+	player:GetAttributeChangedSignal("FarmAtiva"):Connect(function()
+		renderStats()
+		if openPanel == "farm" then
+			renderPanel()
+		end
+	end)
 
 	local function ownedCharge(chargeId: string): number
 		if state == nil or type(state.charges) ~= "table" then
@@ -750,6 +775,14 @@ function Hud.mount(remotes: any)
 		renderAll()
 	end
 	actions.play = SettingsPanel.play
+	-- Rodada 10: farm AFK, convite e avisos fora do jogo.
+	actions.farm = function(action: string)
+		if remotes.farmAction ~= nil then
+			remotes.farmAction:FireServer(action)
+		end
+	end
+	actions.invite = EngagementClient.invite
+	actions.setNotifications = EngagementClient.setNotifications
 
 	-- Moedas dos frascos enquanto estava fora: aviso com "Coletar" (uma vez).
 	local function offerOfflineCollect()
@@ -881,6 +914,28 @@ function Hud.mount(remotes: any)
 		end)
 	end
 	AnnounceUi.mount(Config)
+	EngagementClient.mount(remotes.engajamento, remotes.farmAction, showToast)
+	-- Rodada 10: botão "Convidar" fixo (o bônus aparece no status: x1,1 por amigo).
+	local inviteButton = Ui.button(
+		gui,
+		"👥 Convidar",
+		"primary",
+		UDim2.fromOffset(110, 34),
+		function()
+			EngagementClient.invite()
+		end
+	)
+	inviteButton.Name = "Convidar"
+	inviteButton.AnchorPoint = Vector2.new(0, 0)
+	inviteButton.Position = if touch then UDim2.new(0, 12, 0.42, 30) else UDim2.fromOffset(12, 6)
+	inviteButton.TextSize = 14
+	local function relabelInvite()
+		local friends = if state ~= nil then tonumber(state.friendsInServer) or 0 else 0
+		inviteButton.Text = if friends > 0
+			then `👥 Convidar ({friends} +{friends * 10}%)`
+			else "👥 Convidar"
+	end
+	player:GetAttributeChangedSignal("AmigosNoServidor"):Connect(relabelInvite)
 	if remotes.anuncio ~= nil then
 		remotes.anuncio.OnClientEvent:Connect(AnnounceUi.show)
 	end
@@ -923,6 +978,7 @@ function Hud.mount(remotes: any)
 			end
 		end
 		renderAll()
+		relabelInvite()
 		offerOfflineCollect()
 		if type(payload.message) == "string" then
 			showToast(payload.message)

@@ -16,7 +16,14 @@ local Locale = require(
 
 local SettingsPanel = {}
 
-local current = { sound = true, music = true, lowGraphics = false }
+local current = {
+	sound = true,
+	music = true,
+	lowGraphics = false,
+	skipHatch = false,
+	notifications = true,
+	reduceFx = false,
+}
 local config: any = nil
 local musicGroup: SoundGroup? = nil
 local effectsGroup: SoundGroup? = nil
@@ -127,10 +134,15 @@ function SettingsPanel.apply(settings: any)
 		return
 	end
 	local changedGraphics = (settings.lowGraphics == true) ~= current.lowGraphics
+	-- Rodada 10: guarda TODAS as opções (antes, mudar o som zerava o "sempre pular
+	-- chocagem", que não estava nesta tabela).
 	current = {
 		sound = settings.sound ~= false,
 		music = settings.music ~= false,
 		lowGraphics = settings.lowGraphics == true,
+		skipHatch = settings.skipHatch == true,
+		notifications = settings.notifications ~= false,
+		reduceFx = settings.reduceFx == true,
 	}
 	if musicGroup ~= nil then
 		(musicGroup :: SoundGroup).Volume = if current.music then 1 else 0
@@ -153,6 +165,11 @@ end
 
 function SettingsPanel.isLow(): boolean
 	return current.lowGraphics
+end
+
+-- Rodada 10: animações mais curtas e com menos partículas (captura, chocagem).
+function SettingsPanel.reduceFx(): boolean
+	return current.reduceFx or current.lowGraphics
 end
 
 function SettingsPanel.render(body: Instance, _state: any, actions: any)
@@ -178,6 +195,10 @@ function SettingsPanel.render(body: Instance, _state: any, actions: any)
 	toggle(2, "music", Locale.t("settings.music"))
 	toggle(3, "lowGraphics", Locale.t("settings.low"))
 	Ui.paragraph(card, Locale.t("settings.lowHint"), 11, Ui.COLORS.muted).LayoutOrder = 4
+	-- Rodada 10.
+	toggle(5, "reduceFx", Locale.t("settings.reduceFx"))
+	toggle(6, "notifications", Locale.t("settings.notifications"))
+	Ui.paragraph(card, Locale.t("settings.notificationsHint"), 11, Ui.COLORS.muted).LayoutOrder = 7
 
 	local language = Ui.card(body, "Idioma", 1)
 	Ui.label(language, Locale.t("settings.language"), 14, Ui.COLORS.accent).LayoutOrder = 0

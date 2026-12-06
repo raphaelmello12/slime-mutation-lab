@@ -30,6 +30,8 @@ local WorldLayout = {
 		-- Rodada 8: NPC Comprador (venda de slimes) e Estação de Reroll de Elemento.
 		buyer = { 7, 0, -14 },
 		rerollStation = { -19, 0, 5 },
+		-- Rodada 10: Estação de Farm (Modo Laboratório / moedas AFK), no meio do lab, longe dos outros prompts.
+		farmStation = { 0, 0, -4 },
 		-- Sala VIP (rodada 6): fora do laboratório, entre a porta e a Praça de Trocas.
 		vipRoom = { -20, 0, 32 },
 		-- Porta na parede da frente (+Z). O tutorial tranca aqui.
