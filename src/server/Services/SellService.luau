@@ -74,6 +74,8 @@ end
 
 function SellService.start()
 	LabProps.buildBuyer()
+	-- Rodada 13: Vendedor de Cargas (moedas) perto do spawn.
+	LabProps.buildChargeVendor()
 	DataService.onPlayerReleasing(function(player)
 		limiter:forget(player)
 	end)

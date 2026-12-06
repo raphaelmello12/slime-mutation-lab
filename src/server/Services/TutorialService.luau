@@ -53,7 +53,8 @@ local function hatchFirst(player: Player, elementId: any)
 	Remotes.push(
 		player,
 		`Nasceu {definition.displayName} (Comum)! Ele vai te acompanhar. `
-			.. `A porta abriu: siga a seta até a {zone.displayName} e lute com um slime selvagem.`
+			.. `A porta abriu: siga a seta até a {zone.displayName} e lute com um slime selvagem. `
+			.. "Cargas acabando? O Vendedor de Cargas 💰 fica aqui perto da porta e em todo ponto de viagem ✈."
 	)
 end
 

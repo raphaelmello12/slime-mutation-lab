@@ -8,6 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Build = require(script.Parent.Build)
 local WorldService = require(script.Parent.WorldService)
+local ChargeVendor = require(script.Parent.ChargeVendor)
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local WorldLayout = require(Shared:WaitForChild("WorldLayout")) :: any
@@ -114,6 +115,17 @@ function LabProps.buildBuyer(): Model?
 		"Comprador de Slimes"
 	Build.prompt(counter, "Vender slimes", "Comprador", "venda")
 	return model
+end
+
+-- Rodada 13: Vendedor de Cargas (moedas) perto do spawn, entre a porta e a Loja.
+function LabProps.buildChargeVendor(): Model?
+	local lab = labFolder()
+	if lab == nil then
+		return nil
+	end
+	local at = spotOf("chargeVendor")
+	-- De frente para a saída da porta do laboratório.
+	return ChargeVendor.build(lab, at, Vector3.new(0, at.Y, at.Z - 4))
 end
 
 -- Estação de Reroll: pedestal com 3 orbes coloridos.

@@ -13,6 +13,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local BattleService = require(script.Parent.BattleService)
 local Build = require(script.Parent.Build)
+local ChargeVendor = require(script.Parent.ChargeVendor)
 local DataService = require(script.Parent.DataService)
 local RateLimiter = require(script.Parent.RateLimiter)
 local WorldService = require(script.Parent.WorldService)
@@ -126,6 +127,8 @@ local function buildPad(parent: Instance, point: any)
 	end
 	local prompt = Build.prompt(stone, Locale.t("travel.go"), nameOf(point), "viagem")
 	prompt.MaxActivationDistance = 12
+	-- Rodada 13: Vendedor de Cargas (moedas) ao lado de todo ponto de viagem.
+	ChargeVendor.build(parent, at + Vector3.new(15, 0, 0), at)
 end
 
 local function discover(player: Player, data: any, point: any)

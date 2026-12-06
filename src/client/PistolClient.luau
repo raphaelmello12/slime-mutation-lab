@@ -332,7 +332,9 @@ local function startAspire()
 		return
 	end
 	if ownedOf(selectedCharge) <= 0 then
-		toast("Você não tem essa carga. Escolha outra (teclas 1-4) ou compre na Loja.")
+		toast(
+			"Você não tem essa carga. Escolha outra (teclas 1-4) ou compre com moedas: menu 💰 Cargas ou Vendedor de Cargas."
+		)
 		return
 	end
 	equipGun()

@@ -447,12 +447,12 @@ local function buildLab(folder: Folder)
 		Color3.fromRGB(70, 90, 130),
 		Enum.Material.SmoothPlastic
 	)
-	prompt(counter, "Abrir loja", "Cargas e pistola", "loja")
+	prompt(counter, "Abrir loja", "Pacotes Robux e pistola", "loja")
 	sign(
 		lab,
 		"PlacaLoja",
 		Vector3.new(shopAt.X, GROUND_TOP + 6, shopAt.Z),
-		"Loja de Cargas",
+		"💎 Loja (Robux e pistola)",
 		Color3.fromRGB(186, 230, 255),
 		60
 	)

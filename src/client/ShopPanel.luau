@@ -79,8 +79,10 @@ local function chargeCard(
 	-- Rodada 7: carga melhor libera pelo nível do jogador.
 	local needed = tonumber(charge.requiredLevel) or 1
 	local levelLocked = playerLevel < needed
+	-- Rodada 13: o nível trava só a COMPRA com moedas (as que você tem funcionam).
+	titleText = (if charge.coinBase == true then "💰 " else "💎 ") .. titleText
 	if levelLocked then
-		titleText ..= ` · {Locale.t("level.locked", { level = needed })}`
+		titleText ..= ` · compra com moedas no nv {needed}`
 	end
 	local title = Ui.label(card, titleText, 15)
 	title.Font = Enum.Font.GothamBold
@@ -95,6 +97,9 @@ local function chargeCard(
 	end
 	if charge.premium == true then
 		table.insert(lines, "Premium: a chance de captura é igual à da Básica; só muda a aura.")
+	end
+	if charge.coinBase == true then
+		table.insert(lines, "Carga de MOEDAS: pacotes x10 e x50 mais baratos no Mercado de Cargas.")
 	end
 	local ivFloor = tonumber(charge.ivFloor) or 0
 	if ivFloor > 0 then
@@ -128,8 +133,9 @@ local function chargeCard(
 			function() end
 		)
 	elseif softCost > 0 then
-		Ui.button(row, `Comprar 1 por {Ui.formatCoins(softCost)}`, "normal", half, function()
-			actions.buyCharge(chargeId)
+		-- Rodada 13: compra em quantidade (x1/x10/x50) no Mercado de Cargas.
+		Ui.button(row, `💰 Comprar (de {Ui.formatCoins(softCost)})`, "normal", half, function()
+			actions.openPanel("cargas")
 		end)
 	end
 end

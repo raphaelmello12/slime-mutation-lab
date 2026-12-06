@@ -47,6 +47,8 @@ local SellPanel = require(script.Parent:WaitForChild("SellPanel")) :: any
 local RerollPanel = require(script.Parent:WaitForChild("RerollPanel")) :: any
 local AnnounceUi = require(script.Parent:WaitForChild("AnnounceUi")) :: any
 local FarmPanel = require(script.Parent:WaitForChild("FarmPanel")) :: any
+-- Rodada 13: Mercado de Cargas (moedas).
+local ChargeShopPanel = require(script.Parent:WaitForChild("ChargeShopPanel")) :: any
 local UpgradePanel = require(script.Parent:WaitForChild("UpgradePanel")) :: any
 local EngagementClient = require(script.Parent:WaitForChild("EngagementClient")) :: any
 local PistolClient = require(script.Parent:WaitForChild("PistolClient")) :: any
@@ -88,6 +90,8 @@ local PANELS: { [string]: { title: string, menu: string, module: any } } = {
 	-- Rodada 10: Estação de Farm (abre pelo prompt no laboratório).
 	farm = { title = "panel.farm", menu = "panel.farm", module = FarmPanel },
 	melhorias = { title = "panel.upgrades", menu = "menu.upgrades", module = UpgradePanel },
+	-- Rodada 13: Mercado de Cargas (moedas), também no NPC e na luta.
+	cargas = { title = "panel.charges", menu = "menu.charges", module = ChargeShopPanel },
 }
 local MENU_ORDER = {
 	"natal",
@@ -96,6 +100,7 @@ local MENU_ORDER = {
 	"armazem",
 	"melhorias",
 	"ovos",
+	"cargas",
 	"loja",
 	"mutacao",
 	"fusao",
@@ -559,8 +564,9 @@ function Hud.mount(remotes: any)
 	actions.release = function(uid: string)
 		remotes.release:FireServer(uid)
 	end
-	actions.buyCharge = function(chargeId: string)
-		remotes.buyCharge:FireServer(chargeId)
+	-- Rodada 13: `amount` = 1, 10 ou 50; chargeId "gratis" = cargas grátis.
+	actions.buyCharge = function(chargeId: string, amount: number?)
+		remotes.buyCharge:FireServer(chargeId, amount or 1)
 	end
 	actions.upgradeGun = function(track: string?)
 		remotes.upgradeGun:FireServer(track)
@@ -597,7 +603,9 @@ function Hud.mount(remotes: any)
 	actions.capture = function(chargeId: string)
 		PistolClient.select(chargeId)
 		if ownedCharge(chargeId) <= 0 then
-			showToast("Você não tem essa carga. Compre na Loja ou escolha outra.")
+			showToast(
+				"Você não tem essa carga. Compre com moedas no menu 💰 Cargas ou escolha outra."
+			)
 			return
 		end
 		showToast(

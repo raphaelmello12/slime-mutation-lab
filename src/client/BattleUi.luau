@@ -32,6 +32,11 @@ local helpLabel: TextLabel? = nil
 local actionsRef: any = nil
 local movesLabel: TextLabel? = nil
 local popupHolder: Frame? = nil
+-- Rodada 13: "Comprar mais (moedas)" quando a carga está acabando.
+local buyRow: Frame? = nil
+local buyButton: TextButton? = nil
+local ChargeShop =
+	require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("ChargeShop")) :: any
 local config: any = nil
 local ElementIcon =
 	require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("ElementIcon")) :: any
@@ -253,10 +258,59 @@ local function build(payload: any)
 	feedback.LayoutOrder = 8
 	note = feedback
 
+	-- Rodada 13: compra direta de cargas de MOEDAS (aparece com pouca carga).
+	buyRow = nil
+	buyButton = nil
+	if payload.kind == "wild" then
+		local shopRow = Ui.row(frame, 7, 34)
+		shopRow.Visible = false
+		buyButton = Ui.button(shopRow, "", "primary", UDim2.new(0.62, -4, 1, 0), function()
+			local chargeId = BattleUi.coinChargeFor(actionsRef.getSelectedCharge())
+			actionsRef.buyCharge(chargeId, 10)
+		end)
+		Ui.button(shopRow, "💰 Mercado de Cargas", "normal", UDim2.new(0.38, -4, 1, 0), function()
+			actionsRef.openPanel("cargas")
+		end)
+		buyRow = shopRow
+	end
+
 	local bottom = Ui.row(frame, 9, 30)
 	Ui.button(bottom, "Fugir da luta", "danger", UDim2.fromOffset(140, 30), function()
 		actionsRef.flee()
 	end)
+end
+
+-- Carga de moedas para o "Comprar mais": a selecionada se for de moedas (Básica,
+-- Boa); se a selecionada for premium, a Básica.
+function BattleUi.coinChargeFor(selected: string): string
+	local charge = getConfig().chargesById[selected]
+	if charge ~= nil and charge.premium ~= true and (charge.softCost or 0) > 0 then
+		return selected
+	end
+	return "carga_basica"
+end
+
+-- Mostra o "Comprar mais" com a carga selecionada abaixo de Economy.chargeShop.lowAt.
+local function updateBuy(payload: any, selected: string)
+	local row = buyRow
+	local button = buyButton
+	if row == nil or button == nil then
+		return
+	end
+	local owned = 0
+	for _, chance in payload.captureRows or {} do
+		if tostring(chance.chargeId) == selected then
+			owned = tonumber(chance.owned) or 0
+		end
+	end
+	local cfg = getConfig()
+	row.Visible = ChargeShop.isLow(cfg, owned)
+	local chargeId = BattleUi.coinChargeFor(selected)
+	local price = ChargeShop.price(cfg, chargeId, 10) or 0
+	local name = if chargeId == "carga_boa" then "Boas" else "Básicas"
+	button.Text = if owned <= 0
+		then `💰 Sem carga! Comprar mais (moedas): 10 {name} por {Ui.formatCoins(price)}`
+		else `💰 Comprar mais (moedas): 10 {name} por {Ui.formatCoins(price)}`
 end
 
 local function update(payload: any)
@@ -267,7 +321,9 @@ local function update(payload: any)
 		tostring(enemy.elementName or ""),
 	}, " · ")
 	local kindText = if payload.kind == "boss" then "Chefe" else "Luta"
-	(title :: TextLabel).Text = `{superText}{kindText}: {tostring(enemy.name)} ({about})`
+	-- Rodada 13: nível do selvagem (mais alto = mais moedas).
+	local levelText = if (tonumber(enemy.level) or 0) > 0 then ` Nv {enemy.level}` else ""
+	(title :: TextLabel).Text = `{superText}{kindText}: {tostring(enemy.name)}{levelText} ({about})`
 	(title :: TextLabel).TextColor3 = Ui.colorFrom(enemy.rarityColor)
 	-- Rodada 7: ícone(s) do elemento do inimigo à esquerda do nome.
 	local iconKey = `{tostring(enemy.elementId)}|{tostring(enemy.secondaryElementId)}`
@@ -331,6 +387,7 @@ local function update(payload: any)
 				)} (você tem {tonumber(chance.owned) or 0}). `
 			end
 		end
+		updateBuy(payload, selected)
 		local pity = tonumber(payload.pityLeft) or 0
 		local throwsLeft = tonumber(payload.throwsLeft) or 0
 		local help = if payload.status == "stunned"

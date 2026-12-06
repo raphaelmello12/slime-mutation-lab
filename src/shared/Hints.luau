@@ -3,6 +3,8 @@
 -- Rodada 12: dicas do tutorial que aparecem UMA vez (data.hintsSeen). Puro (Lune).
 --   "zonas":  depois da 1ª captura, explica que subir de nível libera áreas;
 --   "limite": na 1ª vez que o laboratório fica quase cheio, explica o que fazer.
+-- Rodada 13:
+--   "cargas": logo depois do tutorial, mostra onde comprar cargas com moedas.
 
 local function loadSibling(name: string): any
 	local ok, className = pcall(function()
@@ -18,7 +20,10 @@ local ZoneGate = loadSibling("ZoneGate")
 
 local Hints = {}
 
-Hints.IDS = { "zonas", "limite" }
+Hints.IDS = { "zonas", "limite", "cargas" }
+
+Hints.CHARGES_TEXT =
+	"Cada aspiração gasta 1 carga. Compre cargas com moedas no Vendedor de Cargas 💰 (perto da porta do laboratório e em todo ponto de viagem ✈) ou no menu 💰 Cargas. Pacote x50 sai 20% mais barato. Sem cargas e sem moedas? Você ganha Básicas grátis."
 
 local function seen(data: any, id: string): boolean
 	return type(data.hintsSeen) == "table" and data.hintsSeen[id] == true
@@ -33,6 +38,9 @@ end
 function Hints.next(data: any, config: any): any?
 	if data.tutorialDone ~= true then
 		return nil
+	end
+	if not seen(data, "cargas") then
+		return { id = "cargas", text = Hints.CHARGES_TEXT }
 	end
 	local used = if type(data.inventory) == "table" then #data.inventory else 0
 	local max = tonumber(data.maxSlots) or 0
