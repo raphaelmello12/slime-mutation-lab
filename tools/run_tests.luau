@@ -442,6 +442,9 @@ round10(test, eq, close, config)
 
 local round11 = require("./round11_tests")
 round11(test, eq, close, config)
+-- Rodada 12: pistola, áreas, Lendário/Mítico shiny e limite de slimes.
+local round12 = require("./round12_tests")
+round12(test, eq, close, config)
 
 test("simulação de 200000 chocas", function()
 	local report = Odds.simulate(200000, 2)

@@ -6,7 +6,7 @@ local CosmeticShop = require("../src/shared/CosmeticShop")
 local Capture = require("../src/shared/Capture")
 local Trade = require("../src/shared/Trade")
 
-return function(test, eq, close, config)
+return function(test, eq, _close, config)
 	local function options(restricted: boolean?): any
 		return {
 			historyLimit = 50,
@@ -132,15 +132,12 @@ return function(test, eq, close, config)
 			)
 			eq(has(tabs, "reroll_escolher"), false, "reroll fora da loja")
 			eq(has(tabs, "slime_escolhido_epico"), false, "direto escondido sem crédito")
-			tabs = ShopLayout.build(
-				config,
-				{
-					products = rows,
-					passes = {},
-					policy = { offers = offers },
-					directSlimeCredits = 1,
-				}
-			)
+			tabs = ShopLayout.build(config, {
+				products = rows,
+				passes = {},
+				policy = { offers = offers },
+				directSlimeCredits = 1,
+			})
 			eq(has(tabs, "slime_escolhido_epico"), true, "direto visível com crédito guardado")
 		end
 	)
