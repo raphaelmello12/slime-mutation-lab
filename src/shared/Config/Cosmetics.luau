@@ -292,6 +292,23 @@ local Cosmetics: { CosmeticDef } = {
 			part("Ball", { 0.1 }, { 0, 0.32, 0.55 }, GOLD, "Foil"),
 		},
 	}),
+	-- Rodada 10: vem no Pacote Inicial Direto; também sai por moedas (regra de ouro).
+	item({
+		id = "mochila_frascos",
+		displayName = "Mochila de Frascos",
+		slot = "costas",
+		source = "robux",
+		productKey = "pacote_inicial_direto",
+		coins = 20000,
+		robuxLabel = 79,
+		description = "Mochila de cientista com dois frascos brilhantes.",
+		parts = {
+			part("Block", { 0.55, 0.5, 0.22 }, { 0, 0.02, 0.62 }, { 120, 80, 50 }, "Fabric"),
+			part("VCylinder", { 0.14, 0.3, 0.14 }, { -0.16, 0.36, 0.66 }, { 90, 255, 160 }, "Neon"),
+			part("VCylinder", { 0.14, 0.3, 0.14 }, { 0.16, 0.36, 0.66 }, { 120, 180, 255 }, "Neon"),
+			part("Block", { 0.5, 0.06, 0.24 }, { 0, -0.1, 0.62 }, GOLD, "Foil"),
+		},
+	}),
 	item({
 		id = "asas_morcego",
 		displayName = "Asas de Morcego",

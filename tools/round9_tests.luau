@@ -203,7 +203,12 @@ return function(test: any, eq: any, _close: any, config: any)
 				0,
 				restricted
 			)
-			eq(next(data.charges), nil, "nenhuma carga Robux")
+			-- Rodada 10 (S12): cargas são itens fixos e são entregues também aqui.
+			eq(
+				data.charges.carga_super,
+				config.devProductsById.pacote_cargas_super.grants[1].amount,
+				"cargas entregues (item fixo)"
+			)
 			-- Produto direto continua normal na região restrita.
 			Receipts.applyProduct(data, "r1", config.devProductsById.reroll_escolher, 0, restricted)
 			eq(data.rerollCredits, 1, "reroll direto entregue")
@@ -284,8 +289,8 @@ return function(test: any, eq: any, _close: any, config: any)
 			eq(Compliance.canOffer(config, brazil, "ovo_premium_10"), false, "Premium escondido")
 			eq(
 				Compliance.canOffer(config, brazil, "pacote_inicial"),
-				false,
-				"pacote aleatório escondido"
+				true,
+				"pacote de cargas é fixo (rodada 10, S12)"
 			)
 			eq(
 				Compliance.canOffer(config, open, "slime_escolhido_epico"),
@@ -389,8 +394,9 @@ return function(test: any, eq: any, _close: any, config: any)
 			for _, charge in config.Charges do
 				eq(charge.devProductId, 0, `{charge.id} sem id falso`)
 			end
-			for _, productId in config.Policy.paidRandomProducts do
-				local product = config.devProductsById[productId]
+			-- Rodada 10: todo produto com cargas (não só os aleatórios pagos).
+			for _, product in config.DevProducts do
+				local productId = product.id
 				for _, grant in product.grants do
 					local text = Capture.oddsText(config, grant.chargeId)
 					for _, rarity in config.Rarities do

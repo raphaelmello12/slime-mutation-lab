@@ -71,6 +71,10 @@ function Receipts.grant(data: any, product: any, now: number, boostCapSeconds: n
 			if type(data.serverLuckCredits) == "number" then data.serverLuckCredits else 0
 		) + 1
 	end
+	if type(product.slots) == "number" and product.slots > 0 then
+		data.maxSlots = (if type(data.maxSlots) == "number" then data.maxSlots else 0)
+			+ math.floor(product.slots)
+	end
 	if product.trainingCredit == true then
 		data.trainingCredits = (
 			if type(data.trainingCredits) == "number" then data.trainingCredits else 0
@@ -310,6 +314,9 @@ function Receipts.describe(
 	end
 	if product.directSlimeCredit == true then
 		table.insert(parts, "1 slime Épico à sua escolha (garantido, IV 50)")
+	end
+	if type(product.slots) == "number" and product.slots > 0 then
+		table.insert(parts, `+{math.floor(product.slots)} espaços no laboratório`)
 	end
 	if product.onceOnly == true then
 		table.insert(parts, "só 1 vez por conta")

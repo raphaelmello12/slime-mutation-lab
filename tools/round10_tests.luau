@@ -7,6 +7,8 @@ local LabUpgrades = require("../src/shared/LabUpgrades")
 local Income = require("../src/shared/Income")
 local CaptureFxRules = require("../src/shared/CaptureFxRules")
 local RarityStyle = require("../src/shared/RarityStyle")
+local Compliance = require("../src/shared/Compliance")
+local Receipts = require("../src/shared/Receipts")
 
 return function(test, eq, close, config)
 	local function withPasses(list: { string }): any
@@ -444,5 +446,80 @@ return function(test, eq, close, config)
 				error(`falta som {key} em Config/Audio`)
 			end
 		end
+	end)
+	test(
+		"r10 S12: cargas e Pacote Inicial fora dos aleatórios pagos; Ovo Premium continua",
+		function()
+			local brazil = Compliance.fromPolicyInfo(config, {
+				ArePaidRandomItemsRestricted = true,
+				IsPaidItemTradingAllowed = false,
+			})
+			for _, id in { "pacote_cargas_super", "pacote_cargas_mestras", "pacote_inicial" } do
+				eq(Compliance.isPaidRandom(config, id), false, id)
+				eq(Compliance.canOffer(config, brazil, id), true, id .. " no Brasil")
+			end
+			for _, id in { "ovo_premium_1", "ovo_premium_3", "ovo_premium_10" } do
+				eq(Compliance.isPaidRandom(config, id), true, id)
+				eq(Compliance.canOffer(config, brazil, id), false, id .. " some no Brasil")
+			end
+			-- Nada na lista entrega carga (a lista é só de sorteio no recibo).
+			for _, id in config.Policy.paidRandomProducts do
+				eq(#config.devProductsById[id].grants, 0, id .. " sem cargas")
+			end
+		end
+	)
+
+	test("r10 Pacote Inicial Direto: só itens fixos, 1x por conta, tudo sai jogando", function()
+		local product = config.devProductsById.pacote_inicial_direto
+		assert(product ~= nil, "existe")
+		eq(product.onceOnly, true, "oferta única")
+		eq(#product.grants, 0, "sem cargas")
+		eq(product.premiumEggs, nil, "sem ovo")
+		eq(product.coins, nil, "sem moedas")
+		eq(Compliance.isPaidRandom(config, product.id), false, "não é aleatório")
+		local brazil = Compliance.fromPolicyInfo(config, { ArePaidRandomItemsRestricted = true })
+		eq(Compliance.canOffer(config, brazil, product.id), true, "aparece no Brasil")
+		-- Regra de ouro: o cosmético também se compra com moedas.
+		for _, id in product.cosmeticIds do
+			local item = config.cosmeticsById[id]
+			assert(item ~= nil and item.coins > 0, `{id} sai por moedas`)
+			eq(item.atk == nil and item.luck == nil, true, `{id} só visual`)
+		end
+		assert(
+			config.LabUpgrades.upgrades ~= nil or config.LabUpgrades.armazem ~= nil,
+			"espaço sai do Armazém"
+		)
+		local data: any =
+			{ coins = 0, charges = {}, maxSlots = 25, purchaseHistory = {}, cosmetics = {} }
+		eq(
+			Receipts.applyProduct(
+				data,
+				"d1",
+				product,
+				0,
+				{ historyLimit = 50, boostCapSeconds = 3600 }
+			),
+			"granted",
+			"entrega"
+		)
+		eq(data.maxSlots, 30, "+5 espaços")
+		eq(data.trainingCredits, 1, "Treino Turbo")
+		eq(data.fusionCredits.fusao_m, 1, "crédito de fusão M")
+		assert(table.find(data.cosmetics, "mochila_frascos") ~= nil, "mochila")
+		eq(data.onceProducts.pacote_inicial_direto, true, "marcado")
+		eq(
+			Receipts.applyProduct(
+				data,
+				"d1",
+				product,
+				0,
+				{ historyLimit = 50, boostCapSeconds = 3600 }
+			),
+			"duplicate",
+			"idempotente"
+		)
+		eq(data.maxSlots, 30, "não duplica")
+		local text = Receipts.describe(product, config.chargesById, config.cosmeticsById)
+		assert(string.find(text, "+5 espaços", 1, true), "descrição cita os espaços")
 	end)
 end

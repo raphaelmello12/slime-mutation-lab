@@ -40,6 +40,8 @@ export type DevProductDef = {
 	serverLuck: boolean?,
 	-- Treino Turbo: 1 crédito de treino Robux (sem recarga, até 90%).
 	trainingCredit: boolean?,
+	-- Rodada 10: espaços extras no laboratório (inventário de slimes).
+	slots: number?,
 	-- Texto e preço sugerido para a loja (placeholder).
 	robuxLabel: number?,
 	category: string?,
@@ -214,6 +216,25 @@ local DevProducts: { DevProductDef } = {
 		durationSeconds = 0,
 		-- Rodada 8: sem moedas (o jogo não vende moedas por Robux). Recibo repetido
 		-- entrega as cargas de novo (a pessoa pagou).
+		onceOnly = true,
+	},
+	-- Rodada 10 (AUDITORIA 4.4): Pacote Inicial DIRETO. Só itens fixos, nada
+	-- aleatório: aparece em qualquer região. Tudo também sai jogando (regra de
+	-- ouro): a Mochila de Frascos custa moedas na loja de cosméticos, o Treino
+	-- Turbo e a fusão têm versão por moedas e os espaços vêm do Armazém.
+	{
+		id = "pacote_inicial_direto",
+		displayName = "Pacote Inicial Direto (oferta única)",
+		productId = 0,
+		robuxLabel = 79,
+		category = "oferta",
+		grants = {},
+		luckBonus = 0,
+		durationSeconds = 0,
+		cosmeticIds = { "mochila_frascos" },
+		trainingCredit = true,
+		fusionCredit = "fusao_m",
+		slots = 5,
 		onceOnly = true,
 	},
 	{

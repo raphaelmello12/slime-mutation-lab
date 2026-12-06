@@ -80,13 +80,11 @@ end
 
 -- Rodada 6: Potencial (IV) de um slime: nota, IV e valor efetivo de cada atributo
 -- e o custo do próximo treino com moedas.
--- Rodada 9 (auditoria, conformidade): produto aleatório pago com cargas mostra a
--- chance de captura de cada carga já no cartão da loja, antes da compra.
+-- Rodada 9 (auditoria, conformidade): produto com cargas mostra a chance de
+-- captura de cada carga já no cartão da loja, antes da compra. Rodada 10 (S12):
+-- vale para todo produto com cargas, mesmo fora da lista de aleatórios pagos.
 local function productDescription(config: any, product: any): string
 	local text = Receipts.describe(product, config.chargesById, config.cosmeticsById)
-	if table.find(config.Policy.paidRandomProducts, product.id) == nil then
-		return text
-	end
 	local seen = {}
 	for _, grant in product.grants or {} do
 		if not seen[grant.chargeId] then

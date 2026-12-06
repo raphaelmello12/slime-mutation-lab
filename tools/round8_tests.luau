@@ -333,7 +333,8 @@ return function(test: any, eq: any, close: any, config: any)
 			IsPaidItemTradingAllowed = true,
 		})
 		eq(Compliance.canOffer(config, brazil, "ovo_premium_1"), false, "sem Premium no Brasil")
-		eq(Compliance.canOffer(config, brazil, "pacote_cargas_super"), false, "sem carga Robux")
+		-- Rodada 10 (S12): carga é item fixo; o pacote aparece também no Brasil.
+		eq(Compliance.canOffer(config, brazil, "pacote_cargas_super"), true, "carga Robux é fixa")
 		eq(Compliance.canOffer(config, brazil, "slime_escolhido_epico"), true, "alternativa direta")
 		eq(Compliance.canOffer(config, brazil, "reroll_escolher"), true, "reroll direto ok")
 		eq(Compliance.canOffer(config, open, "ovo_premium_1"), true, "Premium onde pode")

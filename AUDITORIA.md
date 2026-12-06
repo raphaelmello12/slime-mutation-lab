@@ -93,11 +93,12 @@ Li o servidor inteiro (`src/server`), as regras puras (`src/shared`), a configur
   - o servidor confere a cada segundo e devolve para a entrada quem estiver dentro de um bioma sem nível;
   - o ponto de viagem só é descoberto se o jogador tiver o nível da zona.
 
-### S12. Captura com carga comprada não marca o slime como pago. **Médio (conformidade).** 🙋
+### S12. Captura com carga comprada não marca o slime como pago. **Médio (conformidade).** ✅
 - **Onde:** `src/server/Services/BattleService.luau:158`.
 - **O que acontece:** o `Config/Policy` trata pacote de cargas como item aleatório pago, mas o slime capturado com essa carga não recebe marca. Para marcar seria preciso separar no inventário as cargas pagas das ganhas.
 - **Hoje:** em região restrita os pacotes de cargas já não aparecem nem são entregues (S3), então lá não há carga paga. Nas outras regiões trocar é permitido.
 - **Decisão do Raphael:** separar as cargas pagas, ou tirar as cargas da lista de "aleatórios" (a carga em si é fixa, só o uso é sorteado).
+- **Rodada 10:** decidido tirar da lista. Os pacotes de cargas e o Pacote Inicial saíram de `Config/Policy.paidRandomProducts`: o que se compra é fixo (ex.: 5 Cargas Super), o sorteio só acontece ao usar, como com a carga grátis. A chance de captura por carga continua no cartão da loja.
 
 ### S13. Fim do evento sazonal no meio da luta. **Baixo.** ⏳
 - **Onde:** `src/server/Services/WorldService.luau:2237`.
@@ -236,7 +237,7 @@ Li o servidor inteiro (`src/server`), as regras puras (`src/shared`), a configur
 1. **🙋 Alto (ação manual): todos os ids estão em 0.** São os 22 dev products (`Config/DevProducts.luau`), os 6 passes (`Config/Monetization.luau`) e os 52 cosméticos (`Config/CosmeticProductIds.luau`). As notas da rodada 8 listavam só 6 produtos para criar. A lista completa está em NOTES-RODADA-9, "Passos manuais".
 2. **✅ Médio: produtos sem preço no botão.** Pacotes de cargas, poção de sorte, fusões P–XXG e pular incubadora apareciam só como "Comprar (Robux)". Agora todos têm `robuxLabel`.
 3. **✅ Baixo: ids falsos nas cargas premium** (`Config/Charges.luau:46,55`, 1001/1002). Zerados.
-4. **🙋 Médio: o Brasil fica sem Pacote Inicial.** O pacote é aleatório pago (cargas) e some na região restrita, que deve ser o público principal. Ganho rápido: um **"Pacote Inicial Direto"** só com itens diretos (cosmético exclusivo, Treino Turbo, crédito de fusão, espaço). Não implementei: é produto novo.
+4. **✅ (rodada 10) Médio: o Brasil fica sem Pacote Inicial.** O pacote é aleatório pago (cargas) e some na região restrita, que deve ser o público principal. Ganho rápido: um **"Pacote Inicial Direto"** só com itens diretos (cosmético exclusivo, Treino Turbo, crédito de fusão, espaço). Não implementei: é produto novo.
 5. **Ganhos rápidos que faltam** (ideias para aprovar, não implementadas):
    - presentear produtos e passes para amigos;
    - poção de sorte de 1 h e de 3 h;
@@ -263,5 +264,5 @@ Li o servidor inteiro (`src/server`), as regras puras (`src/shared`), a configur
 | AFK | Falta (os frascos já rendem offline por até 8 h). | Aviso de inatividade, ou "Modo Laboratório" que deixa o jogador parado no lab rendendo frascos sem levar kick de 20 min. | Médio |
 | Notificações | Falta. | `ExperienceNotificationService`: "sua mutação ficou pronta" e "seu ovo diário de chefe voltou". | Médio |
 | Bônus Roblox Premium | Falta. | +10% de moedas para assinantes Premium (ajuda no pagamento por engajamento). | Baixo |
-| Pacote Inicial Direto (Brasil) | Falta. | Ver item 4.4. | Baixo |
+| Pacote Inicial Direto (Brasil) | ✅ Rodada 10: `pacote_inicial_direto` (79 R$, 1x): Mochila de Frascos, Treino Turbo, crédito de Fusão M e +5 espaços. | Ver item 4.4. | Baixo |
 | Mobile: menu em cima do joystick | **Bug, não recurso.** ✅ Corrigido nesta rodada: no toque o menu vira o botão "📋 Menu" acima do joystick (ver NOTES-RODADA-9). | — | — |
