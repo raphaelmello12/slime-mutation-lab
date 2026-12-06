@@ -28,6 +28,9 @@ do
 	localizationTable.Parent = LocalizationService
 end
 
+-- Rodada 9 (auditoria S6): códigos promocionais só existem na cópia do servidor.
+Config.Monetization.codes = require(script.CodesList)
+
 local problems = ValidateConfig.collect(Config)
 if #problems > 0 then
 	error("[Slime Mutation Lab] Config inválida:\n- " .. table.concat(problems, "\n- "))
@@ -139,6 +142,11 @@ Remotes.requestStateEvent().OnServerEvent:Connect(function(player: Player)
 end)
 DataService.onPlayerReleasing(function(player)
 	stateLimiter:forget(player)
+end)
+-- Rodada 9 (auditoria B7): esquece o jogador em todos os limitadores, mesmo se o
+-- perfil nunca carregou (o onPlayerReleasing só dispara com sessão aberta).
+game:GetService("Players").PlayerRemoving:Connect(function(player)
+	task.delay(5, RateLimiter.forgetAll, player)
 end)
 
 IncomeService.start()

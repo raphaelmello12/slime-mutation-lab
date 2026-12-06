@@ -126,6 +126,30 @@ local function applyOffline(profile: any)
 	data.lastSeen = now
 end
 
+local function deepClone(value: any): any
+	if type(value) ~= "table" then
+		return value
+	end
+	local copy = {}
+	for key, inner in value do
+		copy[key] = deepClone(inner)
+	end
+	return copy
+end
+
+-- Igual ao Reconcile do ProfileStore (preenche o que falta, recursivo).
+local function reconcile(target: any, template: any)
+	for key, value in template do
+		if type(key) == "string" then
+			if target[key] == nil then
+				target[key] = deepClone(value)
+			elseif type(target[key]) == "table" and type(value) == "table" then
+				reconcile(target[key], value)
+			end
+		end
+	end
+end
+
 local function onPlayerAdded(player: Player)
 	local profile = store:StartSessionAsync(`Player_{player.UserId}`, {
 		Cancel = function()
@@ -141,9 +165,10 @@ local function onPlayerAdded(player: Player)
 	end
 
 	profile:AddUserId(player.UserId)
-	profile:Reconcile()
 	-- Rodada 6: save gravado por um servidor mais novo (deploy em andamento) não é
 	-- tocado por este servidor antigo: devolve a sessão e pede para entrar de novo.
+	-- Rodada 9 (auditoria B4): confere ANTES do Reconcile (senão o servidor antigo
+	-- enfiaria campos do modelo velho no save novo).
 	if Migrations.isFromFuture(profile.Data) then
 		profile:EndSession()
 		if player.Parent == Players then
@@ -151,18 +176,46 @@ local function onPlayerAdded(player: Player)
 		end
 		return
 	end
-	local migrated = Migrations.run(profile.Data, Config, os.time())
-	if #migrated > 0 then
-		print(
-			`[Slime Mutation Lab] Save de {player.UserId} migrado: {table.concat(migrated, ", ")}`
-		)
+	-- Rodada 9 (auditoria B2): migração e limpeza numa CÓPIA, dentro de pcall. Só
+	-- se tudo der certo a cópia vira o perfil. Se falhar, nada é gravado: a sessão
+	-- fecha sem mexer nos dados e o jogador recebe um aviso.
+	local working = deepClone(profile.Data)
+	local ok, err = pcall(function()
+		reconcile(working, TEMPLATE)
+		local migrated = Migrations.run(working, Config, os.time())
+		if #migrated > 0 then
+			print(
+				`[Slime Mutation Lab] Save de {player.UserId} migrado: {table.concat(migrated, ", ")}`
+			)
+		end
+		local notes = ProfileData.sanitize(working, Config, Passes.teamSize(working, Config))
+		if #notes > 0 then
+			warn(
+				`[Slime Mutation Lab] Perfil de {player.UserId} corrigido: {table.concat(
+					notes,
+					", "
+				)}`
+			)
+		end
+	end)
+	if not ok then
+		warn(`[Slime Mutation Lab] Falha ao preparar o save de {player.UserId}: {tostring(err)}`)
+		-- profile.Data não foi tocado: fechar a sessão grava o que já estava lá.
+		profile:EndSession()
+		if player.Parent == Players then
+			player:Kick(
+				"Não foi possível abrir seus dados agora (nada foi perdido). Entre de novo; se repetir, fale com o suporte."
+			)
+		end
+		return
 	end
-	local notes = ProfileData.sanitize(profile.Data, Config, Passes.teamSize(profile.Data, Config))
-	if #notes > 0 then
-		warn(
-			`[Slime Mutation Lab] Perfil de {player.UserId} corrigido: {table.concat(notes, ", ")}`
-		)
+	for key in table.clone(profile.Data) do
+		profile.Data[key] = nil
 	end
+	for key, value in working do
+		profile.Data[key] = value
+	end
+	profile:Reconcile()
 
 	profile.OnSave:Connect(function()
 		if profile:IsActive() then
@@ -171,11 +224,16 @@ local function onPlayerAdded(player: Player)
 	end)
 
 	profile.OnSessionEnd:Connect(function()
+		-- Rodada 9 (auditoria B5/B6): os listeners rodam ANTES de limpar a sessão
+		-- (o ranking ainda lê o perfil) e cada um em pcall (um erro não para os outros).
+		for _, listener in releaseListeners do
+			local okListener, listenerErr = pcall(listener, player)
+			if not okListener then
+				warn(`[Slime Mutation Lab] listener de saída falhou: {tostring(listenerErr)}`)
+			end
+		end
 		if sessions[player] == profile then
 			sessions[player] = nil
-		end
-		for _, listener in releaseListeners do
-			listener(player)
 		end
 		if player.Parent == Players then
 			player:Kick("Sessão encerrada: seus dados foram abertos em outro servidor.")
@@ -191,7 +249,10 @@ local function onPlayerAdded(player: Player)
 	sessions[player] = profile
 
 	for _, listener in readyListeners do
-		listener(player)
+		local okListener, listenerErr = pcall(listener, player)
+		if not okListener then
+			warn(`[Slime Mutation Lab] listener de entrada falhou: {tostring(listenerErr)}`)
+		end
 	end
 end
 

@@ -10,6 +10,9 @@ local Compliance = require("../src/shared/Compliance")
 local Fusion = require("../src/shared/Fusion")
 local Breeding = require("../src/shared/Breeding")
 local ProfileData = require("../src/shared/ProfileData")
+local BagRules = require("../src/shared/BagRules")
+local Nickname = require("../src/shared/Nickname")
+local fs = require("@lune/fs")
 
 local function slime(uid: string, slimeId: string, extra: any?): any
 	local s: any = {
@@ -326,6 +329,38 @@ return function(test: any, eq: any, close: any, config: any)
 		eq(Fusion.deny(data, config, "a", "c"), "protected", "cadeado protegido")
 		eq(#Fusion.partners(data, config, "a"), 0, "parceiros sem os protegidos")
 		eq(Fusion.deny(data, config, "b", "a"), nil, "favorito pode ser o A (fica)")
+	end)
+
+	test("rodada 9: códigos promocionais fora da config do cliente", function()
+		local shared = fs.readFile("src/shared/Config/Monetization.luau")
+		for _, entry in config.Monetization.codes do
+			eq(string.find(shared, entry.code, 1, true), nil, `código {entry.code} fora do shared`)
+		end
+		assert(#config.Monetization.codes > 0, "servidor ainda tem os códigos")
+	end)
+
+	test("rodada 9: Bolsa só aceita lista limpa (tabela com buracos recusada)", function()
+		eq(BagRules.cleanList({ "a", "b" }, 10) ~= nil, true, "lista normal")
+		eq(BagRules.cleanList({ [1] = "a", [3] = "c" }, 10), nil, "buraco")
+		eq(BagRules.cleanList({ "a", x = "b" }, 10), nil, "chave de texto")
+		eq(BagRules.cleanList({ "a", 5 :: any }, 10), nil, "não-texto")
+		local many = {}
+		for index = 1, 11 do
+			many[index] = `u{index}`
+		end
+		eq(BagRules.cleanList(many, 10), nil, "passou do teto")
+		eq(BagRules.cleanList("a" :: any, 10), nil, "não-tabela")
+	end)
+
+	test("rodada 9: apelido tira caracteres invisíveis e de direção", function()
+		local rtl = utf8.char(0x202E)
+		local zw = utf8.char(0x200B)
+		local cleaned, denial = Nickname.validate(`Bo{zw}li{rtl}nha`, 20)
+		eq(denial, nil, "válido")
+		eq(cleaned, "Bolinha", "invisíveis removidos")
+		local only, empty = Nickname.validate(zw .. zw, 20)
+		eq(empty, nil, "só invisíveis vira vazio")
+		eq(only, "", "vazio volta ao nome da espécie")
 	end)
 
 	test("rodada 9: oferta gigante recusada cedo (sem n²)", function()

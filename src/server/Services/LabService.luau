@@ -9,6 +9,7 @@ local DataService = require(script.Parent.DataService)
 local RateLimiter = require(script.Parent.RateLimiter)
 local Remotes = require(script.Parent.Parent.Remotes)
 local Economy = require(script.Parent.Economy)
+local Fighters = require(script.Parent.Fighters)
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config")) :: any
@@ -18,6 +19,7 @@ local Team = require(Shared:WaitForChild("Team")) :: any
 local Inventory = require(Shared:WaitForChild("Inventory")) :: any
 local CosmeticRules = require(Shared:WaitForChild("CosmeticRules")) :: any
 local Passes = require(Shared:WaitForChild("Passes")) :: any
+local BagRules = require(Shared:WaitForChild("BagRules")) :: any
 local PlayerLevel = require(Shared:WaitForChild("PlayerLevel")) :: any
 
 local GUN_NAME = "Pistola de Vácuo"
@@ -373,6 +375,15 @@ local function releaseSlime(player: Player, uid: any)
 	end
 	local data = activeData(player)
 	if data == nil then
+		return
+	end
+	-- Rodada 9 (auditoria S9): mesma proteção da Bolsa (favorito, cadeado, time).
+	local protected = BagRules.releaseDeny(data, { uid }, Fighters.uids(data), 1)
+	if protected == "favorite" or protected == "locked" or protected == "team" then
+		Remotes.push(
+			player,
+			"Esse slime é favorito, tem cadeado ou está no time. Tire a marca antes."
+		)
 		return
 	end
 	local denial, removed = Inventory.release(data, uid)

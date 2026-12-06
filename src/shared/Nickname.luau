@@ -11,6 +11,21 @@ function Nickname.clean(text: any): string
 	if type(text) ~= "string" then
 		return ""
 	end
+	-- Rodada 9 (auditoria S15): tira invisíveis e marcas de direção do Unicode
+	-- (U+200B–U+200F, U+202A–U+202E, U+2066–U+2069, U+FEFF).
+	if utf8.len(text) ~= nil then
+		local kept = {}
+		for _, code in utf8.codes(text) do
+			local invisible = (code >= 0x200B and code <= 0x200F)
+				or (code >= 0x202A and code <= 0x202E)
+				or (code >= 0x2066 and code <= 0x2069)
+				or code == 0xFEFF
+			if not invisible then
+				table.insert(kept, utf8.char(code))
+			end
+		end
+		text = table.concat(kept)
+	end
 	local cleaned = string.gsub(text, "%c", " ")
 	cleaned = string.gsub(cleaned, "%s+", " ")
 	cleaned = string.gsub(cleaned, "^%s+", "")

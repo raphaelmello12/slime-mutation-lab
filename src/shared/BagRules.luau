@@ -89,6 +89,30 @@ function BagRules.equipBest(data: any, config: any, size: number): { string }
 	return uids
 end
 
+-- Rodada 9 (auditoria S8): lista que veio do cliente → lista limpa de strings
+-- (sem buracos, sem chaves estranhas). nil se não for uma lista válida.
+function BagRules.cleanList(raw: any, maxCount: number): { string }?
+	if type(raw) ~= "table" then
+		return nil
+	end
+	local count = 0
+	for key, value in raw do
+		count += 1
+		if count > maxCount or type(key) ~= "number" or type(value) ~= "string" or #value > 80 then
+			return nil
+		end
+	end
+	local list: { string } = {}
+	for index = 1, count do
+		local value = raw[index]
+		if type(value) ~= "string" then
+			return nil
+		end
+		list[index] = value
+	end
+	return list
+end
+
 -- Modo Excluir. Códigos: "empty", "too_many", "missing", "favorite", "locked",
 -- "team", "last_slime", "duplicate".
 function BagRules.releaseDeny(data: any, uids: any, fighters: { string }, maxCount: number): string?

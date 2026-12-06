@@ -51,16 +51,18 @@ local function onAction(player: Player, action: any, a: any, b: any)
 		local uids = BagRules.equipBest(data, Config, Passes.teamSize(data, Config))
 		Remotes.push(player, `Equipados os {#uids} mais fortes que você pode levar.`)
 	elseif action == "release" then
-		if type(a) ~= "table" or #a > MAX_RELEASE then
+		-- Rodada 9 (auditoria S8): só lista limpa (tabela com buracos burlava as travas).
+		local list = BagRules.cleanList(a, MAX_RELEASE)
+		if list == nil then
 			Remotes.push(player, DENIAL.too_many)
 			return
 		end
-		local denial = BagRules.releaseDeny(data, a, Fighters.uids(data), MAX_RELEASE)
+		local denial = BagRules.releaseDeny(data, list, Fighters.uids(data), MAX_RELEASE)
 		if denial ~= nil then
 			Remotes.push(player, DENIAL[denial] or "Não foi possível excluir.")
 			return
 		end
-		local removed = BagRules.releaseMany(data, a)
+		local removed = BagRules.releaseMany(data, list)
 		Remotes.push(player, `{removed} slime(s) liberado(s).`)
 	end
 end

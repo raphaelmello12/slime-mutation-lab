@@ -2,7 +2,7 @@
 
 local Index = require("../src/shared/Index")
 
-return Index.build({
+local config = Index.build({
 	Rarities = require("../src/shared/Config/Rarities"),
 	Mutations = require("../src/shared/Config/Mutations"),
 	Elements = require("../src/shared/Config/Elements"),
@@ -50,3 +50,7 @@ return Index.build({
 	Reroll = require("../src/shared/Config/Reroll"),
 	Policy = require("../src/shared/Config/Policy"),
 })
+-- Rodada 9 (auditoria S6): os códigos moram no servidor; o servidor (e os testes)
+-- copiam a lista para a config.
+config.Monetization.codes = require("../src/server/CodesList")
+return config

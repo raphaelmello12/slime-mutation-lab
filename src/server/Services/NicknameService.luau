@@ -8,6 +8,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local DataService = require(script.Parent.DataService)
+local RateLimiter = require(script.Parent.RateLimiter)
 local TextFilter = require(script.Parent.TextFilter)
 local Remotes = require(script.Parent.Parent.Remotes)
 
@@ -20,6 +21,8 @@ local NicknameService = {}
 
 local lastChange: { [Player]: number } = {}
 local busy: { [Player]: boolean } = {}
+-- Rodada 9 (auditoria S5): spam do remote some em silêncio (sem montar snapshot).
+local limiter = RateLimiter.new(4, 5)
 
 local function findSlime(player: Player, uid: string): (any?, any?)
 	local profile = DataService.getProfile(player)
@@ -37,6 +40,9 @@ local function speciesName(slime: any): string
 end
 
 local function setNickname(player: Player, uid: any, text: any)
+	if not limiter:allow(player, os.clock()) then
+		return
+	end
 	if type(uid) ~= "string" or #uid > 80 or busy[player] then
 		return
 	end
@@ -95,6 +101,7 @@ function NicknameService.start()
 	DataService.onPlayerReleasing(function(player)
 		lastChange[player] = nil
 		busy[player] = nil
+		limiter:forget(player)
 	end)
 	Remotes.event("SetNickname").OnServerEvent:Connect(setNickname)
 end
