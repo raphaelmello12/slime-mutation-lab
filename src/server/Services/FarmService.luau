@@ -208,12 +208,27 @@ function FarmService.start()
 		-- Voltou da reconexão anti-kick: põe na estação e religa (tempo contínuo segue).
 		if farm.active and now - farm.lastTick <= rules.resumeGraceSeconds then
 			task.spawn(function()
-				local character = player.Character or player.CharacterAdded:Wait()
+				-- Rodada 15: espera o personagem com prazo (se o jogador sair antes
+				-- de nascer, a thread não fica presa para sempre).
+				local character = player.Character
+				local deadline = os.clock() + 20
+				while character == nil and player.Parent ~= nil and os.clock() < deadline do
+					task.wait(0.25)
+					character = player.Character
+				end
+				if character == nil then
+					return
+				end
 				local root = character:WaitForChild("HumanoidRootPart", 10)
 				local at = stationPosition()
 				if root ~= nil and root:IsA("BasePart") and at ~= nil and player.Parent ~= nil then
 					character:PivotTo(CFrame.new(at + Vector3.new(-3, 3, 0)))
 					task.wait(0.5)
+					-- Rodada 15: o perfil pode ter sido encerrado durante a espera.
+					local current = DataService.getProfile(player)
+					if current == nil or not current:IsActive() or current.Data ~= data then
+						return
+					end
 					AfkFarm.start(data, Config, os.time())
 					publish(player, data)
 					Remotes.push(player, "Farm religada depois da reconexão. Continue rendendo!")

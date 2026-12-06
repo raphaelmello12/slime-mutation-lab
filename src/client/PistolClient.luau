@@ -19,6 +19,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local GuiService = game:GetService("GuiService")
 local StarterGui = game:GetService("StarterGui")
 local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
@@ -349,8 +350,37 @@ local function startAspire()
 	(remote :: RemoteEvent):FireServer("aspirar", battle.id, battle.wildKey, selectedCharge)
 end
 
+-- Rodada 15: o clique caiu em cima da interface do jogo (painel da luta, Bolsa,
+-- HUD)? Então não atira (GunRules.pointerBlocked).
+local function pointerOverUi(): boolean
+	local playerGui = player:FindFirstChildOfClass("PlayerGui")
+	local hud = if playerGui ~= nil then playerGui:FindFirstChild("SlimeMutationLab") else nil
+	if playerGui == nil or hud == nil then
+		return false
+	end
+	local location = UserInputService:GetMouseLocation()
+	local inset = GuiService:GetGuiInset()
+	local entries = {}
+	for _, object in playerGui:GetGuiObjectsAtPosition(location.X, location.Y - inset.Y) do
+		if object:IsDescendantOf(hud) then
+			local passThrough = progressBack ~= nil
+				and (object == progressBack or object:IsDescendantOf(progressBack))
+			table.insert(entries, {
+				visible = object.Visible,
+				transparency = object.BackgroundTransparency,
+				interactive = object:IsA("GuiButton") or object:IsA("TextBox"),
+				passThrough = passThrough,
+			})
+		end
+	end
+	return GunRules.pointerBlocked(entries)
+end
+
 -- Clique/toque com a pistola: lutar ou começar a aspirar.
 local function onPress()
+	if pointerOverUi() then
+		return
+	end
 	if stunned() then
 		local target = wildUnderPointer()
 		local mine = fightModel()

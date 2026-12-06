@@ -150,8 +150,10 @@ local STEPS: { Step } = {
 Migrations.CURRENT = STEPS[#STEPS].version
 
 function Migrations.versionOf(data: any): number
-	local version = data.dataVersion
-	return if type(version) == "number" and version >= 1 then math.floor(version) else 1
+	-- Rodada 15: versão salva como texto ("5") era lida como 1 e rodava todos os
+	-- passos de novo (o v5 apaga os tempos de espera dos pais).
+	local version = tonumber(data.dataVersion)
+	return if version ~= nil and version >= 1 then math.floor(version) else 1
 end
 
 -- Roda os passos que faltam. Devolve as notas aplicadas (vazia = já atualizado).

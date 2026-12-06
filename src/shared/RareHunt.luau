@@ -95,8 +95,27 @@ function RareHunt.onDefeat(data: any, config: any): string?
 end
 
 -- Um raro daquela raridade nasceu PARA este jogador (sorteio ou garantido).
-function RareHunt.reset(data: any, rarityId: string)
-	RareHunt.state(data)[rarityId] = 0
+-- Devolve o valor do contador antes de zerar (para RareHunt.restore).
+function RareHunt.reset(data: any, rarityId: string): number
+	local state = RareHunt.state(data)
+	local before = state[rarityId] or 0
+	state[rarityId] = 0
+	return before
+end
+
+-- Rodada 15 (bateria de bugs): o dono saiu do jogo sem capturar o raro que
+-- nasceu para ele. O contador tinha sido zerado no nascimento e ficava salvo
+-- assim: o garantido do anti-azar se perdia. Devolve o contador ao valor de
+-- antes do nascimento (sem nunca baixar o atual).
+function RareHunt.restore(data: any, rarityId: string, before: number?)
+	if type(before) ~= "number" or before ~= before or before <= 0 then
+		return
+	end
+	local state = RareHunt.state(data)
+	if state[rarityId] == nil then
+		return
+	end
+	state[rarityId] = math.max(state[rarityId], math.floor(before))
 end
 
 -- Cabe mais um raro vivo no bioma? `source` = "sorteio" | "garantia".
@@ -152,6 +171,25 @@ end
 function RareHunt.clock(seconds: number): string
 	local total = math.max(0, math.ceil(seconds))
 	return string.format("%d:%02d", math.floor(total / 60), total % 60)
+end
+
+-- Rodada 15 (bateria de bugs): o raro não some ao ser vencido (ele espera a
+-- captura). Sem esta marca, fugir/perder e lutar de novo pagava a vitória
+-- inteira de novo (moedas, XP ×3, drop, missões, ovos) e contava no anti-azar,
+-- que podia fazer nascer OUTRO raro. Só a 1ª vitória de cada jogador paga.
+-- Devolve true se é a 1ª vitória deste jogador contra este raro (e marca).
+function RareHunt.firstWin(wild: any, userId: number): boolean
+	if type(wild) ~= "table" then
+		return true
+	end
+	if type(wild.beatenBy) ~= "table" then
+		wild.beatenBy = {}
+	end
+	if wild.beatenBy[userId] == true then
+		return false
+	end
+	wild.beatenBy[userId] = true
+	return true
 end
 
 return RareHunt

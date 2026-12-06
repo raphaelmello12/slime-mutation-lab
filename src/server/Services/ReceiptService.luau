@@ -243,6 +243,12 @@ local function processReceipt(receiptInfo: any): Enum.ProductPurchaseDecision
 	then
 		return Enum.ProductPurchaseDecision.NotProcessedYet
 	end
+	-- Rodada 15: a espera acima pode durar até 10 s. Se o jogador saiu (ou o
+	-- perfil mudou) nesse meio tempo, não credita num perfil encerrado (o Roblox
+	-- reenvia o recibo na próxima entrada).
+	if not profile:IsActive() or DataService.getProfile(player) ~= profile then
+		return Enum.ProductPurchaseDecision.NotProcessedYet
+	end
 
 	local purchaseId = tostring(receiptInfo.PurchaseId)
 	local outcome = Receipts.apply(

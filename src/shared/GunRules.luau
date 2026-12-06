@@ -195,4 +195,26 @@ function GunRules.chargeColor(chargeId: string): { number }
 	return GunRules.CHARGE_COLORS[chargeId] or { 126, 255, 170 }
 end
 
+-- Rodada 15 (bateria de bugs): o clique/toque com a pistola não pode atirar
+-- quando cai em cima da interface. O Tool.Activated dispara mesmo em painéis
+-- que não são botões (Frame/TextLabel com Active = false), e o tiro começava
+-- uma luta ou a aspiração ao clicar no painel da luta, na Bolsa etc.
+-- `entries` = objetos de interface sob o ponteiro, já resumidos pelo cliente:
+-- { visible, transparency (fundo, 0..1), interactive (botão/caixa de texto),
+-- passThrough (ex.: a barra de progresso da aspiração) }.
+function GunRules.pointerBlocked(entries: { any }): boolean
+	for _, entry in entries do
+		if entry.visible == true and entry.passThrough ~= true then
+			if entry.interactive == true then
+				return true
+			end
+			local transparency = tonumber(entry.transparency) or 1
+			if transparency < 0.9 then
+				return true
+			end
+		end
+	end
+	return false
+end
+
 return GunRules

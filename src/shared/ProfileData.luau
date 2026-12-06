@@ -22,6 +22,11 @@ local Passes = loadSibling("Passes")
 
 local ProfileData = {}
 
+-- Rodada 15: teto de moedas (maior inteiro exato) e vagas padrão do laboratório
+-- (o mesmo Constants.MAX_SLOTS do template do DataService).
+local MAX_COINS = 2 ^ 53 - 1
+local DEFAULT_SLOTS = loadSibling("Constants").MAX_SLOTS
+
 local function nonNegative(value: any): number
 	if type(value) ~= "number" or value ~= value or value < 0 or value == math.huge then
 		return 0
@@ -102,8 +107,47 @@ function ProfileData.sanitize(data: any, config: any, teamSize: number): { strin
 		data.pendingFusion = nil
 	end
 
-	data.coins = math.floor(nonNegative(data.coins))
+	-- Rodada 15 (bateria de bugs): moedas em texto ou infinitas zeravam o saldo
+	-- inteiro. Texto numérico vale; infinito vira o teto (2^53 - 1).
+	local coins = tonumber(data.coins)
+	if coins == math.huge then
+		coins = MAX_COINS
+	end
+	data.coins = math.floor(math.min(nonNegative(coins), MAX_COINS))
 	data.coinRemainder = nonNegative(data.coinRemainder)
+
+	-- Rodada 15: números e contadores que o resto do jogo usa sem checar. Um
+	-- valor estragado (texto, NaN, negativo, não-tabela) quebrava a coleta da
+	-- incubadora e a troca (maxSlots em texto), tirava o limite do laboratório
+	-- (maxSlots NaN), travava as vagas por nível (levelSlots NaN), travava a pity
+	-- de captura (NaN) ou derrubava toda captura/vitória (pity não-tabela).
+	data.xp = nonNegative(tonumber(data.xp))
+	local maxSlots = tonumber(data.maxSlots)
+	if maxSlots == nil or maxSlots ~= maxSlots or maxSlots < 1 or maxSlots == math.huge then
+		if data.maxSlots ~= nil then
+			table.insert(notes, "maxSlots inválido")
+		end
+		maxSlots = DEFAULT_SLOTS
+	end
+	data.maxSlots = math.floor(maxSlots)
+	local levelSlots = tonumber(data.levelSlots)
+	if levelSlots ~= nil then
+		data.levelSlots = math.floor(math.min(nonNegative(levelSlots), data.maxSlots))
+	end
+	for _, key in { "capturePity", "dropPity", "hatchPity", "rareHunt" } do
+		local counters: { [any]: number } = {}
+		if type(data[key]) == "table" then
+			for counterKey, value in data[key] do
+				counters[counterKey] = math.floor(nonNegative(tonumber(value)))
+			end
+		elseif data[key] ~= nil then
+			table.insert(notes, `{key} inválido`)
+		end
+		data[key] = counters
+	end
+	for _, rarityId in { "Epico", "Lendario", "Mitico" } do
+		data.hatchPity[rarityId] = data.hatchPity[rarityId] or 0
+	end
 
 	if type(data.quarantine) ~= "table" then
 		data.quarantine = {}

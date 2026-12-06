@@ -33,6 +33,7 @@ local Constants = require(Shared:WaitForChild("Constants")) :: any
 local RNG = require(Shared:WaitForChild("RNG")) :: any
 local Battle = require(Shared:WaitForChild("Battle")) :: any
 local Drops = require(Shared:WaitForChild("Drops")) :: any
+local SellRules = require(Shared:WaitForChild("SellRules")) :: any
 local Capture = require(Shared:WaitForChild("Capture")) :: any
 local Team = require(Shared:WaitForChild("Team")) :: any
 local CosmeticRules = require(Shared:WaitForChild("CosmeticRules")) :: any
@@ -177,10 +178,18 @@ local function applyDrop(
 	end
 	if entry.kind == "slime" then
 		if Storage.captureTarget(data, Config) == nil then
-			if type(entry.pityGroup) == "string" and type(entry.pityAt) == "number" then
-				data.dropPity[entry.pityGroup] = entry.pityAt - 1
+			if Drops.whenFull(entry, data.dropPity) == "queued" then
+				return "Laboratório e Depósito cheios. O slime raro continua na fila da pity."
 			end
-			return "Laboratório e Depósito cheios. O slime raro continua na fila da pity."
+			-- Rodada 15: drop sem pity não se perde mais: vira o preço de venda.
+			local value = SellRules.price(Config, {
+				slimeId = entry.slimeId,
+				mutations = {},
+				stars = 0,
+				auraId = if type(entry.auraId) == "string" then entry.auraId else "",
+			}, LevelService.levelOf(player))
+			local got = Economy.earn(player, data, value, "drop_sem_espaco", false)
+			return `Laboratório e Depósito cheios: {entry.displayName} virou {got} moedas. Libere espaço para os próximos!`
 		end
 		local where = Storage.addNew(data, Config, {
 			uid = HttpService:GenerateGUID(false),
@@ -457,6 +466,26 @@ local function onWin(player: Player, session: Session)
 		local handler = trainerHandler
 		local note = if handler ~= nil then handler(player, session.trainer) else ""
 		Remotes.push(player, note)
+		return
+	end
+	-- Rodada 15: raro já vencido por este jogador (ele fugiu/perdeu e voltou):
+	-- volta a ficar atordoado, sem pagar a vitória de novo (RareHunt.firstWin).
+	if
+		session.kind == "wild"
+		and session.superRare
+		and session.wild ~= nil
+		and not RareHunt.firstWin(session.wild, player.UserId)
+	then
+		session.xpGiven = true
+		session.status = "stunned"
+		session.stunnedUntil = os.clock() + RareHunt.stunSeconds(Config)
+		WorldService.setWildHp(session.wild, 0, true)
+		Remotes.push(
+			player,
+			"Vitória! Ele está atordoado de novo: segure o clique nele com a pistola para aspirar. (Você já recebeu a recompensa deste raro.)"
+		)
+		rescueCharges(player, true)
+		pushBattle(player, session)
 		return
 	end
 	-- Rodada 13: moedas escalam com o nível do selvagem / a zona do chefe.

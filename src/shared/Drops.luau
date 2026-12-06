@@ -87,4 +87,20 @@ function Drops.roll(
 	return chosen, nextPity
 end
 
+-- Rodada 15 (bateria de bugs): drop de slime com Laboratório E Depósito cheios.
+-- Com pity (pityGroup/pityAt), o slime volta na próxima vitória (fila da pity).
+-- Sem pity (ex.: Estrelúcia do chefe de Natal) ele sumia e o texto ainda dizia
+-- "continua na fila". Agora devolve "coins": o servidor paga o preço de venda.
+function Drops.whenFull(entry: any, dropPity: any): string
+	if
+		type(entry.pityGroup) == "string"
+		and type(entry.pityAt) == "number"
+		and type(dropPity) == "table"
+	then
+		dropPity[entry.pityGroup] = entry.pityAt - 1
+		return "queued"
+	end
+	return "coins"
+end
+
 return Drops

@@ -454,6 +454,8 @@ round14(test, eq, close, config)
 -- Rodada 15: pendências da rodada 14 (A2, A3, B1) e bateria de bugs.
 local round15 = require("./round15_tests")
 round15(test, eq, close, config)
+local round15Bugs = require("./round15_bugs_tests")
+round15Bugs(test, eq, close, config)
 
 test("simulação de 200000 chocas", function()
 	local report = Odds.simulate(200000, 2)

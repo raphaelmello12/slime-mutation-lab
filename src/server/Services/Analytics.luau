@@ -14,6 +14,7 @@ local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local ScriptContext = game:GetService("ScriptContext")
 
+local RateLimiter = require(script.Parent.RateLimiter)
 local TelemetryRules = require(
 	game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("TelemetryRules")
 ) :: any
@@ -252,8 +253,12 @@ end
 
 local clientErrorCount: { [Player]: number } = {}
 
+-- Rodada 15: "loja"/"pedido_passe" iam direto para o AnalyticsService a cada
+-- evento (e "loja" abria um funil novo). Um cliente em loop gastava a cota.
+local telemetryLimiter = RateLimiter.new(5, 10)
+
 local function onTelemetry(player: Player, payload: any)
-	if type(payload) ~= "table" then
+	if type(payload) ~= "table" or not telemetryLimiter:allow(player, os.clock()) then
 		return
 	end
 	if payload.kind == "loja" then
@@ -293,6 +298,7 @@ function Analytics.start()
 		lastBalance[player] = nil
 		shopSession[player] = nil
 		clientErrorCount[player] = nil
+		telemetryLimiter:forget(player)
 	end)
 end
 

@@ -10,6 +10,7 @@ local Luck = require(script.Parent.Services.Luck)
 local EventService = require(script.Parent.Services.EventService)
 local PolicyGate = require(script.Parent.Services.PolicyGate)
 local BonusContext = require(script.Parent.Services.BonusContext)
+local PushGate = require(script.Parent.Services.PushGate)
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config")) :: any
@@ -129,7 +130,7 @@ local function refreshFollowers(player: Player, data: any)
 	end
 end
 
-function Remotes.push(player: Player, message: string?)
+local function sendState(player: Player, message: string?)
 	local event = stateEvent
 	if event == nil or player.Parent == nil then
 		return
@@ -187,6 +188,31 @@ function Remotes.push(player: Player, message: string?)
 		}),
 	})
 end
+
+-- Rodada 15: no máximo 1 estado completo a cada 0,15 s por jogador
+-- (Services/PushGate). Pedidos em loop de um cliente modificado não fazem mais
+-- o servidor montar centenas de snapshots por segundo.
+local pushGate = PushGate.new(0.15)
+
+function Remotes.push(player: Player, message: string?)
+	local decision, delay, text = pushGate:request(player, os.clock(), message)
+	if decision == "now" then
+		sendState(player, text)
+	elseif decision == "schedule" then
+		task.delay(delay, function()
+			local pending = pushGate:flush(player, os.clock())
+			if player.Parent == nil then
+				pushGate:forget(player)
+				return
+			end
+			sendState(player, pending)
+		end)
+	end
+end
+
+game:GetService("Players").PlayerRemoving:Connect(function(player: Player)
+	pushGate:forget(player)
+end)
 
 -- Só moeda e renda. A renda passiva chama isto a cada segundo; o snapshot
 -- inteiro só vai quando algo muda de verdade (choca, luta, compra...).

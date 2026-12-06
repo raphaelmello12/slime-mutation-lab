@@ -122,6 +122,15 @@ function DataService.onPlayerReady(listener: (Player) -> ())
 	table.insert(readyListeners, listener)
 end
 
+-- Rodada 15: roda no PlayerRemoving ANTES do EndSession, com o perfil ainda
+-- ativo, para a mudança entrar no último save (os de onPlayerReleasing rodam
+-- no OnSessionEnd, tarde demais para mexer nos dados).
+local beforeReleaseListeners: { (Player, any) -> () } = {}
+
+function DataService.onBeforeRelease(listener: (Player, any) -> ())
+	table.insert(beforeReleaseListeners, listener)
+end
+
 function DataService.onPlayerReleasing(listener: (Player) -> ())
 	table.insert(releaseListeners, listener)
 end
@@ -304,6 +313,16 @@ function DataService.bindPlayers()
 	Players.PlayerRemoving:Connect(function(player)
 		local profile = sessions[player]
 		if profile ~= nil and profile:IsActive() then
+			for _, listener in beforeReleaseListeners do
+				local okListener, listenerErr = pcall(listener, player, profile.Data)
+				if not okListener then
+					warn(
+						`[Slime Mutation Lab] listener antes da saída falhou: {tostring(
+							listenerErr
+						)}`
+					)
+				end
+			end
 			profile.Data.lastSeen = os.time()
 			profile:EndSession()
 		end

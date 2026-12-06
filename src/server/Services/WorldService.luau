@@ -26,6 +26,7 @@ local RareHunt = require(Shared:WaitForChild("RareHunt")) :: any
 
 local EventService = require(script.Parent.EventService)
 local Luck = require(script.Parent.Luck)
+local DataService = require(script.Parent.DataService)
 
 export type Wild = {
 	key: string,
@@ -54,6 +55,13 @@ export type Wild = {
 	reservedUntil: number?,
 	-- "sorteio" | "garantia" (só raros da rodada 14).
 	rareSource: string?,
+	-- Rodada 15: dono (fica mesmo depois da reserva) e o contador do anti-azar
+	-- dele antes do nascimento (volta ao perfil se ele sair sem capturar).
+	ownerId: number?,
+	rareRarity: string?,
+	counterBefore: number?,
+	-- Rodada 15: quem já recebeu a vitória contra este raro (RareHunt.firstWin).
+	beatenBy: { [number]: boolean }?,
 }
 
 export type Boss = {
@@ -2277,6 +2285,7 @@ spawnWild = function(
 		wild.reservedName = forced.owner.DisplayName
 		wild.reservedUntil = os.clock() + RareHunt.reserveSeconds(Config)
 		wild.rareSource = forced.source
+		wild.ownerId = forced.owner.UserId
 		model:SetAttribute("ReservadoPara", forced.owner.UserId)
 	end
 	model:SetAttribute("Chave", wild.key)
@@ -3028,22 +3037,22 @@ local function spawnRareFor(
 	rarityId: string,
 	source: string,
 	slimeId: string?
-): boolean
+): Wild?
 	if wildFolder == nil or not RareHunt.fits(Config, aliveRares(biome.id), source) then
-		return false
+		return nil
 	end
 	local chosen = slimeId
 	if chosen == nil then
 		local pool = WildRare.pool(Config, biome, rarityId)
 		if #pool == 0 then
-			return false
+			return nil
 		end
 		chosen = pool[random:NextInteger(1, #pool)]
 	end
 	local character = player.Character
 	local root = if character ~= nil then character:FindFirstChild("HumanoidRootPart") else nil
 	if root == nil or not root:IsA("BasePart") then
-		return false
+		return nil
 	end
 	rareCounter += 1
 	local index = RARE_BASE + rareCounter
@@ -3053,7 +3062,7 @@ local function spawnRareFor(
 		source = source,
 	})
 	local list = slots[biome.id]
-	return list ~= nil and list[index] ~= nil
+	return if list ~= nil then list[index] else nil
 end
 
 -- O jogador derrotou um selvagem (BattleService.onWin). Anti-azar primeiro; se
@@ -3069,8 +3078,10 @@ function WorldService.onWildDefeated(player: Player, wild: Wild?, data: any): (s
 		return nil, nil
 	end
 	local due = RareHunt.onDefeat(data, Config)
-	if due ~= nil and spawnRareFor(player, biome, due, "garantia") then
-		RareHunt.reset(data, due)
+	local guaranteed = if due ~= nil then spawnRareFor(player, biome, due, "garantia") else nil
+	if due ~= nil and guaranteed ~= nil then
+		guaranteed.rareRarity = due
+		guaranteed.counterBefore = RareHunt.reset(data, due)
 		return due, "garantia"
 	end
 	local mods = EventService.spawnMods()
@@ -3082,8 +3093,10 @@ function WorldService.onWildDefeated(player: Player, wild: Wild?, data: any): (s
 		eventMult = if mods ~= nil then mods.superRareMult else 1,
 	})
 	if slimeId ~= nil and rarityId ~= nil then
-		if spawnRareFor(player, biome, rarityId, "sorteio", slimeId) then
-			RareHunt.reset(data, rarityId)
+		local rolled = spawnRareFor(player, biome, rarityId, "sorteio", slimeId)
+		if rolled ~= nil then
+			rolled.rareRarity = rarityId
+			rolled.counterBefore = RareHunt.reset(data, rarityId)
 			return rarityId, "sorteio"
 		end
 	end
@@ -3103,6 +3116,28 @@ function WorldService.reservationDenial(player: Player, wild: Wild): string?
 		left
 	)}. Depois fica livre para todos.`
 end
+
+-- Rodada 15: o dono saiu sem capturar o raro que nasceu para ele. O contador
+-- do anti-azar volta ao valor de antes (o garantido não se perde) e a reserva
+-- acaba na hora (antes ficava travada até 75 s para os outros).
+DataService.onBeforeRelease(function(player: Player, data: any)
+	for _, list in slots do
+		for index, wild in list do
+			if index >= RARE_BASE and wild.ownerId == player.UserId then
+				if wild.rareRarity ~= nil then
+					RareHunt.restore(data, wild.rareRarity, wild.counterBefore)
+				end
+				wild.ownerId = nil
+				wild.counterBefore = nil
+				if wild.reservedFor == player.UserId then
+					wild.reservedFor = nil
+					wild.reservedUntil = nil
+					wild.model:SetAttribute("ReservadoPara", nil)
+				end
+			end
+		end
+	end
+end)
 
 -- Placa do raro: "reservado p/ Fulano 0:45" enquanto durar a reserva.
 local function updateReservations()
