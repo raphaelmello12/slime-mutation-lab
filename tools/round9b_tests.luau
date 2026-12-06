@@ -53,11 +53,20 @@ return function(test: any, eq: any, close: any, config: any)
 				local huge = Capture.chance(base, 50, 0, true, 50, 50, rules, gun)
 				assert(huge <= (rules.chanceCap or 1) + 1e-12, "teto da chance")
 				assert(Capture.chance(base, 1, 0.5, false, 1, 1, rules, gun) >= 0, "nunca negativa")
-				-- Super raro é mais difícil.
-				assert(
-					Capture.baseFor(rarity, true, config.Hunting) <= base + 1e-12,
-					"super raro não fica mais fácil"
-				)
+				-- Super raro é mais difícil (rodada 12: Lendário/Mítico têm base
+				-- própria, abaixo da do Comum e no máximo 10%).
+				local own = (config.Hunting.superRare.captureBase or {})[rarity.id]
+				if own ~= nil then
+					assert(
+						own <= 0.1 and own < config.raritiesById.Comum.captureBase,
+						"super raro com base própria baixa"
+					)
+				else
+					assert(
+						Capture.baseFor(rarity, true, config.Hunting) <= base + 1e-12,
+						"super raro não fica mais fácil"
+					)
+				end
 			end
 		end
 	)

@@ -380,7 +380,14 @@ return function(test, eq, close, config)
 			close(config.raritiesById[rarityId].captureBase, value, 1e-9, rarityId)
 		end
 		local superRare = Capture.baseFor(config.raritiesById.Lendario, true, config.Hunting)
-		close(superRare, 0.00315, 1e-6, "super raro lendário ~0,3%")
+		-- Rodada 12: base própria do super raro (era 0,7% × 0,45 ≈ 0,3%).
+		close(superRare, 0.07, 1e-6, "super raro lendário 7% (rodada 12)")
+		close(
+			Capture.baseFor(config.raritiesById.Mitico, true, config.Hunting),
+			0.035,
+			1e-6,
+			"super raro mítico 3,5% (rodada 12)"
+		)
 		eq(config.Hunting.throwsPerFight, 1, "1 arremesso por luta")
 	end)
 end

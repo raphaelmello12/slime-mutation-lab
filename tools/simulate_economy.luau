@@ -27,6 +27,7 @@ local process = require("@lune/process")
 local config = require("./load_config")
 local Drops = require("../src/shared/Drops")
 local Spawning = require("../src/shared/Spawning")
+local WildRare = require("../src/shared/WildRare")
 local Capture = require("../src/shared/Capture")
 local Fusion = require("../src/shared/Fusion")
 local EggRules = require("../src/shared/EggRules")
@@ -38,6 +39,9 @@ local RNG = require("../src/shared/RNG")
 local CoinBonus = require("../src/shared/CoinBonus")
 local AfkFarm = require("../src/shared/AfkFarm")
 local LabUpgrades = require("../src/shared/LabUpgrades")
+-- Rodada 12: melhorias da pistola (alcance, aspirar) e vagas por nível.
+local GunRules = require("../src/shared/GunRules")
+local Storage = require("../src/shared/Storage")
 
 local runs = tonumber(process.args[1]) or 6
 local DAYS = tonumber(process.args[2]) or 520
@@ -408,6 +412,9 @@ local function runOnce(profile: any, seed: number): any
 
 	-- Compras de progresso (reserva = quanto o jogador mantém no bolso).
 	local function buyProgress(level: number, reserve: number)
+		if not BEFORE then
+			Storage.syncLevelSlots(data, config, level)
+		end
 		local bought = true
 		while bought do
 			bought = false
@@ -457,6 +464,19 @@ local function runOnce(profile: any, seed: number): any
 					record("melhorias", cost)
 					bought = true
 				end
+				for _, track in GunRules.TRACKS do
+					if GunRules.upgradeDeny(data, config, track, level) == nil then
+						local cost = GunRules.upgradeCost(
+							config,
+							track,
+							GunRules.level(data, track)
+						) :: number
+						if data.coins - cost >= reserve then
+							record("pistola", GunRules.buyUpgrade(data, config, track))
+							bought = true
+						end
+					end
+				end
 			end
 		end
 	end
@@ -502,6 +522,11 @@ local function runOnce(profile: any, seed: number): any
 			local now = clock + fight * cycle
 			level = levelAt(activeHours + fight * cycle / 3600)
 			local slimeId, superRare = Spawning.roll(encounter, config, rng)
+			-- Rodada 12: troca shiny por Lendário/Mítico do bioma.
+			local rareId = WildRare.roll(config, biome, rng, {})
+			if rareId ~= nil then
+				slimeId, superRare = rareId, true
+			end
 			local entry, nextPity = Drops.roll(encounter.drops, 1, rng, dropPity, true)
 			dropPity = nextPity
 			if entry ~= nil then

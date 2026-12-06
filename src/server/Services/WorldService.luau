@@ -21,8 +21,10 @@ local SlimeModel = require(Shared:WaitForChild("SlimeModel")) :: any
 local ElementIcon = require(Shared:WaitForChild("ElementIcon")) :: any
 local CosmeticRules = require(Shared:WaitForChild("CosmeticRules")) :: any
 local WildDensity = require(Shared:WaitForChild("WildDensity")) :: any
+local WildRare = require(Shared:WaitForChild("WildRare")) :: any
 
 local EventService = require(script.Parent.EventService)
+local Luck = require(script.Parent.Luck)
 
 export type Wild = {
 	key: string,
@@ -36,6 +38,8 @@ export type Wild = {
 	secret: boolean,
 	-- Rodada 9: canto escondido (WorldLayout.pois.hidden), parado no canto.
 	hidden: boolean?,
+	-- Rodada 12: quando nasceu (vagas fixas trocam o ocupante parado).
+	spawnedAt: number?,
 	model: Model,
 	title: TextLabel?,
 	baseTitle: string?,
@@ -642,7 +646,30 @@ local function buildPortal(parent: Instance, biome: any)
 		(facing * CFrame.new(0, 14.5, 0)).Position,
 		`{biome.displayName} · {table.concat(names, "/")}`,
 		color
-	)
+	) -- Rodada 12: cadeado com o nível no portal (client/ZoneLocks esconde para quem
+	-- já tem o nível e mostra "Liberado").
+	local zone = if type(biome.xpZone) == "number" then biome.xpZone else biome.order
+	local level = (Config.PlayerLevel.zoneLevels or {})[zone] or 1
+	if level > 1 then
+		glow:SetAttribute("NivelZona", level)
+		glow:SetAttribute("Bioma", biome.id)
+		local board = Instance.new("BillboardGui")
+		board.Name = "PlacaCadeado"
+		board.Size = UDim2.fromOffset(420, 110)
+		board.StudsOffset = Vector3.new(0, 1, 0)
+		board.MaxDistance = 240
+		board.Parent = glow
+		local text = Instance.new("TextLabel")
+		text.BackgroundTransparency = 1
+		text.Size = UDim2.fromScale(1, 1)
+		text.Font = Enum.Font.GothamBlack
+		text.TextScaled = true
+		text.TextColor3 = Color3.fromRGB(255, 120, 110)
+		text.TextStrokeTransparency = 0
+		text.AutoLocalize = false
+		text.Text = `🔒 Nível {level} necessário\n{biome.displayName}`
+		text.Parent = board
+	end
 end
 
 -- Temas dos biomas -------------------------------------------------------------------
@@ -1937,7 +1964,8 @@ local spawnWild: (
 	secret: boolean,
 	near: Vector3?,
 	hiddenAt: { number }?,
-	nearRadius: number?
+	nearRadius: number?,
+	luck: number?
 ) -> ()
 
 -- Rodada 7: vagas de selvagens por bioma (índice → selvagem). As vagas da área
@@ -1946,6 +1974,24 @@ local spawnWild: (
 local SECRET_BASE = 1000
 local HIDDEN_BASE = 1100
 local slots: { [string]: { [number]: Wild } } = {}
+-- Rodada 12: selvagem pela chave (a pistola manda a chave do modelo clicado).
+local wildsByKey: { [string]: Wild } = {}
+
+-- Rodada 12: jogadores em cada bioma na última rodada do gerente (lotação do
+-- WildRare: o aviso vai para todos do bioma).
+local biomeCrowd: { [string]: number } = {}
+
+local function rareEvent(): RemoteEvent
+	return ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("RaroNoBioma") :: RemoteEvent
+end
+
+function WorldService.wildByKey(key: string): Wild?
+	local wild = wildsByKey[key]
+	if wild ~= nil and wild.model.Parent == nil then
+		return nil
+	end
+	return wild
+end
 local emptyUntil: { [string]: { [number]: number } } = {}
 
 local function wander(wild: Wild)
@@ -2022,7 +2068,8 @@ spawnWild = function(
 	secret: boolean,
 	near: Vector3?,
 	hiddenAt: { number }?,
-	nearRadius: number?
+	nearRadius: number?,
+	luck: number?
 )
 	local folder = wildFolder
 	local encounter = Config.encountersById[biome.encounterId]
@@ -2031,20 +2078,23 @@ spawnWild = function(
 	end
 	-- Evento global (meteoros, tempestade...) muda as chances de nascer.
 	local mods = EventService.spawnMods()
-	if secret or hiddenAt ~= nil then
-		-- Área secreta / canto escondido: chance de super raro multiplicada.
-		local boosted = if mods ~= nil
-			then table.clone(mods)
-			else { superRareMult = 1, elementSpawnMult = {} }
-		local mult = if hiddenAt ~= nil
-			then (Config.Hunting.hiddenSpot or {}).superRareMult or 1
-			else Config.Hunting.secret.superRareMult or 1
-		boosted.superRareMult = (boosted.superRareMult or 1) * mult
-		mods = boosted
-	end
 	local slimeId, superRare = Spawning.roll(encounter, Config, function()
 		return random:NextNumber()
 	end, mods)
+	-- Rodada 12: modelo "shiny" (shared/WildRare). O slime normal pode virar um
+	-- Lendário/Mítico do bioma, no mesmo ponto. Sem vaga fixa nem garantida.
+	local rareId = WildRare.roll(Config, biome, function()
+		return random:NextNumber()
+	end, {
+		luck = luck or Luck.serverMultiplier(),
+		hidden = hiddenAt ~= nil,
+		eventMult = if mods ~= nil then mods.superRareMult else 1,
+		players = biomeCrowd[biome.id] or 1,
+	})
+	if rareId ~= nil then
+		slimeId = rareId
+		superRare = true
+	end
 	local difficulty = Spawning.difficulty(encounter, superRare, Config)
 	local definition = Config.slimesById[slimeId]
 	local element = Config.elementsById[definition.elementId]
@@ -2094,7 +2144,7 @@ spawnWild = function(
 
 	local title = hpBillboard(body, WorldLayout.wildSize * 0.9, 220)
 	-- Rodada 7: ícone do elemento À ESQUERDA do nome (mutante: 2 ícones).
-	title.Text = if superRare then "★ SUPER RARO ★" else ""
+	title.Text = if superRare then `★ {string.upper(rarity.displayName)} SELVAGEM ★` else ""
 	title.TextColor3 = rgb(rarity.color, Color3.new(1, 1, 1))
 	title.Size = UDim2.new(1, 0, 0, 14)
 	local nameRow = Instance.new("Frame")
@@ -2133,6 +2183,41 @@ spawnWild = function(
 		sparkle.LightEmission = 1
 		sparkle.Color = ColorSequence.new(Color3.fromRGB(255, 225, 120))
 		sparkle.Parent = body
+		-- Rodada 12: brilho visível de longe (coluna de luz + estrela por cima de tudo).
+		local glowColor = rgb(rarity.color, Color3.fromRGB(255, 215, 90))
+		local light = Instance.new("PointLight")
+		light.Color = glowColor
+		light.Range = 18
+		light.Brightness = 3
+		light.Parent = body
+		local beacon = Instance.new("BillboardGui")
+		beacon.Name = "FarolRaro"
+		beacon.Size = UDim2.fromOffset(60, 60)
+		beacon.StudsOffset = Vector3.new(0, WorldLayout.wildSize * 2.2, 0)
+		beacon.AlwaysOnTop = true
+		beacon.MaxDistance = (Config.Hunting.wildRare or {}).beaconDistance or 450
+		beacon.Parent = body
+		local star = label(beacon, "★", glowColor, UDim2.fromScale(1, 1))
+		star.TextStrokeTransparency = 0
+		local column = Instance.new("Part")
+		column.Name = "ColunaRaro"
+		column.Anchored = false
+		column.Massless = true
+		column.CanCollide = false
+		column.CanQuery = false
+		column.CanTouch = false
+		column.CastShadow = false
+		column.Material = Enum.Material.Neon
+		column.Color = glowColor
+		column.Transparency = 0.65
+		column.Shape = Enum.PartType.Cylinder
+		column.Size = Vector3.new(60, 1.4, 1.4)
+		column.CFrame = body.CFrame * CFrame.new(0, 30, 0) * CFrame.Angles(0, 0, math.rad(90))
+		local weld = Instance.new("WeldConstraint")
+		weld.Part0 = body
+		weld.Part1 = column
+		weld.Parent = column
+		column.Parent = model
 	end
 
 	local proximity = Instance.new("ProximityPrompt")
@@ -2160,8 +2245,10 @@ spawnWild = function(
 		prompt = proximity,
 		busy = false,
 		index = index,
+		spawnedAt = os.clock(),
 	}
 	model:SetAttribute("Chave", wild.key)
+	wildsByKey[wild.key] = wild
 
 	proximity.Triggered:Connect(function(player: Player)
 		if wild.busy or model.Parent == nil then
@@ -2175,6 +2262,28 @@ spawnWild = function(
 
 	model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
 	model.Parent = folder
+	-- Rodada 12: aviso (com som no cliente) só para quem está neste bioma.
+	if superRare then
+		local payload = {
+			name = definition.displayName,
+			rarityId = definition.rarityId,
+			rarityName = rarity.displayName,
+			biomeName = biome.displayName,
+			position = body.Position,
+		}
+		for _, player in Players:GetPlayers() do
+			local character = player.Character
+			local root = if character ~= nil
+				then character:FindFirstChild("HumanoidRootPart")
+				else nil
+			if root ~= nil and root:IsA("BasePart") then
+				local p = root.Position
+				if WorldLayout.zoneAt({ p.X, p.Y, p.Z }, 0) == biome.id then
+					rareEvent():FireClient(player, payload)
+				end
+			end
+		end
+	end
 	if slots[biome.id] == nil then
 		slots[biome.id] = {}
 	end
@@ -2252,6 +2361,9 @@ function WorldService.releaseWild(wild: Wild)
 end
 
 local function freeSlot(wild: Wild, cooldown: number)
+	if wildsByKey[wild.key] == wild then
+		wildsByKey[wild.key] = nil
+	end
 	local list = slots[wild.biomeId]
 	if list ~= nil and list[wild.index] == wild then
 		list[wild.index] = nil
@@ -2285,13 +2397,19 @@ function WorldService.setSimulatedSpots(list: { Vector3 })
 	simulatedSpots = list
 end
 
+-- Rodada 12: sorte de quem está em cada posição (o raro que nasce perto usa a
+-- sorte desse jogador; posição simulada usa só a Sorte do Servidor).
+local spotLuck: { [Vector3]: number } = {}
+
 local function allSpots(): { Vector3 }
 	local list: { Vector3 } = {}
+	table.clear(spotLuck)
 	for _, player in Players:GetPlayers() do
 		local character = player.Character
 		local root = if character ~= nil then character:FindFirstChild("HumanoidRootPart") else nil
 		if root ~= nil and root:IsA("BasePart") then
 			table.insert(list, root.Position)
+			spotLuck[root.Position] = Luck.multiplier(player)
 		end
 	end
 	for _, spot in simulatedSpots do
@@ -2317,6 +2435,7 @@ end
 
 local function tickBiome(biome: any, spots: { Vector3 }, desired: number)
 	local hunting = Config.Hunting
+	biomeCrowd[biome.id] = #spots
 	local list = slots[biome.id] or {}
 	slots[biome.id] = list
 	local waits = emptyUntil[biome.id] or {}
@@ -2358,11 +2477,28 @@ local function tickBiome(biome: any, spots: { Vector3 }, desired: number)
 	end
 	for _, order in plan.spawn do
 		if order.player ~= nil then
-			spawnWild(biome, order.index, false, spots[order.player])
+			local spot = spots[order.player]
+			spawnWild(biome, order.index, false, spot, nil, nil, spotLuck[spot])
 		elseif order.anchor ~= nil then
 			spawnWild(biome, order.index, false, vec(anchorList[order.anchor]), nil, 26)
 		else
 			spawnWild(biome, order.index, false, nil)
+		end
+	end
+	-- Rodada 12: ocupante parado de vaga fixa (área secreta, canto escondido) troca
+	-- depois de um tempo, para nenhum raro ficar "morando" num ponto fixo.
+	local reroll = (hunting.hiddenSpot or {}).idleRerollSeconds
+	if type(reroll) == "number" then
+		for index, wild in table.clone(list) do
+			if
+				index >= SECRET_BASE
+				and not wild.busy
+				and wild.model.Parent ~= nil
+				and now - (wild.spawnedAt or now) > reroll
+			then
+				wild.model:Destroy()
+				freeSlot(wild, 0)
+			end
 		end
 	end
 	local poi = WorldLayout.pois[biome.id]

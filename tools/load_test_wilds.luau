@@ -62,6 +62,8 @@ function LoadTest.run(name: string, placement: { string }, duration: number, see
 	local maxWilds = 0
 	local maxPlanMs = 0
 	local fights = 0
+	-- Rodada 12: nascimentos por bioma (tools/simulate_legendary).
+	local spawnsByBiome: { [string]: number } = {}
 	local function anchorsOf(biomeId: string): { any }
 		local list = {}
 		for _, a in WorldLayout.idleAnchors(biomeId) do
@@ -118,6 +120,9 @@ function LoadTest.run(name: string, placement: { string }, duration: number, see
 					point = WorldLayout.wildPoint(biome.id, 6, rng)
 				end
 				s.wilds[order.index] = { x = point[1], z = point[3], busy = false }
+				if now > 0 and now < duration then
+					spawnsByBiome[biome.id] = (spawnsByBiome[biome.id] or 0) + 1
+				end
 			end
 			for _ in s.wilds do
 				total += 1
@@ -226,6 +231,8 @@ function LoadTest.run(name: string, placement: { string }, duration: number, see
 		maxPlanMs = maxPlanMs,
 		afterLeave = after,
 		idleTotal = idleTotal,
+		spawnsByBiome = spawnsByBiome,
+		duration = duration,
 	}
 end
 

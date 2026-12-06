@@ -4,10 +4,11 @@
 -- em Encounters.slimePool) e, se tiver, um chefe (Encounters kind "boss").
 -- Posição e tamanho ficam em WorldLayout; o visual por tema fica no WorldService.
 --
--- Super raros: em QUALQUER bioma, cada slime que nasce tem `spawnChance` de ser
--- um super raro (Lendário ou Mítico de qualquer elemento). A raridade dentro do
--- super raro segue `rarityWeights`; dentro da raridade, todos têm o mesmo peso.
--- A captura deles usa a base da raridade vezes `captureMultiplier`.
+-- Super raros (rodada 12, modelo "shiny", regras em shared/WildRare): sem vaga
+-- fixa nem garantida. Cada slime normal que nasce tem `wildRare.chance` de ser
+-- trocado por um Lendário/Mítico DAQUELE bioma, no mesmo ponto. O sorteio
+-- antigo (super raro de qualquer elemento, `superRare.spawnChance`) está
+-- desligado (0). A captura deles usa a base da raridade × `captureMultiplier`.
 
 export type BiomeDef = {
 	id: string,
@@ -60,21 +61,51 @@ local Hunting = {
 	despawnDistance = 120,
 	-- A cada quantos segundos o servidor ajusta os selvagens (rodada 9: 3 → 1,5).
 	wildTickSeconds = 1.5,
-	-- Cantos escondidos (WorldLayout.pois.hidden): 1 vaga cada, super raro x12.
-	hiddenSpot = { superRareMult = 12 },
-	-- Área secreta de cada bioma (WorldLayout.pois.secret): vagas próprias e chance
-	-- de super raro multiplicada (0,4% × 8 = 3,2% por nascimento lá dentro).
-	secret = { wildCount = 2, superRareMult = 8 },
+	-- Cantos escondidos (WorldLayout.pois.hidden): 1 vaga cada; a chance do raro
+	-- é wildRare.hiddenMult (x12). Rodada 12: o ocupante parado troca a cada
+	-- `idleRerollSeconds` (um raro não fica "morando" no canto).
+	hiddenSpot = { superRareMult = 12, idleRerollSeconds = 600 },
+	-- Área secreta de cada bioma (WorldLayout.pois.secret): vagas próprias.
+	-- Rodada 12: sem bônus de raro (era x8 e virava ponto fixo de Lendário).
+	secret = { wildCount = 2, superRareMult = 1 },
+	-- Rodada 12: Lendário/Mítico selvagem estilo "shiny" (shared/WildRare).
+	-- Ajustado com tools/simulate_legendary (meta: 1º Lendário visto em ~3–6 h
+	-- de jogo e 1º Mítico em ~20–40 h).
+	wildRare = {
+		-- Sugestão inicial era 1/1500 e 1/8000: sozinho dava 13 h até o 1º Lendário
+		-- e 70 h até o 1º Mítico. Com 1/600 e 1/3500 (e a lotação abaixo), todos os
+		-- cenários de 1, 10 e 30 jogadores ficam dentro da meta (NOTES-RODADA-12).
+		chance = { Lendario = 1 / 600, Mitico = 1 / 3500 },
+		-- Divide a chance por (jogadores no bioma)^crowdExponent (shared/WildRare).
+		crowdExponent = 0.7,
+		hiddenMult = 12,
+		-- Teto por nascimento (sorte máxima × canto escondido não passa disto).
+		maxChance = { Lendario = 0.05, Mitico = 0.01 },
+		excludeSlimeIds = { "slime_fada_04" },
+		-- Aviso para quem está no bioma e brilho visível de longe.
+		beaconDistance = 450,
+	},
 	wildSpeed = 5,
 	superRare = {
-		-- 0,4% de cada slime que nasce num bioma.
-		spawnChance = 0.004,
+		-- Rodada 12: 0 (o raro agora vem do wildRare, por bioma). Era 0,4%.
+		spawnChance = 0,
 		rarityWeights = { Lendario = 9, Mitico = 1 },
 		-- Exclusivos de chefe ficam fora (não nascem soltos).
 		excludeSlimeIds = { "slime_fada_04" },
-		-- Captura do super raro = base da raridade × isto
-		-- (Lendário 0,7% × 0,45 ≈ 0,3% derrotado; Mítico ≈ 0,14%).
+		-- Captura do super raro = base da raridade × isto (0,7% × 0,45 ≈ 0,3%),
+		-- a não ser que a raridade esteja em `captureBase` abaixo.
 		captureMultiplier = 0.45,
+		-- Rodada 12: Lendário/Mítico selvagem só existe como super raro (modelo
+		-- shiny, ~1 visto a cada 3–6 h). Com 0,3% e pity 350 a captura levava
+		-- milhares de horas. Base e pity próprias (a pity só conta tentativas no
+		-- atordoado, contador `_super` da rodada 11):
+		--   Lendário 7% com a Básica no atordoado, pity 6 → 1º capturado ~25–30 h;
+		--   Mítico 3,5%, pity 8 → 1º capturado ~200–250 h.
+		-- Fica ABAIXO dos ovos (~45 ovos até o 1º Lendário) em ritmo, mas alcançável.
+		captureBase = { Lendario = 0.07, Mitico = 0.035 },
+		capturePity = { Lendario = 6, Mitico = 8 },
+		-- Raridades que só aparecem soltas como super raro (chances na loja).
+		wildRarities = { "Lendario", "Mitico" },
 		-- O super raro nasce com a dificuldade do bioma + isto (não é nível de slime).
 		difficultyBonus = 3,
 	},

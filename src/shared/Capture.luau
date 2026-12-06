@@ -46,6 +46,15 @@ end
 -- Base da raridade, reduzida se o selvagem é um super raro.
 function Capture.baseFor(rarity: any, superRare: boolean, hunting: any): number
 	local base = number(rarity.captureBase, 0)
+	-- Rodada 12: base própria do super raro (Hunting.superRare.captureBase).
+	local own = if superRare
+			and type(hunting) == "table"
+			and type(hunting.superRare) == "table"
+		then (hunting.superRare.captureBase or {})[rarity.id]
+		else nil
+	if type(own) == "number" then
+		return own
+	end
 	if superRare then
 		local multiplier = 1
 		if type(hunting) == "table" and type(hunting.superRare) == "table" then
@@ -72,6 +81,19 @@ function Capture.chance(
 		* luck
 		* Capture.gunFactor(gunLevel, gun)
 	return math.clamp(raw, 0, number(rules.chanceCap, 1))
+end
+
+-- Rodada 12: tentativas até a pity garantir. Super raro tem a própria
+-- (Hunting.superRare.capturePity); senão a da raridade.
+function Capture.pityAt(config: any, rarityId: string, superRare: boolean?): number?
+	if superRare == true then
+		local own = ((config.Hunting.superRare or {}).capturePity or {})[rarityId]
+		if type(own) == "number" then
+			return own
+		end
+	end
+	local rarity = config.raritiesById[rarityId]
+	return if rarity ~= nil then rarity.capturePity else nil
 end
 
 function Capture.displayed(chance: number, pityCount: number, pityAt: number?): number
@@ -168,9 +190,11 @@ function Capture.oddsText(config: any, chargeId: string): string
 	end
 	local rules = config.Combat.capture
 	local parts = {}
+	-- Rodada 12: Lendário e Mítico selvagens só aparecem como super raro.
+	local superOnly = (config.Hunting.superRare or {}).wildRarities or {}
 	for _, rarity in config.Rarities do
 		local chance = Capture.chance(
-			Capture.baseFor(rarity, false, config.Hunting),
+			Capture.baseFor(rarity, table.find(superOnly, rarity.id) ~= nil, config.Hunting),
 			Capture.chargeFactor(charge, rules),
 			0,
 			true,
@@ -223,7 +247,11 @@ function Capture.rows(
 			displayName = charge.displayName,
 			chance = if target.guaranteed == true
 				then 1
-				else Capture.displayed(chance, pityCount, rarity.capturePity),
+				else Capture.displayed(
+					chance,
+					pityCount,
+					Capture.pityAt(config, target.rarityId, target.superRare)
+				),
 			auraName = if aura ~= nil then aura.displayName else "",
 			owned = if type(count) == "number" then count else 0,
 		})

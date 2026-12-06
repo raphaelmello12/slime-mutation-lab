@@ -109,9 +109,20 @@ return function(test, eq, close, config)
 		local normalTarget =
 			{ rarityId = "Lendario", superRare = false, hpFraction = 0, stunned = true }
 		local superRow = Capture.rows(config, superTarget, 1, 1, 0, {})[1]
-		local normalRow = Capture.rows(config, normalTarget, 1, 1, 0, {})[1]
-		if superRow.chance >= normalRow.chance then
-			error("super raro deveria ser mais difícil de capturar")
+		local _normalRow = Capture.rows(config, normalTarget, 1, 1, 0, {})[1]
+		-- Rodada 12: Lendário/Mítico selvagem só existe como super raro (shiny) e
+		-- tem base própria (Hunting.superRare.captureBase); continua mais difícil
+		-- que qualquer raridade comum de bioma e abaixo de 10% atordoado.
+		local commonRow = Capture.rows(
+			config,
+			{ rarityId = "Comum", superRare = false, hpFraction = 0, stunned = true },
+			1,
+			1,
+			0,
+			{}
+		)[1]
+		if superRow.chance >= commonRow.chance then
+			error("super raro deveria ser mais difícil de capturar que um Comum")
 		end
 		if superRow.chance > 0.1 then
 			error("super raro atordoado deveria ficar abaixo de 10%")

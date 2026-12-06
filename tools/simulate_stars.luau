@@ -27,6 +27,7 @@ local Drops = require("../src/shared/Drops")
 local Fusion = require("../src/shared/Fusion")
 local HatchRoll = require("../src/shared/HatchRoll")
 local Spawning = require("../src/shared/Spawning")
+local WildRare = require("../src/shared/WildRare")
 local RNG = require("../src/shared/RNG")
 local EggRules = require("../src/shared/EggRules")
 
@@ -170,6 +171,15 @@ local function prepareTarget(spec: any): Target
 		if row.probability > best then
 			best = row.probability
 			mostCommon = row.slimeId
+		end
+	end
+	-- Rodada 12: Lendário/Mítico selvagem vem do modelo shiny do bioma.
+	local chances = WildRare.chances(config, {})
+	for _, rarityId in WildRare.RARITIES do
+		local pool = WildRare.pool(config, biome, rarityId)
+		if table.find(pool, spec.slimeId) ~= nil then
+			q += chances[rarityId] / #pool
+			superRare = true
 		end
 	end
 	local level = Spawning.difficulty(encounter, superRare, config)
