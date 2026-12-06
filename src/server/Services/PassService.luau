@@ -71,6 +71,9 @@ local function grant(player: Player, passId: string, announce: boolean)
 			Remotes.push(player, nil)
 		end
 		Analytics.event(player, "gamepass", pass.robuxLabel or 0, passId)
+		if announce then
+			Analytics.purchase(player, data, passId, pass.robuxLabel or 0)
+		end
 	end
 end
 

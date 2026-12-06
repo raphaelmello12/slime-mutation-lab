@@ -9,7 +9,14 @@
 -- por isso a renda passiva e os contadores são agrupados.
 
 local AnalyticsService = game:GetService("AnalyticsService")
+local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local ScriptContext = game:GetService("ScriptContext")
+
+local TelemetryRules = require(
+	game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("TelemetryRules")
+) :: any
 
 local Analytics = {}
 
@@ -179,7 +186,94 @@ local function flush(player: Player)
 	end
 end
 
+-- Rodada 10 (parte 2): funil da LOJA (recorrente, um por visita):
+--   1 Abriu a loja → 2 Pediu uma compra → 3 Compra concluída.
+Analytics.SHOP_FUNNEL = "Loja"
+Analytics.SHOP_STEPS = {
+	{ step = 1, name = "Abriu a loja" },
+	{ step = 2, name = "Pediu uma compra" },
+	{ step = 3, name = "Compra concluída" },
+}
+local shopSession: { [Player]: string } = {}
+
+function Analytics.shopStep(player: Player, step: number)
+	local entry = Analytics.SHOP_STEPS[step]
+	if entry == nil then
+		return
+	end
+	if step == 1 or shopSession[player] == nil then
+		shopSession[player] = HttpService:GenerateGUID(false)
+	end
+	local session = shopSession[player]
+	safe(function()
+		AnalyticsService:LogFunnelStepEvent(
+			player,
+			Analytics.SHOP_FUNNEL,
+			session,
+			entry.step,
+			entry.name
+		)
+	end)
+end
+
+-- Primeira compra da conta (Robux: produto ou passe). Marca no perfil e manda 1x.
+function Analytics.purchase(player: Player, data: any, sku: string, robux: number)
+	Analytics.shopStep(player, 3)
+	if type(data) == "table" and data.firstPurchaseAt == nil then
+		data.firstPurchaseAt = os.time()
+		Analytics.event(player, "PrimeiraCompra", robux, `PrimeiraCompra - {sku}`)
+	end
+end
+
+-- Erros de script (servidor e cliente), agrupados e com teto por minuto
+-- (shared/TelemetryRules). Vão como evento "ErroScript" com a origem resumida.
+local errorWindow = TelemetryRules.newWindow()
+
+function Analytics.scriptError(player: Player?, origin: string, message: string)
+	local now = os.clock()
+	local key = TelemetryRules.errorKey(origin, message)
+	if not TelemetryRules.allowError(errorWindow, key, now) then
+		return
+	end
+	if RunService:IsStudio() then
+		return
+	end
+	local target = player or Players:GetPlayers()[1]
+	if target == nil then
+		return
+	end
+	Analytics.event(target, "ErroScript", 1, key)
+end
+
+local clientErrorCount: { [Player]: number } = {}
+
+local function onTelemetry(player: Player, payload: any)
+	if type(payload) ~= "table" then
+		return
+	end
+	if payload.kind == "loja" then
+		Analytics.shopStep(player, 1)
+	elseif payload.kind == "pedido_passe" then
+		Analytics.shopStep(player, 2)
+	elseif payload.kind == "erro" and type(payload.message) == "string" then
+		local count = (clientErrorCount[player] or 0) + 1
+		clientErrorCount[player] = count
+		if count <= TelemetryRules.MAX_CLIENT_ERRORS then
+			Analytics.scriptError(player, "cliente", string.sub(payload.message, 1, 300))
+		end
+	end
+end
+
 function Analytics.start()
+	ScriptContext.Error:Connect(function(message, _trace, script)
+		local origin = if script ~= nil then script.Name else "servidor"
+		Analytics.scriptError(nil, origin, message)
+	end)
+	local folder = game:GetService("ReplicatedStorage"):WaitForChild("Remotes", 10)
+	local remote = if folder ~= nil then folder:WaitForChild("Telemetria", 10) else nil
+	if remote ~= nil and remote:IsA("RemoteEvent") then
+		remote.OnServerEvent:Connect(onTelemetry)
+	end
 	task.spawn(function()
 		while true do
 			task.wait(60)
@@ -192,6 +286,8 @@ function Analytics.start()
 		flush(player)
 		loggedSteps[player] = nil
 		lastBalance[player] = nil
+		shopSession[player] = nil
+		clientErrorCount[player] = nil
 	end)
 end
 

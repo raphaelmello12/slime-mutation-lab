@@ -11,6 +11,7 @@ local Compliance = require("../src/shared/Compliance")
 local Receipts = require("../src/shared/Receipts")
 local ShopLayout = require("../src/shared/ShopLayout")
 local AuraRules = require("../src/shared/AuraRules")
+local TelemetryRules = require("../src/shared/TelemetryRules")
 
 return function(test, eq, close, config)
 	local function withPasses(list: { string }): any
@@ -759,4 +760,24 @@ return function(test, eq, close, config)
 			end
 		end
 	)
+	test("r10 telemetria: erros agrupados, sem repetir e com teto por minuto", function()
+		local a = TelemetryRules.errorKey("Hud", "Players.X.Client.Hud:120: attempt to index nil")
+		local b = TelemetryRules.errorKey("Hud", "Players.X.Client.Hud:999: attempt to index nil")
+		eq(a, b, "mesma mensagem em linhas diferentes agrupa")
+		assert(#a <= TelemetryRules.KEY_LENGTH, "texto curto")
+		local window = TelemetryRules.newWindow()
+		eq(TelemetryRules.allowError(window, "x", 0), true, "1º")
+		eq(TelemetryRules.allowError(window, "x", 10), false, "repetido logo depois")
+		eq(
+			TelemetryRules.allowError(window, "x", 10 + TelemetryRules.REPEAT_SECONDS),
+			true,
+			"volta depois"
+		)
+		local fresh = TelemetryRules.newWindow()
+		for index = 1, TelemetryRules.MAX_PER_MINUTE do
+			eq(TelemetryRules.allowError(fresh, `e{index}`, 1), true, `erro {index}`)
+		end
+		eq(TelemetryRules.allowError(fresh, "extra", 2), false, "teto por minuto")
+		eq(TelemetryRules.allowError(fresh, "extra", 70), true, "novo minuto")
+	end)
 end

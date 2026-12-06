@@ -18,6 +18,7 @@ local RateLimiter = require(script.Parent.RateLimiter)
 local PolicyGate = require(script.Parent.PolicyGate)
 local RerollService = require(script.Parent.RerollService)
 local Remotes = require(script.Parent.Parent.Remotes)
+local Analytics = require(script.Parent.Analytics)
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config")) :: any
@@ -91,6 +92,7 @@ local function request(player: Player, productKey: any, extra: any)
 		)
 		return
 	end
+	Analytics.shopStep(player, 2)
 	local ok, err = pcall(function()
 		MarketplaceService:PromptProductPurchase(player, product.productId)
 	end)

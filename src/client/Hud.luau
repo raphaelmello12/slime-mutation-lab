@@ -272,15 +272,22 @@ function Hud.mount(remotes: any)
 	Ui.list(dialog, 10)
 
 	local actions: any = {}
+	local lastRenderedPanel: string? = nil
 
 	local function renderPanel()
 		local key = openPanel
 		if key == nil or state == nil then
+			lastRenderedPanel = nil
 			panel.Visible = false
 			Sprint.setHidden(false)
 			return
 		end
 		local entry = PANELS[key]
+		-- Rodada 10 (parte 2): funil da loja (1 por visita).
+		if key == "loja" and lastRenderedPanel ~= "loja" and remotes.telemetria ~= nil then
+			remotes.telemetria:FireServer({ kind = "loja" })
+		end
+		lastRenderedPanel = key
 		panel.Visible = true
 		Sprint.setHidden(true)
 		panelTitle.Text = Locale.t(entry.title)
@@ -755,6 +762,9 @@ function Hud.mount(remotes: any)
 		end
 	end
 	actions.buyPass = function(passId: string, gamePassId: number)
+		if gamePassId > 0 and remotes.telemetria ~= nil then
+			remotes.telemetria:FireServer({ kind = "pedido_passe" })
+		end
 		if gamePassId > 0 then
 			local ok, err = pcall(function()
 				MarketplaceService:PromptGamePassPurchase(player, gamePassId)

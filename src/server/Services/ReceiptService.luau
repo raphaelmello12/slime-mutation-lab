@@ -173,6 +173,7 @@ local function afterConfirmed(player: Player, product: any?)
 	local profile = DataService.getProfile(player)
 	if profile ~= nil then
 		Analytics.event(player, "compra_robux", product.robuxLabel or 0, product.id)
+		Analytics.purchase(player, profile.Data, product.id, product.robuxLabel or 0)
 		if type(product.coins) == "number" and product.coins > 0 then
 			Analytics.coinsSource(player, product.coins, profile.Data.coins, "IAP", product.id)
 		end

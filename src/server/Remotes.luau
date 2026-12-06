@@ -271,6 +271,8 @@ function Remotes.start()
 	ensureEvent(folder, "Engajamento")
 	ensureEvent(folder, "FarmAction")
 	ensureEvent(folder, "CapturaFx")
+	-- Rodada 10 (parte 2): telemetria do cliente (loja aberta, erros de script).
+	ensureEvent(folder, "Telemetria")
 	ensureEvent(folder, "LabMelhoria")
 	-- Só existem no Studio: creditam produto/gamepass sem Robux para testar a loja.
 	for _, name in { "SimulatePurchase", "SimulatePass" } do

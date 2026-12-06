@@ -27,6 +27,21 @@ local stateRemote = remote("State")
 local simulate = remotesFolder:FindFirstChild("SimulatePurchase")
 local simulatePass = remotesFolder:FindFirstChild("SimulatePass")
 
+-- Rodada 10 (parte 2): erros dos scripts do cliente vão para o Analytics (o
+-- servidor agrupa e limita; no Studio não envia nada).
+do
+	local telemetry = remotesFolder:WaitForChild("Telemetria", 30)
+	local sent = 0
+	if telemetry ~= nil and telemetry:IsA("RemoteEvent") then
+		game:GetService("ScriptContext").Error:Connect(function(message: string)
+			sent += 1
+			if sent <= 10 then
+				telemetry:FireServer({ kind = "erro", message = string.sub(message, 1, 300) })
+			end
+		end)
+	end
+end
+
 Hud.mount({
 	hatch = remote("HatchEgg"),
 	requestState = remote("RequestState"),
@@ -69,6 +84,7 @@ Hud.mount({
 	engajamento = remote("Engajamento"),
 	farmAction = remote("FarmAction"),
 	capturaFx = remote("CapturaFx"),
+	telemetria = remote("Telemetria"),
 	labMelhoria = remote("LabMelhoria"),
 	-- Só existe no Studio (o servidor não cria em jogo publicado).
 	simulate = if simulate ~= nil and simulate:IsA("RemoteEvent") then simulate else nil,
