@@ -60,6 +60,8 @@ HudLayout.ASPIRE = { w = 150, h = 64 }
 HudLayout.PC_MENU = { w = 3 * 88, rowH = 41 }
 -- Abaixo disto (altura virtual) o celular deitado usa a luta compacta.
 HudLayout.COMPACT_HEIGHT = 560
+-- Altura reservada para 1 aviso de 2 linhas.
+HudLayout.BANNER_H = 56
 
 function HudLayout.scale(width: number, height: number, touch: boolean): number
 	local minimum = if touch then HudLayout.TOUCH_MIN else HudLayout.DESKTOP_MIN
@@ -230,9 +232,10 @@ function HudLayout.compute(input: Input): any
 			local leftX = W - M - pistolW - G
 			out.aspire = { x = leftX - asp.w, y = pistolY, w = asp.w, h = asp.h }
 			out.gunButton = { x = leftX - gunB.w, y = pistolY + asp.h + G, w = gunB.w, h = gunB.h }
-			if compact and leftX - asp.w - M - M < 300 then
-				-- Tela estreita demais (iPhone 7 com notch): a luta não caberia à
-				-- esquerda dos botões. Eles vão para baixo, à esquerda do pulo.
+			if not compact or leftX - asp.w - M - M < 300 then
+				-- Explorando (tela baixa) ou tela estreita demais na luta (iPhone 7
+				-- com notch): os botões vão para baixo, à esquerda do pulo. No meio
+				-- da tela eles ficavam embaixo do tutorial (medido no A06).
 				local rowBottom = math.min(H - M, jumpV.y + jumpV.h)
 				local right = jumpV.x - G
 				out.aspire = { x = right - asp.w, y = rowBottom - asp.h, w = asp.w, h = asp.h }
@@ -300,8 +303,8 @@ function HudLayout.compute(input: Input): any
 		bw = math.min(HudLayout.BATTLE_W, rightEdge - M)
 		bx = M + (rightEdge - M - bw) / 2
 		by = buttonsBottom + G
-		-- Acima do joystick e do pulo.
-		maxH = math.min(jumpV.y, thumbV.y) - G - by
+		-- Acima do joystick e do pulo, deixando uma faixa para os avisos.
+		maxH = math.min(jumpV.y, thumbV.y) - G - by - (HudLayout.BANNER_H + G)
 		anchorBottom = false
 	else
 		-- Embaixo, no vão entre os obstáculos de baixo.
@@ -361,6 +364,27 @@ function HudLayout.compute(input: Input): any
 		anchorBottom = anchorBottom,
 	}
 	out.battleFit = fit
+	if not portrait and not compact then
+		-- Faixas do topo entre a coluna da esquerda e a coluna da pistola (toque)
+		-- e à esquerda do painel aberto: antes cobriam o HUD da pistola e o painel.
+		local left = if touch then M + 110 + G else M + 96 + G
+		local right = W - M
+		if touch then
+			right = math.min(right, out.pistol.x - G)
+		end
+		if panelOpen then
+			right = math.min(right, out.panel.x - G)
+		end
+		local width = math.max(right - left, 200)
+		-- Celular estreito com painel aberto: o aviso passa por cima do painel.
+		out.bannersOverPanel = panelOpen and right - left < 200
+		out.banners = {
+			x = left,
+			y = top + 4,
+			w = width,
+			toastW = math.min(640, width),
+		}
+	end
 	if portrait then
 		-- Em pé: avisos/tutorial logo abaixo da coluna (ou da luta), na largura
 		-- toda; no topo eles cobriam a Bolsa e o HUD da pistola.
@@ -372,6 +396,10 @@ function HudLayout.compute(input: Input): any
 		)
 		if battle then
 			below = out.battle.y + out.battle.h
+		end
+		if panelOpen then
+			-- O painel cobre a largura toda: avisos logo abaixo do título dele.
+			below = out.panel.y + 40
 		end
 		out.banners = {
 			x = M,
@@ -395,6 +423,17 @@ function HudLayout.compute(input: Input): any
 			toastW = math.max(right - left, 200),
 			anchorBottom = true,
 		}
+		if right - left < 200 then
+			-- Sem espaço embaixo (botões na linha de baixo): entre o HUD da
+			-- pistola e os botões, na coluna da direita.
+			out.banners = {
+				x = out.pistol.x,
+				y = math.min(out.aspire.y, out.gunButton.y, jumpV.y) - G,
+				w = out.pistol.w,
+				toastW = out.pistol.w,
+				anchorBottom = true,
+			}
+		end
 	end
 	-- Pop-ups da luta: faixa logo acima da luta (ou por cima dela no topo).
 	local popupH = 100
@@ -436,6 +475,17 @@ function HudLayout.solids(layout: any, visible: { [string]: boolean }): { [strin
 	if layout.pcMenu ~= nil then
 		list.pcMenu = layout.pcMenu
 	end
+	if visible.banners and layout.banners ~= nil then
+		-- Altura estimada de 1 aviso de 2 linhas.
+		local b = layout.banners
+		local h = HudLayout.BANNER_H
+		list.banners = {
+			x = b.x + (b.w - b.toastW) / 2,
+			y = if b.anchorBottom then b.y - h else b.y,
+			w = b.toastW,
+			h = h,
+		}
+	end
 	if layout.touch then
 		list.jump = layout.jump
 		list.thumb = layout.thumb
@@ -472,8 +522,11 @@ function HudLayout.problems(layout: any, visible: { [string]: boolean }): { stri
 			local allowed = pair == "gunButton+panel"
 				or pair == "aspire+panel"
 				or pair == "panel+pistol"
-				or (a == "jump" or b == "jump" or a == "thumb" or b == "thumb")
-					and (a == "panel" or b == "panel")
+				or (a == "jump" or b == "jump" or a == "thumb" or b == "thumb") and (a == "panel" or b == "panel")
+				-- Painel na largura toda (em pé) ou na luta compacta: o aviso
+				-- passa por cima dele por alguns segundos.
+				or pair == "banners+panel"
+					and (layout.portrait or layout.compact or layout.bannersOverPanel)
 			if not allowed and HudLayout.overlaps(r, solids[b]) then
 				table.insert(problems, `{a} × {b}`)
 			end

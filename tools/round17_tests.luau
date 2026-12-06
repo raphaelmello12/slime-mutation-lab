@@ -401,6 +401,7 @@ return function(test, eq, _close, config)
 				panel = situation.panel,
 			})
 			local visible = table.clone(situation.visible)
+			visible.banners = true
 			if not touch then
 				visible.aspire = nil
 			end

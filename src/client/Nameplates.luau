@@ -49,9 +49,17 @@ local function refreshPrize(player: Player, head: BasePart)
 	local billboard = Instance.new("BillboardGui")
 	billboard.Name = PRIZE_TAG
 	billboard.Size = UDim2.fromOffset(230, 28)
-	billboard.StudsOffset = Vector3.new(0, 3.5, 0)
+	-- Rodada 17: mesma altura da placa do título, subida pela PRÓPRIA altura
+	-- (SizeOffset). Antes ficava 0,9 stud acima: placas de 26-28 px se
+	-- encavalavam a partir de ~10 studs. A "placa preta" da rodada 16 era a
+	-- captura do MCP (a camada 3D inteira sai preta quando o Studio não está
+	-- desenhando a cena; conferido também sem a placa).
+	billboard.StudsOffset = Vector3.new(0, 2.6, 0)
+	billboard.SizeOffset = Vector2.new(0, 1.15)
 	billboard.MaxDistance = 80
 	billboard.AlwaysOnTop = false
+	-- Explícito (não depende do padrão): a luz do mundo não escurece a placa.
+	billboard.LightInfluence = 0
 	local frame = Instance.new("Frame")
 	frame.Size = UDim2.fromScale(1, 1)
 	frame.BackgroundColor3 = Color3.fromRGB(20, 22, 34)
@@ -108,6 +116,7 @@ local function refresh(player: Player)
 		billboard.StudsOffset = Vector3.new(0, 2.6, 0)
 		billboard.MaxDistance = 70
 		billboard.AlwaysOnTop = false
+		billboard.LightInfluence = 0
 		local label = Instance.new("TextLabel")
 		label.Name = "Texto"
 		label.BackgroundTransparency = 1
