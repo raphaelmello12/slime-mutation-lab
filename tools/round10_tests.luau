@@ -10,6 +10,7 @@ local RarityStyle = require("../src/shared/RarityStyle")
 local Compliance = require("../src/shared/Compliance")
 local Receipts = require("../src/shared/Receipts")
 local ShopLayout = require("../src/shared/ShopLayout")
+local AuraRules = require("../src/shared/AuraRules")
 
 return function(test, eq, close, config)
 	local function withPasses(list: { string }): any
@@ -674,4 +675,42 @@ return function(test, eq, close, config)
 			eq(config.Policy.sellsCoinsForRobux, false, "sem moedas por Robux")
 		end
 	)
+	test("r10 auras: orçamento de Highlights abaixo do limite do Roblox (31)", function()
+		local budget = config.RarityStyle.auras.highlightBudget
+		assert(budget > 0 and budget <= 25, `orçamento {budget} deixa folga para o resto do jogo`)
+		eq(AuraRules.canHighlight(config, 0), true, "vazio")
+		eq(AuraRules.canHighlight(config, budget - 1), true, "último")
+		eq(AuraRules.canHighlight(config, budget), false, "cheio vira luz")
+	end)
+
+	test("r10 auras: efeitos reduzidos cortam partículas e estrelas, sem zerar", function()
+		eq(AuraRules.rate(config, 30, false), 30, "normal")
+		local low = AuraRules.rate(config, 30, true)
+		assert(low < 30 and low >= 1, `reduzido {low}`)
+		eq(AuraRules.rate(config, 1, true), 1, "nunca 0")
+		eq(AuraRules.rate(config, 0, true), 0, "sem aura")
+		assert(
+			AuraRules.orbiters(config, true) < AuraRules.orbiters(config, false),
+			"menos estrelas"
+		)
+	end)
+
+	test("r10 auras: cor da partícula mistura aura e elemento; toda aura tem cor", function()
+		local first, last = AuraRules.particleColors(config, { 200, 200, 200 }, { 0, 0, 0 })
+		eq(first[1], 200, "começa na aura")
+		assert(last[1] < 200 and last[1] > 0, "termina misturada")
+		local same1, same2 = AuraRules.particleColors(config, { 10, 20, 30 }, nil)
+		eq(same1, same2, "sem elemento = cor única")
+		for _, aura in config.Auras do
+			eq(#aura.highlightColor, 3, aura.id .. " highlight")
+			eq(#aura.particleColor, 3, aura.id .. " partícula")
+			assert(aura.particleRate > 0 and aura.particleRate <= 20, aura.id .. " taxa leve")
+		end
+		for _, aura in config.RarityAuras do
+			assert(aura.style == "raios" or aura.style == "redemoinho", aura.id .. " estilo")
+		end
+		for _, element in config.Elements do
+			eq(#element.color, 3, element.id .. " tem cor")
+		end
+	end)
 end

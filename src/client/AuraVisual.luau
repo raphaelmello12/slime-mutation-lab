@@ -6,17 +6,63 @@
 --   "raios" = raios dourados saindo do corpo + luz; "redemoinho" = estrelas
 --   girando em volta (anexos que orbitam) + contorno cósmico.
 
+-- Rodada 10 (parte 1): orçamento de Highlights (o Roblox desenha até 31; acima
+-- disso a aura vira uma luz na mesma cor), partículas misturadas com a cor do
+-- elemento do slime e "efeitos reduzidos" (menos partículas, menos estrelas).
+-- Regras puras em shared/AuraRules.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+
+local AuraRules = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("AuraRules")) :: any
 
 local AuraVisual = {}
 
+local reduced = false
+local auraConfig: any = {}
+-- Highlights vivos das auras. Tabela FORTE: em tabela fraca o Luau pode soltar
+-- a referência da Instance mesmo com ela viva (o contador errava). Quem sai do
+-- jogo (Parent nil) é removido na próxima contagem.
+local liveHighlights: { [Highlight]: boolean } = {}
+
+local function liveCount(): number
+	local count = 0
+	for highlight in liveHighlights do
+		if highlight.Parent ~= nil then
+			count += 1
+		else
+			liveHighlights[highlight] = nil
+		end
+	end
+	return count
+end
+
+-- Chamado pelas Configurações (efeitos reduzidos ou gráficos leves).
+function AuraVisual.setReduced(flag: boolean)
+	reduced = flag
+end
+
+function AuraVisual.liveHighlights(): number
+	return liveCount()
+end
+
+-- Cria um Highlight se couber no orçamento; senão devolve nil.
+local function budgetHighlight(part: BasePart, name: string): Highlight?
+	if not AuraRules.canHighlight(auraConfig, liveCount()) then
+		return nil
+	end
+	local highlight = Instance.new("Highlight")
+	highlight.Name = name
+	highlight.Adornee = part
+	liveHighlights[highlight] = true
+	return highlight
+end
+
 local SPARKLE = "rbxasset://textures/particles/sparkles_main.dds"
 
--- Anexos que orbitam (redemoinho). Tabela fraca: some quando o modelo some.
-local orbiters: { [Attachment]: { radius: number, speed: number, phase: number } } = setmetatable(
-	{},
-	{ __mode = "k" }
-) :: any
+-- Anexos que orbitam (redemoinho). Rodada 10: tabela forte (a fraca perdia
+-- anexos vivos e a estrela parava); o loop remove quem saiu do jogo.
+local orbiters: { [Attachment]: { radius: number, speed: number, phase: number } } = {}
 local orbitConnection: RBXScriptConnection? = nil
 
 local function colorFrom(channels: any): Color3
@@ -49,7 +95,14 @@ end
 
 function AuraVisual.clear(part: Instance)
 	for _, name in
-		{ "AuraHighlight", "AuraParticles", "RaridadeAura", "RaridadeLuz", "RaridadeContorno" }
+		{
+			"AuraHighlight",
+			"AuraParticles",
+			"AuraLuz",
+			"RaridadeAura",
+			"RaridadeLuz",
+			"RaridadeContorno",
+		}
 	do
 		local found = part:FindFirstChild(name)
 		while found ~= nil do
@@ -65,7 +118,12 @@ function AuraVisual.clear(part: Instance)
 end
 
 -- Aura de captura num BasePart. Sem aura, remove o que havia.
-function AuraVisual.attach(part: BasePart, auraId: string?, aurasById: any)
+function AuraVisual.attach(
+	part: BasePart,
+	auraId: string?,
+	aurasById: any,
+	elementColor: { number }?
+)
 	if auraId == nil or auraId == "" or aurasById == nil then
 		return
 	end
@@ -74,23 +132,31 @@ function AuraVisual.attach(part: BasePart, auraId: string?, aurasById: any)
 		return
 	end
 
-	local highlight = Instance.new("Highlight")
-	highlight.Name = "AuraHighlight"
-	highlight.Adornee = part
-	highlight.FillColor = colorFrom(aura.highlightColor)
-	highlight.OutlineColor = colorFrom(aura.particleColor)
-	highlight.FillTransparency = 0.6
-	highlight.Parent = part
+	local highlight = budgetHighlight(part, "AuraHighlight")
+	if highlight ~= nil then
+		highlight.FillColor = colorFrom(aura.highlightColor)
+		highlight.OutlineColor = colorFrom(aura.particleColor)
+		highlight.FillTransparency = 0.6
+		highlight.Parent = part
+	else
+		local glow = Instance.new("PointLight")
+		glow.Name = "AuraLuz"
+		glow.Color = colorFrom(aura.highlightColor)
+		glow.Range = 5 + part.Size.Y * 2
+		glow.Brightness = 1.2
+		glow.Parent = part
+	end
+	local first, last = AuraRules.particleColors(auraConfig, aura.particleColor, elementColor)
 
 	local emitter = Instance.new("ParticleEmitter")
 	emitter.Name = "AuraParticles"
 	emitter.Texture = SPARKLE
-	emitter.Rate = aura.particleRate or 8
+	emitter.Rate = AuraRules.rate(auraConfig, aura.particleRate or 8, reduced)
 	emitter.Lifetime = NumberRange.new(0.5, 1.1)
 	emitter.Speed = NumberRange.new(0.6, 1.6)
 	emitter.LightEmission = 0.7
 	emitter.Size = NumberSequence.new(0.25 * math.max(1, part.Size.Y))
-	emitter.Color = ColorSequence.new(colorFrom(aura.particleColor))
+	emitter.Color = ColorSequence.new(colorFrom(first), colorFrom(last))
 	emitter.Parent = part
 end
 
@@ -115,7 +181,7 @@ function AuraVisual.attachRarity(part: BasePart, rarityAura: any)
 		local rays = Instance.new("ParticleEmitter")
 		rays.Name = "RaridadeAura"
 		rays.Texture = SPARKLE
-		rays.Rate = 14
+		rays.Rate = AuraRules.rate(auraConfig, 14, reduced)
 		rays.Lifetime = NumberRange.new(0.5, 0.9)
 		rays.Speed = NumberRange.new(size * 1.5, size * 2.5)
 		rays.SpreadAngle = Vector2.new(180, 180)
@@ -132,21 +198,22 @@ function AuraVisual.attachRarity(part: BasePart, rarityAura: any)
 	end
 
 	-- Redemoinho cósmico: duas "estrelas" orbitando com rastro de partículas.
-	local outline = Instance.new("Highlight")
-	outline.Name = "RaridadeContorno"
-	outline.Adornee = part
-	outline.FillTransparency = 1
-	outline.OutlineColor = secondary
-	outline.OutlineTransparency = 0.2
-	outline.Parent = part
-	for index = 0, 1 do
+	local outline = budgetHighlight(part, "RaridadeContorno")
+	if outline ~= nil then
+		outline.FillTransparency = 1
+		outline.OutlineColor = secondary
+		outline.OutlineTransparency = 0.2
+		outline.Parent = part
+	end
+	local count = AuraRules.orbiters(auraConfig, reduced)
+	for index = 0, count - 1 do
 		local orbit = Instance.new("Attachment")
 		orbit.Name = "RaridadeOrbita"
 		orbit.Parent = part
 		local stars = Instance.new("ParticleEmitter")
 		stars.Name = "RaridadeAura"
 		stars.Texture = SPARKLE
-		stars.Rate = 30
+		stars.Rate = AuraRules.rate(auraConfig, 30, reduced)
 		stars.Lifetime = NumberRange.new(0.6, 1)
 		stars.Speed = NumberRange.new(0, 0.2)
 		stars.LockedToPart = false
@@ -157,7 +224,7 @@ function AuraVisual.attachRarity(part: BasePart, rarityAura: any)
 		stars.LightEmission = 1
 		stars.Color = ColorSequence.new(if index == 0 then primary else secondary)
 		stars.Parent = orbit
-		orbiters[orbit] = { radius = size * 0.85, speed = 3, phase = index * math.pi }
+		orbiters[orbit] = { radius = size * 0.85, speed = 3, phase = index * 2 * math.pi / count }
 	end
 	ensureOrbitLoop()
 end
@@ -168,7 +235,15 @@ function AuraVisual.applyVisual(part: BasePart, visual: any, config: any)
 	if type(visual) ~= "table" then
 		return
 	end
-	AuraVisual.attach(part, visual.auraId, config.aurasById)
+	auraConfig = config
+	local definition = config.slimesById[visual.slimeId or ""]
+	local element = if definition ~= nil then config.elementsById[definition.elementId] else nil
+	AuraVisual.attach(
+		part,
+		visual.auraId,
+		config.aurasById,
+		if element ~= nil then element.color else nil
+	)
 	local rarityAura = config.rarityAurasByRarity[visual.rarityId or ""]
 	if rarityAura ~= nil then
 		AuraVisual.attachRarity(part, rarityAura)

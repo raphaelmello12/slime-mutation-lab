@@ -14,6 +14,8 @@ local Locale = require(
 	game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Locale")
 ) :: any
 
+local AuraVisual = require(script.Parent:WaitForChild("AuraVisual")) :: any
+
 local SettingsPanel = {}
 
 local current = {
@@ -144,6 +146,7 @@ function SettingsPanel.apply(settings: any)
 		notifications = settings.notifications ~= false,
 		reduceFx = settings.reduceFx == true,
 	}
+	AuraVisual.setReduced(current.reduceFx or current.lowGraphics)
 	if musicGroup ~= nil then
 		(musicGroup :: SoundGroup).Volume = if current.music then 1 else 0
 	end

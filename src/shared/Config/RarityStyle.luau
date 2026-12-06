@@ -129,6 +129,20 @@ local RarityStyle = {
 		-- qualquer que seja a raridade.
 		bannerSpecial = true,
 	},
+	-- Rodada 10 (parte 1): auras no mundo (regras em shared/AuraRules).
+	auras = {
+		-- O Roblox desenha no máximo 31 Highlights ao mesmo tempo; acima disso
+		-- somem sem aviso. As auras usam até este tanto e, depois, trocam o
+		-- contorno por uma luz (PointLight) na cor da aura.
+		highlightBudget = 20,
+		-- Partículas das auras com "efeitos reduzidos"/gráficos leves.
+		reducedRateFactor = 0.35,
+		-- Mistura da cor do elemento nas partículas da aura de captura (0 a 1).
+		elementTint = 0.45,
+		-- Redemoinho do Mítico: estrelas orbitando (1 com efeitos reduzidos).
+		orbiters = 2,
+		reducedOrbiters = 1,
+	},
 	-- Rodada 10 (5d): animação de captura (regras puras em shared/CaptureFxRules).
 	--   tier      "quick" (curta, pula a qualquer momento), "glow" (brilho e clarão
 	--             na cor da raridade) ou "epic" (zoom, raios, tela escura, confete,
