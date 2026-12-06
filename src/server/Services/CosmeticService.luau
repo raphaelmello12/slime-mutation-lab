@@ -72,6 +72,8 @@ local function buy(player: Player, cosmeticId: any)
 		player,
 		`Comprado: {item.displayName}. Equipe num slime pela Bolsa ou pelo Ateliê.`
 	)
+	-- Rodada 11: o Ateliê aberto continuava mostrando "Comprar" no item.
+	CosmeticShopService.sendState(player)
 end
 
 local function equip(player: Player, uid: any, slot: any, cosmeticId: any)

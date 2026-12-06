@@ -23,6 +23,7 @@ local Economy = require(script.Parent.Economy)
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config")) :: any
+local CosmeticRules = require(Shared:WaitForChild("CosmeticRules")) :: any
 local Constants = require(Shared:WaitForChild("Constants")) :: any
 local Fusion = require(Shared:WaitForChild("Fusion")) :: any
 
@@ -65,6 +66,8 @@ local function finish(player: Player, data: any, uidA: string, uidB: string, met
 	local result = Fusion.apply(data, Config, uidA, uidB, method, os.time())
 	data.pendingFusion = nil
 	Economy.spent(player, data, coinsBefore - data.coins, "fusao", "Gameplay")
+	-- Rodada 11: tira do save os cosméticos equipados em slimes que saíram.
+	CosmeticRules.prune(data, Config)
 	Progress.record(
 		player,
 		"fusion",

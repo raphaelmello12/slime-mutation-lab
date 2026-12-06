@@ -478,7 +478,7 @@ function CosmeticShop.buyBundle(data: any, config: any, bundleId: string): (numb
 	return quote.coins, CosmeticRules.grant(data, quote.missing)
 end
 
--- Códigos: "unknown", "off_season", "owned_all", "no_product".
+-- Códigos: "unknown", "off_season", "owned_all", "partly_owned", "no_product".
 function CosmeticShop.bundleRobuxDeny(
 	data: any,
 	config: any,
@@ -495,8 +495,13 @@ function CosmeticShop.bundleRobuxDeny(
 	then
 		return "off_season"
 	end
-	if #CosmeticShop.bundleQuote(data, config, bundle).missing == 0 then
+	local quote = CosmeticShop.bundleQuote(data, config, bundle)
+	if #quote.missing == 0 then
 		return "owned_all"
+	end
+	-- Rodada 11: o preço em Robux é o do pacote inteiro; com parte já sua, só moedas.
+	if #quote.missing < #bundle.itemIds then
+		return "partly_owned"
 	end
 	if config.devProductsById[bundle.productKey] == nil then
 		return "no_product"

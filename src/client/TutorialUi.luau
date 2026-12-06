@@ -140,7 +140,7 @@ function TutorialUi.mount(gui: ScreenGui)
 	-- Rodada 10 (UI mobile/PC): largura relativa com teto. Antes eram 560 px fixos,
 	-- que passavam da tela do celular em pé, e em tela pequena a última palavra
 	-- sumia (texto 1 px mais largo que o espaço dentro do padding).
-	label.Size = UDim2.new(0.92, 0, 0, 0)
+	label.Size = UDim2.fromScale(0.92, 0)
 	label.AutomaticSize = Enum.AutomaticSize.Y
 	local limit = Instance.new("UISizeConstraint")
 	limit.MaxSize = Vector2.new(560, math.huge)

@@ -15,6 +15,7 @@ local Remotes = require(script.Parent.Parent.Remotes)
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config")) :: any
+local CosmeticRules = require(Shared:WaitForChild("CosmeticRules")) :: any
 local SellRules = require(Shared:WaitForChild("SellRules")) :: any
 
 local SellService = {}
@@ -66,6 +67,8 @@ local function sell(player: Player, uids: any, options: any)
 		return
 	end
 	Economy.earned(player, data, total, "venda_slime", "Gameplay")
+	-- Rodada 11: tira do save os cosméticos equipados em slimes que saíram.
+	CosmeticRules.prune(data, Config)
 	Remotes.push(player, `Vendido: {#clean} slime(s) por {total} moedas.`)
 end
 

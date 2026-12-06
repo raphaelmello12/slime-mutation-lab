@@ -25,10 +25,31 @@ local auraConfig: any = {}
 -- jogo (Parent nil) é removido na próxima contagem.
 local liveHighlights: { [Highlight]: boolean } = {}
 
+-- Rodada 11: emissores vivos com a taxa base, para "efeitos reduzidos" valer na
+-- hora (antes só valia para auras criadas depois de mudar a opção).
+local liveEmitters: { [ParticleEmitter]: number } = {}
+
+local trackedSinceSweep = 0
+
+local function trackEmitter(emitter: ParticleEmitter, base: number)
+	trackedSinceSweep += 1
+	if trackedSinceSweep >= 100 then
+		trackedSinceSweep = 0
+		for other in liveEmitters do
+			if not other:IsDescendantOf(game) then
+				liveEmitters[other] = nil
+			end
+		end
+	end
+	liveEmitters[emitter] = base
+	emitter.Rate = AuraRules.rate(auraConfig, base, reduced)
+end
+
 local function liveCount(): number
 	local count = 0
 	for highlight in liveHighlights do
-		if highlight.Parent ~= nil then
+		-- Rodada 11: modelo tirado do jogo sem Destroy não segura vaga do orçamento.
+		if highlight:IsDescendantOf(game) then
 			count += 1
 		else
 			liveHighlights[highlight] = nil
@@ -39,7 +60,17 @@ end
 
 -- Chamado pelas Configurações (efeitos reduzidos ou gráficos leves).
 function AuraVisual.setReduced(flag: boolean)
+	if reduced == flag then
+		return
+	end
 	reduced = flag
+	for emitter, base in liveEmitters do
+		if emitter.Parent == nil then
+			liveEmitters[emitter] = nil
+		else
+			emitter.Rate = AuraRules.rate(auraConfig, base, reduced)
+		end
+	end
 end
 
 function AuraVisual.liveHighlights(): number
@@ -151,7 +182,7 @@ function AuraVisual.attach(
 	local emitter = Instance.new("ParticleEmitter")
 	emitter.Name = "AuraParticles"
 	emitter.Texture = SPARKLE
-	emitter.Rate = AuraRules.rate(auraConfig, aura.particleRate or 8, reduced)
+	trackEmitter(emitter, aura.particleRate or 8)
 	emitter.Lifetime = NumberRange.new(0.5, 1.1)
 	emitter.Speed = NumberRange.new(0.6, 1.6)
 	emitter.LightEmission = 0.7
@@ -181,7 +212,7 @@ function AuraVisual.attachRarity(part: BasePart, rarityAura: any)
 		local rays = Instance.new("ParticleEmitter")
 		rays.Name = "RaridadeAura"
 		rays.Texture = SPARKLE
-		rays.Rate = AuraRules.rate(auraConfig, 14, reduced)
+		trackEmitter(rays, 14)
 		rays.Lifetime = NumberRange.new(0.5, 0.9)
 		rays.Speed = NumberRange.new(size * 1.5, size * 2.5)
 		rays.SpreadAngle = Vector2.new(180, 180)
@@ -213,7 +244,7 @@ function AuraVisual.attachRarity(part: BasePart, rarityAura: any)
 		local stars = Instance.new("ParticleEmitter")
 		stars.Name = "RaridadeAura"
 		stars.Texture = SPARKLE
-		stars.Rate = AuraRules.rate(auraConfig, 30, reduced)
+		trackEmitter(stars, 30)
 		stars.Lifetime = NumberRange.new(0.6, 1)
 		stars.Speed = NumberRange.new(0, 0.2)
 		stars.LockedToPart = false

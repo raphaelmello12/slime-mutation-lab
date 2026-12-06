@@ -50,6 +50,8 @@ local DENIAL: { [string]: string } = {
 	not_enough_coins = "Moedas insuficientes.",
 	no_product = "Esse item não tem compra com Robux.",
 	owned_all = "Você já tem todos os itens desse pacote.",
+	partly_owned = "Você já tem parte do pacote: complete com moedas (só paga o que falta).",
+	price_changed = "O preço mudou (virou o dia da loja). Confira o novo preço.",
 	bad_slot = "Lugar inválido.",
 	not_owned = "Você ainda não tem esse item.",
 	wrong_slot = "Esse item não vai nesse lugar.",
@@ -155,14 +157,32 @@ local function watchTools(player: Player)
 			task.defer(CosmeticShopService.refreshAppearance, player)
 		end
 	end
+	-- Rodada 11: as ligações do personagem anterior saem a cada respawn (antes
+	-- acumulavam até o jogador sair).
+	local perCharacter: { RBXScriptConnection } = {}
 	local function onCharacter(character: Model)
-		track(player, character.ChildAdded:Connect(onChild))
+		for _, connection in perCharacter do
+			connection:Disconnect()
+		end
+		table.clear(perCharacter)
+		table.insert(perCharacter, character.ChildAdded:Connect(onChild))
 		local backpack = player:WaitForChild("Backpack", 10)
-		if backpack ~= nil then
-			track(player, backpack.ChildAdded:Connect(onChild))
+		if backpack ~= nil and character.Parent ~= nil then
+			table.insert(perCharacter, backpack.ChildAdded:Connect(onChild))
 		end
 		task.defer(CosmeticShopService.refreshAppearance, player)
 	end
+	track(
+		player,
+		{
+			Disconnect = function()
+				for _, connection in perCharacter do
+					connection:Disconnect()
+				end
+				table.clear(perCharacter)
+			end,
+		} :: any
+	)
 	track(player, player.CharacterAdded:Connect(onCharacter))
 	if player.Character ~= nil then
 		task.spawn(onCharacter, player.Character)
@@ -231,6 +251,15 @@ local function handle(player: Player, payload: any)
 			return
 		end
 		local denial = CosmeticShop.buyDeny(data, Config, id, now, forced)
+		-- Rodada 11: o cliente manda o preço que viu; se a Loja do Dia virou no meio
+		-- (desconto acabou), não cobra um valor diferente do mostrado.
+		if
+			denial == nil
+			and type(payload.price) == "number"
+			and payload.price ~= CosmeticShop.coinPrice(Config, Config.cosmeticsById[id], now)
+		then
+			denial = "price_changed"
+		end
 		if denial ~= nil then
 			deny(player, denial)
 			return

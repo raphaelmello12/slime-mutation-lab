@@ -61,7 +61,9 @@ local function signature(shelf: { any }): string
 				parts,
 				`{tostring(slot.uid)}:{tostring(slot.auraId)}:{table.concat(cosmetics, ",")}:{tostring(
 					slot.stars
-				)}:{tostring(visual.mutationId)}`
+				)}:{tostring(visual.mutationId)}:{tostring(slot.label or slot.displayName)}:{tostring(
+					slot.flaskPerMinute
+				)}:{tostring(slot.empty)}`
 			)
 		end
 	end
