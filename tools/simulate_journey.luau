@@ -550,6 +550,23 @@ local function runJourney(profile: any, seed: number): any
 				table.remove(data.depot, 1)
 			end
 		end
+		-- Rodada 17: Depósito lotado só de raros (o jogador vende ou funde quando
+		-- o jogo avisa): vende os 5 mais baratos sem estrela.
+		if #data.depot >= Storage.depotMax(config) - 3 then
+			local plain = {}
+			for _, slime in data.depot do
+				if (slime.stars or 0) == 0 then
+					table.insert(plain, slime)
+				end
+			end
+			table.sort(plain, function(a, b)
+				return SellRules.price(config, a, lvl) < SellRules.price(config, b, lvl)
+			end)
+			for index = 1, math.min(5, #plain) do
+				earn("venda", SellRules.price(config, plain[index], lvl))
+				table.remove(data.depot, table.find(data.depot, plain[index]))
+			end
+		end
 	end
 
 	local function openEggs(now: number)
@@ -1332,6 +1349,18 @@ print(
 print("")
 
 local journeys = {}
+-- Rodada 17: SIM_ONLY=regular,hardcore roda só esses perfis e para antes dos
+-- servidores (iteração rápida de balanceamento).
+local ONLY = process.env.SIM_ONLY
+if ONLY ~= nil and ONLY ~= "" then
+	local kept = {}
+	for _, profile in PROFILES do
+		if string.find("," .. ONLY .. ",", "," .. profile.id .. ",", 1, true) ~= nil then
+			table.insert(kept, profile)
+		end
+	end
+	PROFILES = kept
+end
 for _, profile in PROFILES do
 	local list = {}
 	for run = 1, RUNS do
@@ -1519,6 +1548,9 @@ end
 print("")
 -- Tédio detalhado (1ª rodada do regular e do hardcore).
 for _, id in { "regular", "hardcore" } do
+	if journeys[id] == nil then
+		continue
+	end
 	local r = journeys[id][1]
 	local parts = {}
 	for i = 1, math.min(8, #r.boredom) do
@@ -1591,6 +1623,9 @@ if not anyWall then
 end
 print("")
 
+if ONLY ~= nil and ONLY ~= "" then
+	process.exit(0)
+end
 print("## 5. Servidores: raros por jogador (sorteio por derrota + anti-azar)")
 print("")
 local SIM_HOURS = 40

@@ -24,6 +24,9 @@ local COLORS = {
 local modal: Frame? = nil
 local dialog: Frame? = nil
 local depotNoticeShown = false
+-- Rodada 17: lembrete único (por sessão) quando o laboratório fica QUASE cheio.
+local nearNoticeShown = false
+local savedActions: any = nil
 
 local function storageOf(state: any): any
 	local info = if type(state) == "table" then state.storage else nil
@@ -81,6 +84,10 @@ local function show(payload: any, actions: any)
 		titleText = `Laboratório cheio ({used}/{max})`
 		bodyText =
 			"Não dá para chocar com o laboratório cheio. Libere espaço com um dos atalhos abaixo."
+	elseif source == "near" then
+		titleText = `Laboratório quase cheio ({used}/{max})`
+		bodyText = "Antes de encher: funda os repetidos (sobem estrelas), venda os que não usa "
+			.. "ou guarde no Depósito. Com o laboratório cheio, as capturas vão para o Depósito."
 	elseif source == "capture_depot" then
 		titleText = "O slime foi para o Depósito"
 		bodyText = `Seu laboratório está cheio ({used}/{max}), então a captura foi guardada no Depósito ({depotUsed}/{depotMax}). `
@@ -122,21 +129,47 @@ local function show(payload: any, actions: any)
 		actions.openPanel("melhorias")
 	end).ZIndex =
 		62
+	-- Rodada 17: atalho para fundir repetidos (libera vaga e sobe estrela).
+	local rowF = Ui.row(frame, 5, 40)
+	Ui.button(rowF, "⭐ Fundir repetidos", "normal", UDim2.fromScale(1, 1), function()
+		close()
+		actions.openPanel("fusao")
+	end).ZIndex =
+		62
 	local note = Ui.paragraph(
 		frame,
-		"Mais espaço: cada 2 níveis dá +1 vaga, e a melhoria Armazém Ampliado (moedas) dá +5 por nível. "
+		"Mais espaço: cada nível dá +1 vaga (até +40), e a melhoria Armazém Ampliado (moedas) dá +5 por nível. "
 			.. "Favoritos, cadeados e o time nunca são vendidos nem soltos.",
 		12,
 		Ui.COLORS.muted
 	)
-	note.LayoutOrder = 5
+	note.LayoutOrder = 6
 	note.ZIndex = 62
-	local rowC = Ui.row(frame, 6, 34)
+	local rowC = Ui.row(frame, 7, 34)
 	Ui.button(rowC, "Fechar", "normal", UDim2.fromScale(1, 1), close).ZIndex = 62
 	modal.Visible = true
 end
 
+-- Rodada 17: chamado a cada estado novo. Mostra o lembrete "quase cheio" uma
+-- vez por sessão (o contador do HUD já fica amarelo; isto explica o que fazer).
+function FullStorage.watch(state: any)
+	if nearNoticeShown or savedActions == nil or modal == nil or modal.Visible then
+		return
+	end
+	local info = storageOf(state)
+	if info.state ~= "near" then
+		return
+	end
+	nearNoticeShown = true
+	show({
+		source = "near",
+		used = info.used,
+		max = info.max,
+	}, savedActions)
+end
+
 function FullStorage.mount(gui: ScreenGui, remote: RemoteEvent, actions: any)
+	savedActions = actions
 	local back = Ui.frame(gui, "LaboratorioCheio", Color3.new(0, 0, 0))
 	back.BackgroundTransparency = 0.45
 	back.Size = UDim2.fromScale(1, 1)

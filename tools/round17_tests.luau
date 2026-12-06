@@ -303,4 +303,21 @@ return function(test, eq, _close, config)
 		eq(data.rareHunt.MiticoSec, 0, "NaN vira 0")
 		eq(data.rareHunt.lastDefeatAt, 0, "negativo vira 0")
 	end)
+
+	-- Item 6: laboratório enchendo cedo ---------------------------------------
+	test("r17 laboratório: vagas por nível e Armazém mais cedo e mais barato", function()
+		local Storage = require("../src/shared/Storage")
+		local LabUpgrades = require("../src/shared/LabUpgrades")
+		eq(Storage.levelSlots(config, 20), 20, "nv 20: +20 (antes +10)")
+		eq(Storage.levelSlots(config, 40), 40, "nv 40: teto +40 (antes só no nv 80)")
+		eq(Storage.levelSlots(config, 100), 40, "teto")
+		-- Armazém: 10º nível pede nv 39 (antes 48) e custa 120 mil (antes ~300 mil).
+		local data = { labUpgrades = { armazem = 9 }, coins = 1e9 }
+		local cost = LabUpgrades.cost(config, "armazem", 9)
+		assert(cost ~= nil and cost <= 120000, `custo do 10º nível {cost}`)
+		eq(LabUpgrades.deny(data, config, "armazem", 38) ~= nil, true, "nv 38 ainda não")
+		eq(LabUpgrades.deny(data, config, "armazem", 39), nil, "nv 39 libera o 10º")
+		-- Capacidade no nv 40 com o Armazém no máximo: 25 + 40 + 50 = 115 (igual ao teto antigo).
+		eq(25 + Storage.levelSlots(config, 40) + 10 * 5, 115, "teto final igual")
+	end)
 end

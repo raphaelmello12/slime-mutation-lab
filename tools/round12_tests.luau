@@ -154,7 +154,12 @@ return function(test, eq, _close, config)
 
 	test("r12 espaço: vagas por nível, contador colorido", function()
 		local rules = config.Storage
-		eq(Storage.levelSlots(config, 1), 0, "nível 1")
+		-- Rodada 17: every = 1 (+1 por nível); o nível 1 já ganha 1 vaga.
+		eq(
+			Storage.levelSlots(config, 1),
+			math.floor(1 / rules.levelSlots.every) * rules.levelSlots.amount,
+			"nível 1"
+		)
 		eq(
 			Storage.levelSlots(config, rules.levelSlots.every * 3),
 			rules.levelSlots.amount * 3,

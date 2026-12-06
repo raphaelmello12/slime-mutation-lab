@@ -53,10 +53,12 @@ local LabUpgrades = {
 			maxLevel = 10,
 			-- Rodada 12: libera cedo (nv 3), porque o limite de slimes aparece
 			-- logo nos primeiros dias (playtest). Custo ajustado no simulate_economy.
-			baseCost = 1500,
-			growth = 1.8,
+			-- Rodada 17: 1.500 × 1,8 a cada 5 níveis → 1.000 × 1,7 a cada 4 níveis
+			-- (o 10º nível sai no nv 39 e custa 120 mil, antes nv 48 e ~300 mil).
+			baseCost = 1000,
+			growth = 1.7,
 			minLevel = 3,
-			levelStep = 5,
+			levelStep = 4,
 		},
 	},
 	tonic = {

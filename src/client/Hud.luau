@@ -427,6 +427,7 @@ function Hud.mount(remotes: any)
 		if state == nil then
 			return
 		end
+		FullStorage.watch(state)
 		local luck = tonumber(state.luck) or 1
 		local boost = tonumber(state.luckBoostSeconds) or 0
 		local luckText = `Sorte x{Ui.formatRate(luck)}`
