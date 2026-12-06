@@ -9,6 +9,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
 local Ui = require(script.Parent:WaitForChild("Ui")) :: any
+local SettingsPanel = require(script.Parent:WaitForChild("SettingsPanel")) :: any
 local Locale = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Locale")) :: any
 
 local LevelHud = {}
@@ -134,6 +135,7 @@ function LevelHud.levelUp(payload: any)
 		return
 	end
 	local level = tonumber(payload.to) or 1
+	SettingsPanel.play("levelUp")
 	label.Text = Locale.t("level.up", { level = level })
 	label.TextTransparency = 1
 	label.TextStrokeTransparency = 1

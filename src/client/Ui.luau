@@ -89,6 +89,10 @@ end
 
 export type ButtonKind = "normal" | "primary" | "danger" | "premium" | "disabled"
 
+-- Rodada 10 (parte 2): som de clique dos botões (SettingsPanel liga; respeita
+-- o botão "Efeitos" das Configurações).
+Ui.clickSound = nil :: (() -> ())?
+
 function Ui.button(
 	parent: Instance,
 	text: string,
@@ -119,7 +123,13 @@ function Ui.button(
 	widget.AutoLocalize = false
 	widget.Parent = parent
 	Ui.corner(widget, 8)
-	widget.MouseButton1Click:Connect(onClick)
+	widget.MouseButton1Click:Connect(function()
+		local sound = Ui.clickSound
+		if sound ~= nil and kind ~= "disabled" then
+			sound()
+		end
+		onClick()
+	end)
 	return widget
 end
 

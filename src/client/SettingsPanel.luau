@@ -227,4 +227,8 @@ function SettingsPanel.render(body: Instance, _state: any, actions: any)
 	)
 end
 
+Ui.clickSound = function()
+	SettingsPanel.play("click")
+end
+
 return SettingsPanel

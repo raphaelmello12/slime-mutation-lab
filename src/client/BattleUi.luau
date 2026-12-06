@@ -10,6 +10,7 @@ local TweenService = game:GetService("TweenService")
 
 local Ui = require(script.Parent:WaitForChild("Ui")) :: any
 local BattleFx = require(script.Parent:WaitForChild("BattleFx")) :: any
+local SettingsPanel = require(script.Parent:WaitForChild("SettingsPanel")) :: any
 
 local BattleUi = {}
 
@@ -19,6 +20,7 @@ type Bar = { fill: Frame, text: TextLabel }
 
 local root: Frame? = nil
 local currentId = -1
+local lastStatus: string? = nil
 local title: TextLabel? = nil
 local status: TextLabel? = nil
 local note: TextLabel? = nil
@@ -293,6 +295,11 @@ local function update(payload: any)
 	end
 
 	local view = payload.view or {}
+	-- Rodada 10 (parte 2): som de vitória quando o selvagem cai (fica atordoado).
+	if payload.status == "stunned" and lastStatus ~= "stunned" then
+		SettingsPanel.play("victory")
+	end
+	lastStatus = payload.status
 	if payload.status == "stunned" then
 		local left = math.ceil(tonumber(payload.stunnedLeft) or 0);
 		(status :: TextLabel).Text =

@@ -780,4 +780,27 @@ return function(test, eq, close, config)
 		eq(TelemetryRules.allowError(fresh, "extra", 2), false, "teto por minuto")
 		eq(TelemetryRules.allowError(fresh, "extra", 70), true, "novo minuto")
 	end)
+	test("r10 sons: toda chave tocada pelo jogo tem id (exceto música opcional)", function()
+		local effects = config.Audio.effects
+		local keys = { "click", "victory", "levelUp", "racha", "anuncio" }
+		for _, style in config.RarityStyle.byRarity do
+			table.insert(keys, style.hatch.soundKey)
+		end
+		for _, rarity in config.Rarities do
+			for _, result in { "success", "escape" } do
+				table.insert(
+					keys,
+					CaptureFxRules.plan(config, { result = result, rarityId = rarity.id }, false).soundKey
+				)
+			end
+		end
+		for _, key in { "captura_feixe", "captura_balanco" } do
+			table.insert(keys, key)
+		end
+		for _, key in keys do
+			local id = effects[key]
+			assert(type(id) == "number" and id > 0 and id == math.floor(id), `som {key} sem id`)
+		end
+		assert(effects.volume > 0 and effects.volume <= 1, "volume")
+	end)
 end
