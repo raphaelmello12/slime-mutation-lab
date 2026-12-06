@@ -431,6 +431,9 @@ local round8Cosmetics = require("./round8_cosmetics_tests")
 round8Cosmetics(test, eq, close, config)
 local round8 = require("./round8_tests")
 round8(test, eq, close, config)
+-- Rodada 9: auditoria, terrenos de caça grandes e testes pesados.
+local round9 = require("./round9_tests")
+round9(test, eq, close, config)
 
 test("simulação de 200000 chocas", function()
 	local report = Odds.simulate(200000, 2)

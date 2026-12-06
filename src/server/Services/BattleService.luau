@@ -172,11 +172,18 @@ local function applyDrop(player: Player, data: any, entry: any): string
 	return "Drop desconhecido."
 end
 
-local function rollDrop(player: Player, data: any, encounter: any, seed: number): string
+-- Rodada 9 (auditoria): o drop é sorteado com um Random novo na hora da vitória.
+-- Antes a semente vinha do id da sessão (que o cliente recebe) e dava para prever
+-- o drop e fugir das lutas ruins.
+local dropRandom = Random.new()
+
+local function rollDrop(player: Player, data: any, encounter: any): string
 	if data.dropPity == nil then
 		data.dropPity = {}
 	end
-	local dropRng = RNG.makeStream(seed + 17)
+	local function dropRng(): number
+		return dropRandom:NextNumber()
+	end
 	local dropEntry, nextPity =
 		Drops.roll(encounter.drops, Luck.multiplier(player), dropRng, data.dropPity, true)
 	data.dropPity = nextPity
@@ -361,7 +368,7 @@ local function onWin(player: Player, session: Session)
 		Remotes.push(player, note)
 		return
 	end
-	local dropNote = rollDrop(player, data, session.encounter, session.id * 7919)
+	local dropNote = rollDrop(player, data, session.encounter)
 	Progress.record(
 		player,
 		"battle_win",

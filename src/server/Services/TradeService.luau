@@ -79,6 +79,7 @@ local DENIAL: { [string]: string } = {
 	full = "o laboratório ficaria cheio",
 	empty = "a troca está vazia",
 	dup_uid = "erro de segurança (slime repetido)",
+	changed = "um slime mudou depois do aceite",
 	paid_trade_blocked = "slime de Ovo Premium não pode ser trocado na região de um dos jogadores",
 }
 
@@ -475,7 +476,13 @@ local function accept(player: Player, value: boolean)
 		pushBoth(session)
 		return
 	end
-	Trade.accept(trade, side, os.time(), RULES.countdownSeconds)
+	-- Rodada 9 (auditoria): guarda o que este jogador viu ao aceitar.
+	local dataA = profileData(session.players[1])
+	local dataB = profileData(session.players[2])
+	if dataA == nil or dataB == nil then
+		return
+	end
+	Trade.accept(trade, side, os.time(), RULES.countdownSeconds, Trade.fingerprint(dataA, dataB, trade))
 	pushBoth(session)
 	if type(trade.countdownEndsAt) == "number" then
 		local version = trade.version

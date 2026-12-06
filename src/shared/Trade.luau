@@ -100,6 +100,10 @@ function Trade.sanitizeOffer(raw: any, rules: any): Offer?
 			end
 			if table.find(uids, uid) == nil then
 				table.insert(uids, uid)
+				-- Rodada 9 (auditoria): recusa cedo (lista gigante custaria n²).
+				if #uids > (rules.maxSlimesPerSide or 6) then
+					return nil
+				end
 			end
 		end
 	end
@@ -196,6 +200,7 @@ end
 
 local function resetAccepts(session: any)
 	session.accepted = { false, false }
+	session.seen = {}
 	session.countdownEndsAt = nil
 	session.version += 1
 end
@@ -205,8 +210,60 @@ function Trade.setOffer(session: any, side: number, offer: Offer)
 	resetAccepts(session)
 end
 
-function Trade.accept(session: any, side: number, now: number, countdownSeconds: number)
+-- Rodada 9 (auditoria): "foto" dos slimes oferecidos. Se um slime mudar depois
+-- do aceite (reroll de elemento, fusão, treino, apelido...), a troca é cancelada.
+local function slimePrint(slime: any): string
+	local ivs = slime.ivs or {}
+	local parts = {
+		tostring(slime.slimeId),
+		tostring(slime.stars or 0),
+		tostring(slime.auraId or ""),
+		tostring(slime.nickname or ""),
+		tostring(slime.paidRandom == true),
+	}
+	for _, key in { "hp", "atk", "def", "spAtk", "spDef", "spd" } do
+		table.insert(parts, tostring(ivs[key] or 0))
+	end
+	local mutations = {}
+	for _, mutation in slime.mutations or {} do
+		table.insert(mutations, tostring(mutation))
+	end
+	table.sort(mutations)
+	table.insert(parts, table.concat(mutations, ","))
+	return table.concat(parts, ":")
+end
+
+function Trade.fingerprint(dataA: any, dataB: any, session: any): string
+	local sides = {}
+	for side, data in { dataA, dataB } do
+		local offer: Offer = session.offers[side]
+		local list = { tostring(offer.coins) }
+		for _, uid in offer.uids do
+			local slime = find(data, uid)
+			table.insert(list, uid .. "=" .. (if slime ~= nil then slimePrint(slime) else "?"))
+		end
+		local materials = {}
+		for materialId, amount in offer.materials do
+			table.insert(materials, `{materialId}x{amount}`)
+		end
+		table.sort(materials)
+		table.insert(list, table.concat(materials, ","))
+		sides[side] = table.concat(list, ";")
+	end
+	return sides[1] .. "|" .. sides[2]
+end
+
+function Trade.accept(
+	session: any,
+	side: number,
+	now: number,
+	countdownSeconds: number,
+	seenPrint: string?
+)
 	session.accepted[side] = true
+	-- O que este lado viu quando aceitou (conferido de novo na execução).
+	session.seen = session.seen or {}
+	session.seen[side] = seenPrint
 	if session.accepted[1] and session.accepted[2] then
 		session.countdownEndsAt = now + countdownSeconds
 	end
@@ -304,6 +361,16 @@ function Trade.execute(
 	denial = Trade.offerDeny(dataB, offerB, now)
 	if denial ~= nil then
 		return "b_" .. denial, nil
+	end
+	-- Rodada 9 (auditoria): algo mudou depois que alguém aceitou.
+	if type(session.seen) == "table" then
+		local now_print = Trade.fingerprint(dataA, dataB, session)
+		for side = 1, 2 do
+			local seen = session.seen[side]
+			if seen ~= nil and seen ~= now_print then
+				return "changed", nil
+			end
+		end
 	end
 	denial = Trade.capacityDeny(dataA, #offerB.uids, #offerA.uids)
 	if denial ~= nil then
