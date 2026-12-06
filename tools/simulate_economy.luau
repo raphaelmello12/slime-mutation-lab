@@ -35,6 +35,7 @@ local config = require("./load_config")
 local Drops = require("../src/shared/Drops")
 local Spawning = require("../src/shared/Spawning")
 local WildRare = require("../src/shared/WildRare")
+local RareHunt = require("../src/shared/RareHunt")
 local Capture = require("../src/shared/Capture")
 local Fusion = require("../src/shared/Fusion")
 local EggRules = require("../src/shared/EggRules")
@@ -551,6 +552,11 @@ local function runOnce(profile: any, seed: number): any
 		return sum
 	end
 
+	-- Rodada 15 (B4): capturas e tentativas dos raros selvagens.
+	local rareStats = {
+		Lendario = { caught = 0, attempts = 0 },
+		Mitico = { caught = 0, attempts = 0 },
+	}
 	for day = 1, DAYS do
 		local level = levelAt(activeHours)
 		currentLevel = level
@@ -567,6 +573,62 @@ local function runOnce(profile: any, seed: number): any
 		local fights = math.floor(profile.hours * 3600 / cycle)
 		local trainLeft = math.floor(profile.trainPerHour * profile.hours)
 		-- O jogador guarda 20% do que ganhou ontem (e no mínimo 200 × nível).
+		-- Rodada 15 (B4): raro selvagem da rodada 14 (RareHunt + WildRare + pity e
+		-- bônus amortecidos de Capture.chargeChance). Compra Básicas no x50 quando
+		-- faltam; sem moedas, usa as grátis. Conta tentativas e cargas por raridade.
+		local function huntRare()
+			local rarityId = RareHunt.onDefeat(data, config)
+			local slimeId: string? = nil
+			if rarityId ~= nil then
+				local pool = WildRare.pool(config, biome, rarityId)
+				slimeId = pool[math.floor(rng() * #pool) + 1]
+			else
+				local rolledId, rolledRarity = WildRare.roll(config, biome, rng, {})
+				slimeId, rarityId = rolledId, rolledRarity
+			end
+			if slimeId == nil or rarityId == nil then
+				return
+			end
+			RareHunt.reset(data, rarityId)
+			local victoryLevel =
+				CoinRewards.wildLevel(config, CoinRewards.zoneOf(config, biome.id), rarityId)
+			earn("derrotas", CoinRewards.wildWin(config, victoryLevel) * coinMult())
+			if #data.inventory >= data.maxSlots then
+				return
+			end
+			local key = Capture.pityKey(rarityId, true)
+			local pityAt = Capture.pityAt(config, rarityId, true)
+			data.capturePity = data.capturePity or {}
+			local stats = rareStats[rarityId]
+			for _ = 1, 500 do
+				if freeCharges <= 0 then
+					local price = ChargeShop.price(config, "carga_basica", 50)
+					if price ~= nil and data.coins - price >= 0 then
+						spend("cargas", price)
+						freeCharges += 50
+					else
+						freeCharges += (rescueRules and rescueRules.amount) or 5
+					end
+				end
+				freeCharges -= 1
+				stats.attempts += 1
+				local chance = Capture.chargeChance(config, {
+					rarityId = rarityId,
+					superRare = true,
+					hpFraction = 0,
+					stunned = true,
+				}, "carga_basica", 1, data.gunLevel)
+				local pity = data.capturePity[key] or 0
+				local ok, nextPity = Capture.attempt(chance, rng, pity, pityAt)
+				data.capturePity[key] = Capture.pityAfter(pity, ok, nextPity, true)
+				if ok then
+					stats.caught += 1
+					addSlime(slimeId, nil)
+					return
+				end
+			end
+		end
+
 		local reserve = math.max(200 * level, 0.2 * lastDayEarned)
 		local dayStartEarned = totalEarned()
 		for fight = 1, fights do
@@ -580,10 +642,17 @@ local function runOnce(profile: any, seed: number): any
 			-- Rodada 13: hora ativa contada por luta (a faixa pode mudar no meio do dia).
 			phases[currentPhase].activeHours += profile.hours / fights
 			local slimeId, superRare = Spawning.roll(encounter, config, rng)
-			-- Rodada 12: troca shiny por Lendário/Mítico do bioma.
-			local rareId = WildRare.roll(config, biome, rng, {})
-			if rareId ~= nil then
-				slimeId, superRare = rareId, true
+			if OLD13 then
+				-- Rodada 12: troca shiny por Lendário/Mítico do bioma.
+				local rareId = WildRare.roll(config, biome, rng, {})
+				if rareId ~= nil then
+					slimeId, superRare = rareId, true
+				end
+			else
+				-- Rodada 15 (B4): raro do jeito da rodada 14. Cada derrota conta no
+				-- anti-azar e sorteia o renascimento; o raro nasce A MAIS (não
+				-- troca a luta), o jogador vence e tenta até capturar.
+				huntRare()
 			end
 			local entry, nextPity = Drops.roll(encounter.drops, 1, rng, dropPity, true)
 			dropPity = nextPity
@@ -837,6 +906,7 @@ local function runOnce(profile: any, seed: number): any
 	return {
 		phases = phases,
 		finalLevel = finalLevel,
+		rareStats = rareStats,
 		finalBalance = data.coins,
 		dayReached = dayReached,
 		cosmeticsLeft = #cosmeticPrices - cosmeticIndex + 1,
@@ -885,6 +955,10 @@ for _, profile in PROFILES do
 		}
 	end
 	local finals, levels, d20, d50, d100, cosLeft = {}, {}, {}, {}, {}, {}
+	local rareTotals = {
+		Lendario = { caught = 0, attempts = 0 },
+		Mitico = { caught = 0, attempts = 0 },
+	}
 	for run = 1, runs do
 		local result = runOnce(profile, run * 104729 + profile.hours * 7 + profile.afkHours)
 		for index, p in result.phases do
@@ -923,6 +997,18 @@ for _, profile in PROFILES do
 		table.insert(d50, result.dayReached[50] or math.huge)
 		table.insert(d100, result.dayReached[100] or math.huge)
 		table.insert(cosLeft, result.cosmeticsLeft)
+		for rarityId, stats in result.rareStats do
+			rareTotals[rarityId].caught += stats.caught / runs
+			rareTotals[rarityId].attempts += stats.attempts / runs
+		end
+	end
+	local function rareText(rarityId: string): string
+		local t = rareTotals[rarityId]
+		return string.format(
+			"%.0f capturados (%.1f tentativas cada)",
+			t.caught,
+			t.attempts / math.max(t.caught, 1)
+		)
 	end
 	local function dayText(value: number): string
 		return if value == math.huge then `>{DAYS}` else tostring(value)
@@ -939,6 +1025,14 @@ for _, profile in PROFILES do
 			cosLeft
 		)}`
 	)
+	if not OLD13 then
+		-- Rodada 15 (B4): raros selvagens do jeito da rodada 14.
+		print(
+			`Raros selvagens (média por rodada): Lendário {rareText("Lendario")}, Mítico {rareText(
+				"Mitico"
+			)}`
+		)
+	end
 	print("")
 	print(
 		"| Fase | Dias | Moedas/h ativo | Moedas/h AFK (farm+frascos) | AFK/ativo | % gasto (fase) | % do disponível gasto/dia | Básicas compradas/h | Lutas sem carga | Saldo no fim | Saldo em dias de renda |"
