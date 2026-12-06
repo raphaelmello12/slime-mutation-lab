@@ -61,7 +61,11 @@ return function(test: any, eq: any, _close: any, config: any)
 		eq(PlayerLevel.captureXp(config, "Comum", 1, false), 5, "captura +50%")
 		eq(PlayerLevel.bossXp(config, 4), 600, "chefe 150 × zona")
 		eq(PlayerLevel.trainerXp(config, 1, true), 150, "treinador 1 1ª vitória")
-		eq(PlayerLevel.trainerXp(config, 6, false), 3760, "treinador 6 revanche")
+		-- Rodada 9: revanche das zonas 5/6 e multiplicador das zonas 5/6 recalibrados
+		-- (fim de jogo batendo as âncoras da curva).
+		eq(PlayerLevel.trainerXp(config, 6, false), 900, "treinador 6 revanche")
+		eq(PlayerLevel.wildXp(config, "Comum", 6, false), 23, "Comum zona 6 = 10 × 2,3")
+		eq(PlayerLevel.wildXp(config, "Comum", 4, false), 21, "zona 4 igual à fórmula antiga")
 		eq(PlayerLevel.multiplier(config, true), 1.1, "VIP +10%")
 		eq(PlayerLevel.multiplier(config, false), 1, "sem VIP")
 	end)

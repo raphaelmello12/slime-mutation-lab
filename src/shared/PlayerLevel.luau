@@ -104,7 +104,14 @@ function PlayerLevel.multiplier(config: any, vip: boolean): number
 end
 
 local function zoneMultiplier(config: any, zone: number): number
-	return 1 + cfg(config).sources.zoneStep * (math.max(1, zone) - 1)
+	local sources = cfg(config).sources
+	-- Rodada 9: tabela por zona (fim de jogo calibrado com as âncoras); sem ela,
+	-- a fórmula linear antiga.
+	local list = sources.zoneMultipliers
+	if type(list) == "table" and #list > 0 then
+		return list[math.clamp(math.floor(zone), 1, #list)]
+	end
+	return 1 + sources.zoneStep * (math.max(1, zone) - 1)
 end
 
 -- XP base por derrotar um selvagem (sem o VIP). `zone` = ordem do bioma.

@@ -36,6 +36,10 @@ local PlayerLevel = {
 		superRareMultiplier = 3,
 		-- Multiplicador de zona: 1 + zoneStep × (zona − 1). Zona = ordem do bioma.
 		zoneStep = 0.35,
+		-- Rodada 9 (pendência das rodadas 7/8: fim de jogo mais rápido que as âncoras):
+		-- tabela por zona no lugar do zoneStep. Zonas 1–4 iguais à fórmula
+		-- (1 + 0,35·(z−1)); 5 e 6 sobem menos (2,4 → 2,2 e 2,75 → 2,3).
+		zoneMultipliers = { 1, 1.35, 1.7, 2.05, 2.2, 2.3 },
 		-- Captura bem-sucedida: +50% do XP da derrota (além da derrota).
 		captureBonus = 0.5,
 		-- Chefe: bossPerZone × nº da zona.
@@ -46,7 +50,9 @@ local PlayerLevel = {
 		-- Treinador NPC por zona: 1ª vitória (1x por conta) e revanche (1x por dia
 		-- por treinador, 00:00 UTC). ~30% / ~10% do XP de um nível na entrada da zona.
 		trainerFirst = { 150, 300, 770, 1650, 3470, 11290 },
-		trainerRematch = { 50, 100, 260, 550, 1160, 3760 },
+		-- Rodada 9: revanche das zonas 5/6 baixou (1.160 → 600, 3.760 → 900); era a
+		-- fonte que fazia o fim de jogo correr na frente das âncoras.
+		trainerRematch = { 50, 100, 260, 550, 600, 900 },
 	},
 
 	-- Anti-farm: lutas entre jogadores (e qualquer duelo amistoso) NÃO dão XP nem
