@@ -303,8 +303,9 @@ return function(test, eq, close, config)
 			config.Engagement.afk.flaskFactor,
 			"ligada (rodada 13: 0,12)"
 		)
-		eq(config.Flasks.perMinute.Lendario, 55, "Lendário")
-		eq(config.Flasks.perMinute.Mitico, 140, "Mítico")
+		-- Rodada 15 (A3): 55/140 → 35/85 (raros por jogador inflavam a renda).
+		eq(config.Flasks.perMinute.Lendario, 35, "Lendário")
+		eq(config.Flasks.perMinute.Mitico, 85, "Mítico")
 	end)
 
 	test("r10 farm AFK rende bem menos por hora que caçar (nv 20/50/80)", function()

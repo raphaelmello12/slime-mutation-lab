@@ -17,8 +17,14 @@ local Flasks = {
 		Epico = 30,
 		-- Rodada 10 (5c): Lendário 90→55 e Mítico 360→140. Com a prateleira cheia de
 		-- Míticos 5★ a renda passava de 900 mil/h e o saldo acumulava sem uso.
-		Lendario = 55,
-		Mitico = 140,
+		-- Rodada 15 (A3): 55→35 e 140→85. Com os raros por jogador (rodada 14) a
+		-- prateleira enche de Lendários/Míticos e as moedas/h ativa do regular
+		-- subiam +105% (nv 20-50) e +41% (nv 50-100) sobre a rodada 13. Com 35/85:
+		-- +8% e −16% (tools/simulate_journey). Testados 30/70 (−18%/−33%, e o
+		-- Lendário renderia igual ao Épico) e 40/100 (+31%/0%). O Lendário segue
+		-- acima do Épico e o Mítico 5★ rende ~190 moedas/min.
+		Lendario = 35,
+		Mitico = 85,
 	} :: { [string]: number },
 	starBonus = 0.25,
 	offlineFactor = 0.1,

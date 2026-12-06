@@ -116,4 +116,16 @@ return function(test, eq, close, config)
 			)
 		end
 	)
+
+	-- A3: raros por jogador enchiam a prateleira e as moedas/h do regular subiam
+	-- +105% (nv 20-50) e +41% (nv 50-100). Frascos 55/140 → 35/85.
+	test("r15 A3 frascos do raro mais baixos, mas o raro segue valioso", function()
+		local per = config.Flasks.perMinute
+		eq(per.Lendario <= 40 and per.Mitico <= 100, true, "Lendário/Mítico mais baixos")
+		eq(per.Lendario > per.Epico, true, "Lendário rende mais que Épico")
+		eq(per.Mitico > per.Lendario * 2, true, "Mítico rende bem mais que Lendário")
+		-- Mítico 5★ na prateleira: ainda a melhor renda por slot.
+		local mythic5 = per.Mitico * (1 + config.Flasks.starBonus * 5)
+		eq(mythic5 > 150, true, `Mítico 5★ {mythic5}/min`)
+	end)
 end
