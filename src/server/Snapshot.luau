@@ -892,6 +892,14 @@ local function tradeLogRows(data: any, config: any): { any }
 	return rows
 end
 
+-- Rodada 16: relógio adiantado só no teste do Studio (StudioDebug "rankingClock").
+function Snapshot.rankingClockOffset(): number
+	local ok, offset = pcall(function()
+		return game:GetService("ReplicatedStorage"):GetAttribute("RankingClockOffset")
+	end)
+	return if ok and type(offset) == "number" then offset else 0
+end
+
 -- Rodada 16: { mine = { [boardId] = valor }, prize = { { b, p } }, podiums }.
 function Snapshot.ranking(data: any, config: any, now: number): any
 	local mine = {}
@@ -1328,7 +1336,7 @@ function Snapshot.build(data: any, config: any, luck: number, _pending: any, ext
 		serverTime = now,
 		-- Rodada 16: valores do jogador em cada ranking (linha "Você") e o
 		-- prêmio semanal valendo agora.
-		ranking = Snapshot.ranking(data, config, now),
+		ranking = Snapshot.ranking(data, config, now + Snapshot.rankingClockOffset()),
 		-- Rodada 8.
 		eggTiers = Snapshot.eggTiers(data, config, luck, now),
 		policy = Snapshot.policy(config, extra.policy),

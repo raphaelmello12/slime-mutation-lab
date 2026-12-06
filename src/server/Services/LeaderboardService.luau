@@ -87,7 +87,7 @@ end
 
 local function graceSeconds(): number
 	-- No Studio a espera é curta para dar para testar a virada.
-	return if useMock() then math.min(PRIZE.graceSeconds, 10) else PRIZE.graceSeconds
+	return if useMock() then math.min(PRIZE.graceSeconds, 30) else PRIZE.graceSeconds
 end
 
 local function allBoards(): { any }
@@ -105,8 +105,15 @@ local BOARDS = allBoards()
 
 -- Stores ----------------------------------------------------------------------
 
+-- O cache leva o modo na chave: o laço pode começar antes de o DataService
+-- decidir se usa o Mock, e um store real guardado nessa hora falharia sempre.
+local function cacheKey(name: string): string
+	return if useMock() then `mock:{name}` else `real:{name}`
+end
+
 local function orderedStore(name: string): any?
-	local existing = stores[name]
+	local key = cacheKey(name)
+	local existing = stores[key]
 	if existing ~= nil then
 		return existing
 	end
@@ -119,12 +126,12 @@ local function orderedStore(name: string): any?
 		end)
 		store = if ok then result else nil
 	end
-	stores[name] = store
+	stores[key] = store
 	return store
 end
 
 local function plainStore(name: string): any?
-	local key = `plain:{name}`
+	local key = cacheKey(`plain:{name}`)
 	local existing = stores[key]
 	if existing ~= nil then
 		return existing
@@ -367,7 +374,8 @@ local function readBoard(board: any): { any }?
 	for _, item in page do
 		local userId = tonumber(item.key)
 		local value = tonumber(item.value)
-		if userId ~= nil and value ~= nil then
+		-- 0 não é posição (quem nunca capturou não aparece no top).
+		if userId ~= nil and value ~= nil and value > 0 then
 			table.insert(rows, {
 				u = userId,
 				n = nameOf(userId),
@@ -393,7 +401,12 @@ local function loadClosedWeek()
 	if now() < Rankings.weekStart(current) + graceSeconds() then
 		return
 	end
-	if os.clock() - closed.triedAt < 60 then
+	-- Sem ninguém com perfil carregado não há a quem premiar (e no começo do
+	-- servidor o DataService ainda nem decidiu se usa o Mock).
+	if #DataService.activeProfiles() == 0 then
+		return
+	end
+	if os.clock() - closed.triedAt < 20 then
 		return
 	end
 	closed.triedAt = os.clock()
@@ -410,7 +423,7 @@ local function loadClosedWeek()
 			return store:GetSortedAsync(false, PRIZE.readCount):GetCurrentPage()
 		end)
 		if not ok or type(page) ~= "table" then
-			-- Falhou: não marca a semana como lida; tenta de novo em 60 s.
+			-- Falhou: não marca a semana como lida; tenta de novo em 20 s.
 			return
 		end
 		local list = {}
@@ -421,6 +434,8 @@ local function loadClosedWeek()
 	end
 	closed.week = week
 	closed.byUser = Rankings.winners(rows, Config)
+	-- A espera de 20 s é só entre tentativas que falharam.
+	closed.triedAt = -math.huge
 end
 
 local function prizeTitle(boardId: string): string
@@ -692,32 +707,38 @@ end
 
 function LeaderboardService.start()
 	Progress.listen(onProgress)
+	-- Placar físico: espera o mundo, sem atrasar escrita, leitura e prêmio.
 	task.spawn(function()
 		local deadline = os.clock() + 30
 		while WorldService.folder() == nil and os.clock() < deadline do
 			task.wait(0.5)
 		end
 		buildBoards()
+		while true do
+			task.wait(RULES.rotateSeconds)
+			rotatePanels()
+		end
+	end)
+	task.spawn(function()
 		local nextBoard = 1
 		local nextRead = 0
-		local nextRotate = os.clock() + RULES.rotateSeconds
 		while true do
-			publishResetAt()
-			loadClosedWeek()
-			tickPlayers()
+			-- Um passo com erro não pode parar o laço dos rankings.
+			for _, step in { publishResetAt, loadClosedWeek, tickPlayers } do
+				local ok, err = pcall(step)
+				if not ok then
+					warn(`[Slime Mutation Lab] Rankings: {tostring(err)}`)
+				end
+			end
 			-- Um ranking por vez: cada um é relido a cada refreshSeconds.
 			if os.clock() >= nextRead then
 				local board = BOARDS[nextBoard]
 				nextBoard = (nextBoard % #BOARDS) + 1
 				nextRead = os.clock() + refreshSeconds() / #BOARDS
-				local rows = readBoard(board)
-				if rows ~= nil then
+				local ok, rows = pcall(readBoard, board)
+				if ok and rows ~= nil then
 					publish(board, rows)
 				end
-			end
-			if os.clock() >= nextRotate then
-				nextRotate = os.clock() + RULES.rotateSeconds
-				rotatePanels()
 			end
 			task.wait(TICK_SECONDS)
 		end
@@ -752,6 +773,11 @@ function LeaderboardService.setClockOffset(seconds: number)
 	clockOffset = if type(seconds) == "number" and seconds == seconds
 		then math.floor(seconds)
 		else 0
+	-- O snapshot (state.ranking) usa o mesmo relógio no teste do Studio.
+	ReplicatedStorage:SetAttribute(
+		"RankingClockOffset",
+		if clockOffset ~= 0 then clockOffset else nil
+	)
 	for _, player in Players:GetPlayers() do
 		if lastWrite[player] ~= nil then
 			lastWrite[player] = -math.huge
