@@ -14,6 +14,9 @@ local BagRules = require("../src/shared/BagRules")
 local Nickname = require("../src/shared/Nickname")
 local fs = require("@lune/fs")
 local Capture = require("../src/shared/Capture")
+local WildDensity = require("../src/shared/WildDensity")
+local WorldLayout = require("../src/shared/WorldLayout")
+local TravelRules = require("../src/shared/TravelRules")
 
 local function slime(uid: string, slimeId: string, extra: any?): any
 	local s: any = {
@@ -398,6 +401,149 @@ return function(test: any, eq: any, close: any, config: any)
 			end
 		end
 	)
+
+	-- Terrenos de caça enormes ----------------------------------------------------
+
+	test("rodada 9: densidade escala com jogadores e respeita os tetos", function()
+		local hunting = config.Hunting
+		local biome = config.biomesById.clareira
+		eq(WildDensity.desired(biome, 0, hunting), biome.idleWildCount, "vazio = ociosos")
+		eq(
+			WildDensity.desired(biome, 2, hunting),
+			biome.idleWildCount + 2 * hunting.perPlayerWilds,
+			"base + N por jogador"
+		)
+		eq(WildDensity.desired(biome, 100, hunting), biome.wildCount, "teto do bioma")
+		-- 30 jogadores espalhados: soma <= teto do servidor, cada um com o piso.
+		local wants = {}
+		for index, b in config.Hunting.biomes do
+			wants[index] = { desired = WildDensity.desired(b, 5, hunting), players = 5 }
+		end
+		local allocation = WildDensity.allocate(wants, hunting)
+		local total = 0
+		for index, value in allocation do
+			total += value
+			assert(
+				value >= math.min(wants[index].desired, hunting.minPerPlayer * 5),
+				"piso por jogador"
+			)
+		end
+		assert(total <= hunting.serverWildCap, `soma {total} <= teto`)
+		eq(hunting.maxServerPlayers, 30, "servidor para 30 jogadores")
+	end)
+
+	test("rodada 9: nascimento vai para quem tem menos selvagens por perto", function()
+		local players = { { x = 0, z = 0 }, { x = 500, z = 0 } }
+		local wilds = { { x = 5, z = 0 }, { x = 0, z = 8 }, { x = 3, z = 3 } }
+		local counts = WildDensity.nearbyCounts(players, wilds, 60)
+		eq(counts[1], 3, "jogador 1 cercado")
+		eq(counts[2], 0, "jogador 2 sem nada")
+		eq(WildDensity.neediest(counts), 2, "o próximo vai para o jogador 2")
+		local plan = WildDensity.planBiome({
+			wilds = {
+				[1] = { x = 5, z = 0, busy = false },
+				[2] = { x = 900, z = 900, busy = false },
+			},
+			waits = {},
+			players = players,
+			anchors = {},
+			desired = 4,
+			now = 0,
+		}, config.Hunting)
+		eq(plan.despawn[1], 2, "o longe de todos some")
+		eq(#plan.spawn, 3, "abre as vagas que faltam (2, 3 e 4)")
+		eq(plan.spawn[1].player, 2, "primeiro para quem não tem nada")
+		-- Selvagem em luta nunca some (mesmo longe de todos).
+		local busy = WildDensity.planBiome({
+			wilds = { [1] = { x = 900, z = 900, busy = true } },
+			waits = {},
+			players = players,
+			anchors = {},
+			desired = 1,
+			now = 0,
+		}, config.Hunting)
+		eq(#busy.despawn, 0, "em luta fica")
+	end)
+
+	test("rodada 9: teste de carga com 30 jogadores (espera curta, teto, sem vazamento)", function()
+		_G.__LOAD_TEST_AS_MODULE = true
+		local LoadTest = require("./load_test_wilds")
+		for _, scenario in LoadTest.scenarios(config.Hunting.maxServerPlayers) do
+			local r = LoadTest.run(scenario.name, scenario.placement, 600, 21)
+			assert(r.maxGap <= 10, `{r.name}: maior espera {r.maxGap} s (meta <= 10)`)
+			assert(r.p95Gap <= 5, `{r.name}: p95 {r.p95Gap} s (meta <= 5)`)
+			assert(r.maxWilds <= config.Hunting.serverWildCap, `{r.name}: {r.maxWilds} selvagens`)
+			eq(r.afterLeave, r.idleTotal, `{r.name}: volta aos ociosos quando todos saem`)
+		end
+	end)
+
+	test("rodada 9: sub-regiões, cantos escondidos e segundo ponto de viagem por bioma", function()
+		local kinds = {}
+		for _, biome in config.Hunting.biomes do
+			local poi = WorldLayout.pois[biome.id]
+			local bounds = WorldLayout.zones[biome.id]
+			assert(#poi.subregions >= 3, `{biome.id}: 3+ sub-regiões`)
+			for _, sub in poi.subregions do
+				kinds[sub.kind] = true
+				for _, corner in
+					{
+						{ sub.x - sub.r, sub.z },
+						{ sub.x + sub.r, sub.z },
+						{ sub.x, sub.z - sub.r },
+						{ sub.x, sub.z + sub.r },
+					}
+				do
+					assert(
+						WorldLayout.contains(bounds, { corner[1], 0, corner[2] }, 0),
+						`{biome.id}/{sub.id}: dentro do bioma`
+					)
+				end
+				eq(
+					WorldLayout.subregionAt(biome.id, sub.x, sub.z),
+					sub,
+					`{sub.id}: achado pelo centro`
+				)
+			end
+			assert(#poi.hidden >= 3, `{biome.id}: 3+ cantos escondidos`)
+			for _, at in poi.hidden do
+				assert(
+					WorldLayout.contains(bounds, { at[1], 0, at[2] }, 0),
+					`{biome.id}: canto dentro`
+				)
+			end
+			eq(#poi.extraWaypoints, 1, `{biome.id}: segundo ponto de viagem`)
+			local extra = poi.extraWaypoints[1]
+			local point = TravelRules.find(extra.id)
+			assert(point ~= nil, `{extra.id}: ponto de viagem existe`)
+			assert(
+				string.find(TravelRules.nameOf(config, point), extra.name, 1, true),
+				"nome mostra a sub-região"
+			)
+			-- Do ponto de viagem mais perto até chefe/treinador: <= 60 s andando.
+			local walk = config.Hunting.walkSpeed
+			local targets = { poi.trainer }
+			local boss = WorldLayout.bossSpots[biome.id]
+			if boss ~= nil then
+				table.insert(targets, { boss[1], boss[3] })
+			end
+			for _, target in targets do
+				local best = math.huge
+				for _, from in { poi.waypoint, { extra.x, extra.z } } do
+					best = math.min(
+						best,
+						math.sqrt((target[1] - from[1]) ^ 2 + (target[2] - from[2]) ^ 2)
+					)
+				end
+				assert(
+					best / walk <= 60,
+					`{biome.id}: {math.floor(best / walk)} s do ponto de viagem`
+				)
+			end
+		end
+		for _, kind in { "bosque", "rio", "ruinas", "caverna", "lago", "cristais", "lava" } do
+			assert(kinds[kind], `tem sub-região do tipo {kind}`)
+		end
+	end)
 
 	test("rodada 9: oferta gigante recusada cedo (sem n²)", function()
 		local uids = {}

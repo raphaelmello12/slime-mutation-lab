@@ -17,9 +17,9 @@ export type BiomeDef = {
 	encounterId: string,
 	-- "" = sem chefe.
 	bossEncounterId: string,
-	-- Rodada 7: teto de selvagens do bioma (5x a rodada 6, para o mapa 5x maior).
-	-- Sem jogador no bioma ficam só `idleWildCount`; com jogador, sobe
-	-- `perPlayerWilds` por jogador (até o teto), nascendo perto deles.
+	-- Teto de selvagens do bioma (rodada 9: bioma 2x maior e até 30 jogadores).
+	-- Sem jogador no bioma ficam só `idleWildCount` (espalhados pelas sub-regiões);
+	-- com jogador, sobe `perPlayerWilds` por jogador (até o teto), perto deles.
 	wildCount: number,
 	idleWildCount: number,
 	-- Tema visual usado pelo WorldService.
@@ -39,19 +39,29 @@ local Hunting = {
 	-- selvagem rompe o feixe e foge (a carga é gasta). Isso deixa as cópias
 	-- escassas por TEMPO de jogo, não por moedas (ver tools/simulate_stars).
 	throwsPerFight = 1,
-	wildRespawnSeconds = 8,
+	-- Rodada 9: respawn rápido (com muita gente, ninguém fica sem slime por perto).
+	wildRespawnSeconds = 3,
 	-- Rodada 7: andar e correr (Shift / botão Correr no toque).
 	walkSpeed = 16,
 	sprintSpeed = 26,
-	-- Rodada 7 (mapa 5x): densidade parecida com a da rodada 6 perto do jogador.
-	-- ~1 selvagem a cada ~850 studs² → ~18 num raio de 70; com os já existentes,
-	-- 14 por jogador mantém a densidade sem encher o servidor.
-	perPlayerWilds = 14,
-	-- Selvagem livre a mais que isso de todo jogador some (e renasce perto de alguém),
-	-- quando o bioma tem mais do que o mínimo ocioso.
+	-- Rodada 9 (terrenos enormes, 30 jogadores). Densidade por jogador e tetos:
+	--   desejado do bioma = idle + perPlayerWilds × jogadores no bioma (até wildCount);
+	--   soma dos biomas <= serverWildCap; com aperto, cada um garante minPerPlayer.
+	-- Os nascimentos vão para o jogador com MENOS livres a até `nearbyRadius`.
+	-- 30 jogadores × 9 = 270 > 240: o teto do servidor segura (~8 por pessoa).
+	maxServerPlayers = 30,
+	perPlayerWilds = 9,
+	serverWildCap = 240,
+	minPerPlayer = 5,
+	nearbyRadius = 60,
+	-- Quantos nascem por bioma em cada rodada do gerente (evita engasgo).
+	maxSpawnsPerTick = 12,
+	-- Selvagem livre a mais que isso de todo jogador some (e renasce perto de alguém).
 	despawnDistance = 120,
-	-- A cada quantos segundos o servidor ajusta os selvagens de cada bioma.
-	wildTickSeconds = 3,
+	-- A cada quantos segundos o servidor ajusta os selvagens (rodada 9: 3 → 1,5).
+	wildTickSeconds = 1.5,
+	-- Cantos escondidos (WorldLayout.pois.hidden): 1 vaga cada, super raro x12.
+	hiddenSpot = { superRareMult = 12 },
 	-- Área secreta de cada bioma (WorldLayout.pois.secret): vagas próprias e chance
 	-- de super raro multiplicada (0,4% × 8 = 3,2% por nascimento lá dentro).
 	secret = { wildCount = 2, superRareMult = 8 },
@@ -75,8 +85,8 @@ local Hunting = {
 			elementIds = { "Planta", "Normal", "Inseto" },
 			encounterId = "selvagem_clareira",
 			bossEncounterId = "",
-			wildCount = 30,
-			idleWildCount = 6,
+			wildCount = 90,
+			idleWildCount = 10,
 			theme = "floresta",
 			order = 1,
 		},
@@ -86,8 +96,8 @@ local Hunting = {
 			elementIds = { "Fogo", "Dragao" },
 			encounterId = "selvagem_vulcao",
 			bossEncounterId = "boss_vulcao",
-			wildCount = 30,
-			idleWildCount = 6,
+			wildCount = 80,
+			idleWildCount = 8,
 			theme = "vulcao",
 			order = 2,
 		},
@@ -97,8 +107,8 @@ local Hunting = {
 			elementIds = { "Agua", "Veneno" },
 			encounterId = "selvagem_pantano",
 			bossEncounterId = "boss_pantano",
-			wildCount = 30,
-			idleWildCount = 6,
+			wildCount = 80,
+			idleWildCount = 8,
 			theme = "pantano",
 			order = 3,
 		},
@@ -108,8 +118,8 @@ local Hunting = {
 			elementIds = { "Pedra", "Terra", "Metal" },
 			encounterId = "selvagem_caverna",
 			bossEncounterId = "boss_caverna",
-			wildCount = 30,
-			idleWildCount = 6,
+			wildCount = 80,
+			idleWildCount = 8,
 			theme = "caverna",
 			order = 4,
 		},
@@ -119,8 +129,8 @@ local Hunting = {
 			elementIds = { "Gelo" },
 			encounterId = "selvagem_geleira",
 			bossEncounterId = "",
-			wildCount = 25,
-			idleWildCount = 5,
+			wildCount = 70,
+			idleWildCount = 7,
 			theme = "gelo",
 			order = 5,
 		},
@@ -130,8 +140,8 @@ local Hunting = {
 			elementIds = { "Eletrico", "Voador" },
 			encounterId = "selvagem_planalto",
 			bossEncounterId = "",
-			wildCount = 25,
-			idleWildCount = 5,
+			wildCount = 70,
+			idleWildCount = 7,
 			theme = "eletrico",
 			order = 6,
 		},

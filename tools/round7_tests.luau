@@ -137,21 +137,25 @@ return function(test: any, eq: any, _close: any, config: any)
 		)
 	end)
 
-	test("rodada 7: mapa 5x maior (área por bioma ~4,5–5,5x a da rodada 6)", function()
-		local old = {
-			clareira = { 40, 32 },
-			vulcao = { 42, 40 },
-			pantano = { 42, 40 },
-			caverna = { 42, 40 },
-			geleira = { 42, 40 },
-			planalto = { 40, 40 },
-		}
-		for zoneId, half in old do
-			local bounds = WorldLayout.zones[zoneId]
-			local ratio = (bounds.half[1] * bounds.half[3]) / (half[1] * half[2])
-			eq(ratio >= 4.5 and ratio <= 5.5, true, `{zoneId}: área {ratio}x`)
+	test(
+		"rodada 7/9: mapa maior (área por bioma >= 2x a da rodada 7, ~9x+ a da rodada 6)",
+		function()
+			local old = {
+				clareira = { 40, 32 },
+				vulcao = { 42, 40 },
+				pantano = { 42, 40 },
+				caverna = { 42, 40 },
+				geleira = { 42, 40 },
+				planalto = { 40, 40 },
+			}
+			for zoneId, half in old do
+				local bounds = WorldLayout.zones[zoneId]
+				local ratio = (bounds.half[1] * bounds.half[3]) / (half[1] * half[2])
+				-- Rodada 7 era ~4,8x; a rodada 9 pede pelo menos o dobro disso.
+				eq(ratio >= 9 and ratio <= 14, true, `{zoneId}: área {ratio}x`)
+			end
 		end
-	end)
+	)
 
 	test("rodada 7: pontos de interesse dentro do bioma, longe da entrada", function()
 		for _, biome in config.Hunting.biomes do
@@ -271,10 +275,11 @@ return function(test: any, eq: any, _close: any, config: any)
 			end
 			eq(poi.secret[3] > 4, true, "área secreta cabe um slime")
 		end
+		-- Rodada 9: o teto do bioma subiu para 30 jogadores (ver round9_tests).
 		eq(
-			config.Hunting.biomes[1].wildCount,
-			config.Hunting.biomes[1].idleWildCount * 5,
-			"teto 5x"
+			config.Hunting.biomes[1].wildCount >= config.Hunting.biomes[1].idleWildCount * 5,
+			true,
+			"teto pelo menos 5x o ocioso"
 		)
 	end)
 
@@ -289,7 +294,8 @@ return function(test: any, eq: any, _close: any, config: any)
 		eq(needed, config.PlayerLevel.zoneLevels[2], "nível da zona 2")
 		data.xp = PlayerLevel.totalFor(config, needed)
 		eq(TravelRules.deny(data, config, "vulcao"), nil, "liberado no nível")
-		eq(#TravelRules.rows(data, config), #config.Hunting.biomes + 1, "hub + 1 por bioma")
+		-- Rodada 9: cada bioma ganhou um segundo ponto de viagem.
+		eq(#TravelRules.rows(data, config), #config.Hunting.biomes * 2 + 1, "hub + 2 por bioma")
 	end)
 
 	test("rodada 7: migração v4 tira nível de slime e dá XP por treinador vencido", function()

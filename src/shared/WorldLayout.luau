@@ -49,27 +49,30 @@ local WorldLayout = {
 		radius = 13,
 		stallRadius = 10,
 	},
-	-- Rodada 7: mapa ~5x maior. Cada bioma tem ~2,2x a largura e a profundidade
-	-- da rodada 6 (área jogável ~4,8x), com caminhos internos, clareiras, uma área
-	-- secreta com super raros, ponto de viagem e chefe/treinador longe da entrada.
-	-- Maior caminhada entre pontos importantes: ~35 s andando (~22 s correndo).
+	-- Rodada 7: mapa ~5x maior. Rodada 9: cada bioma dobrou de área de novo
+	-- (>= 2x a rodada 7), crescendo para fora do hub. A parte nova é dividida em
+	-- sub-regiões com visual próprio (`subregions`), tem um segundo ponto de viagem
+	-- (`extraWaypoints`), cantos escondidos com super raros (`hidden`) e recebeu o
+	-- chefe e o treinador (o jogador atravessa o bioma). Maior caminhada entre
+	-- pontos importantes: ~20 s andando a partir do ponto de viagem mais perto.
 	ground = { center = { 0, 0, 260 }, size = { 1100, 1300 } },
 	zones = {
-		clareira = { center = { 0, 0, 150 }, half = { 88, 40, 70 } },
-		vulcao = { center = { -250, 0, 170 }, half = { 92, 40, 88 } },
-		pantano = { center = { 250, 0, 170 }, half = { 92, 40, 88 } },
-		caverna = { center = { -250, 0, 430 }, half = { 92, 40, 88 } },
-		geleira = { center = { 250, 0, 430 }, half = { 92, 40, 88 } },
-		planalto = { center = { 0, 0, 450 }, half = { 88, 40, 88 } },
+		clareira = { center = { 0, 0, 190 }, half = { 116, 40, 110 } },
+		vulcao = { center = { -344, 0, 170 }, half = { 186, 40, 88 } },
+		pantano = { center = { 344, 0, 170 }, half = { 186, 40, 88 } },
+		caverna = { center = { -344, 0, 430 }, half = { 186, 40, 88 } },
+		geleira = { center = { 344, 0, 430 }, half = { 186, 40, 88 } },
+		planalto = { center = { 0, 0, 541 }, half = { 100, 40, 179 } },
 		-- Rodada 7: zona do evento de Natal (atrás do laboratório). Só é montada e
 		-- povoada durante o evento (SeasonalService); fora dele a área fica vazia.
 		vila_nevada = { center = { 0, 0, -215 }, half = { 80, 40, 65 } },
 	} :: { [string]: Bounds },
 	-- Onde o chefe de cada bioma fica parado (centro no chão), no fundo do bioma.
+	-- Rodada 9: os chefes foram para as sub-regiões novas (cavernas/mangue).
 	bossSpots = {
-		vulcao = { -310, 0, 225 },
-		pantano = { 310, 0, 225 },
-		caverna = { -285, 0, 490 },
+		vulcao = { -470, 0, 215 },
+		pantano = { 470, 0, 215 },
+		caverna = { -470, 0, 470 },
 		vila_nevada = { 0, 0, -258 },
 	} :: { [string]: { number } },
 	-- Trilhas: listas de pontos {x, z} ligando a praça a cada bioma. O último
@@ -80,13 +83,13 @@ local WorldLayout = {
 		{ zoneId = "pantano", points = { { 0, 52 }, { 60, 70 }, { 120, 110 }, { 158, 170 } } },
 		{
 			zoneId = "caverna",
-			points = { { -120, 110 }, { -120, 300 }, { -250, 300 }, { -250, 342 } },
+			points = { { -128, 123 }, { -128, 310 }, { -250, 310 }, { -250, 342 } },
 		},
 		{
 			zoneId = "geleira",
-			points = { { 120, 110 }, { 120, 300 }, { 250, 300 }, { 250, 342 } },
+			points = { { 128, 123 }, { 128, 310 }, { 250, 310 }, { 250, 342 } },
 		},
-		{ zoneId = "planalto", points = { { 0, 220 }, { 0, 362 } } },
+		{ zoneId = "planalto", points = { { 0, 300 }, { 0, 362 } } },
 	},
 	-- Pontos de interesse dentro de cada bioma (todos em {x, z}):
 	--   waypoint: ponto de viagem (destrava ao chegar perto);
@@ -96,47 +99,130 @@ local WorldLayout = {
 	--   secret: {x, z, meio-lado} área secreta murada com uma fresta (super raros);
 	--   paths: caminhos internos (listas de pontos) da entrada às clareiras,
 	--          ao chefe, ao treinador e perto da área secreta.
+	-- Rodada 9:
+	--   subregions: { id, name, kind, x, z, r } partes do bioma com visual próprio
+	--          (kind: bosque, rio, ruinas, lava, caverna, cristais, lago, fendas, clareira);
+	--   hidden: {x, z} cantos escondidos (1 vaga cada, chance de super raro alta);
+	--   extraWaypoints: { id, name, x, z } segundo ponto de viagem do bioma.
 	pois = {
 		clareira = {
 			waypoint = { 12, 94 },
-			trainer = { -55, 200 },
+			trainer = { -75, 276 },
 			landmark = { 40, 130 },
 			clearings = { { -50, 120, 14 }, { 45, 180, 14 } },
 			secret = { 72, 206, 9 },
 			paths = {
 				{ { 0, 80 }, { 0, 120 }, { -50, 120 } },
-				{ { 0, 120 }, { 0, 220 } },
-				{ { 0, 195 }, { -55, 200 } },
+				{ { 0, 120 }, { 0, 300 } },
+				{ { 0, 250 }, { -75, 276 } },
 				{ { 0, 170 }, { 45, 180 }, { 60, 196 } },
+				{ { 0, 240 }, { 60, 262 } },
 			},
+			subregions = {
+				{
+					id = "bosque",
+					name = "Bosque Antigo",
+					kind = "bosque",
+					x = -66,
+					z = 250,
+					r = 24,
+				},
+				{ id = "riacho", name = "Margem do Riacho", kind = "rio", x = 66, z = 268, r = 24 },
+				{
+					id = "jardim",
+					name = "Jardim em Ruínas",
+					kind = "ruinas",
+					x = -98,
+					z = 165,
+					r = 13,
+				},
+			},
+			hidden = { { 108, 292 }, { -108, 292 }, { 108, 88 } },
+			extraWaypoints = { { id = "clareira_norte", name = "Bosque Antigo", x = -24, z = 286 } },
 		},
 		vulcao = {
 			waypoint = { -172, 158 },
-			trainer = { -300, 110 },
+			trainer = { -420, 104 },
 			landmark = { -280, 172 },
 			clearings = { { -215, 215, 14 }, { -240, 120, 14 } },
 			secret = { -330, 94, 9 },
 			paths = {
-				{ { -158, 170 }, { -215, 170 }, { -215, 215 }, { -310, 225 } },
-				{ { -215, 170 }, { -240, 120 }, { -300, 110 } },
-				{ { -300, 110 }, { -316, 106 } },
+				{
+					{ -158, 170 },
+					{ -215, 170 },
+					{ -215, 215 },
+					{ -310, 225 },
+					{ -400, 205 },
+					{ -470, 215 },
+				},
+				{ { -215, 170 }, { -240, 120 }, { -300, 112 }, { -420, 112 } },
+				{ { -300, 112 }, { -316, 106 } },
 			},
+			subregions = {
+				{ id = "lava", name = "Campo de Lava", kind = "lava", x = -398, z = 160, r = 22 },
+				{
+					id = "magma",
+					name = "Cavernas de Magma",
+					kind = "caverna",
+					x = -470,
+					z = 215,
+					r = 30,
+				},
+				{
+					id = "ruinas",
+					name = "Ruínas Calcinadas",
+					kind = "ruinas",
+					x = -488,
+					z = 118,
+					r = 22,
+				},
+			},
+			hidden = { { -522, 90 }, { -522, 250 }, { -372, 252 } },
+			extraWaypoints = { { id = "vulcao_oeste", name = "Campo de Lava", x = -432, z = 186 } },
 		},
 		pantano = {
 			waypoint = { 172, 158 },
-			trainer = { 300, 110 },
+			trainer = { 420, 104 },
 			landmark = { 280, 172 },
 			clearings = { { 215, 215, 14 }, { 240, 120, 14 } },
 			secret = { 330, 94, 9 },
 			paths = {
-				{ { 158, 170 }, { 215, 170 }, { 215, 215 }, { 310, 225 } },
-				{ { 215, 170 }, { 240, 120 }, { 300, 110 } },
-				{ { 300, 110 }, { 316, 106 } },
+				{
+					{ 158, 170 },
+					{ 215, 170 },
+					{ 215, 215 },
+					{ 310, 225 },
+					{ 400, 205 },
+					{ 470, 215 },
+				},
+				{ { 215, 170 }, { 240, 120 }, { 300, 112 }, { 420, 112 } },
+				{ { 300, 112 }, { 316, 106 } },
 			},
+			subregions = {
+				{ id = "rio", name = "Margem do Rio", kind = "rio", x = 398, z = 160, r = 22 },
+				{
+					id = "mangue",
+					name = "Mangue Profundo",
+					kind = "bosque",
+					x = 470,
+					z = 215,
+					r = 30,
+				},
+				{
+					id = "ruinas",
+					name = "Ruínas Afundadas",
+					kind = "ruinas",
+					x = 488,
+					z = 118,
+					r = 22,
+				},
+			},
+			hidden = { { 522, 90 }, { 522, 250 }, { 372, 252 } },
+			extraWaypoints = { { id = "pantano_leste", name = "Margem do Rio", x = 432, z = 186 } },
 		},
 		caverna = {
 			waypoint = { -238, 356 },
-			trainer = { -180, 470 },
+			trainer = { -430, 372 },
 			landmark = { -200, 380 },
 			clearings = { { -300, 390, 14 }, { -200, 425, 14 } },
 			secret = { -330, 506, 9 },
@@ -144,11 +230,43 @@ local WorldLayout = {
 				{ { -250, 342 }, { -250, 400 }, { -200, 425 }, { -180, 470 } },
 				{ { -250, 400 }, { -300, 390 }, { -285, 490 } },
 				{ { -285, 490 }, { -316, 498 } },
+				{ { -300, 390 }, { -430, 380 } },
+				{ { -300, 420 }, { -400, 440 }, { -470, 470 } },
+			},
+			subregions = {
+				{
+					id = "cristais",
+					name = "Galeria de Cristais",
+					kind = "cristais",
+					x = -384,
+					z = 488,
+					r = 20,
+				},
+				{
+					id = "fenda",
+					name = "Fenda Escura",
+					kind = "caverna",
+					x = -470,
+					z = 470,
+					r = 30,
+				},
+				{
+					id = "lago",
+					name = "Lago Subterrâneo",
+					kind = "lago",
+					x = -492,
+					z = 380,
+					r = 22,
+				},
+			},
+			hidden = { { -522, 350 }, { -522, 512 }, { -430, 512 } },
+			extraWaypoints = {
+				{ id = "caverna_funda", name = "Galeria de Cristais", x = -436, z = 420 },
 			},
 		},
 		geleira = {
 			waypoint = { 238, 356 },
-			trainer = { 180, 470 },
+			trainer = { 430, 372 },
 			landmark = { 200, 380 },
 			clearings = { { 300, 390, 14 }, { 200, 425, 14 } },
 			secret = { 330, 506, 9 },
@@ -156,18 +274,72 @@ local WorldLayout = {
 				{ { 250, 342 }, { 250, 400 }, { 200, 425 }, { 180, 470 } },
 				{ { 250, 400 }, { 300, 390 }, { 285, 490 } },
 				{ { 285, 490 }, { 316, 498 } },
+				{ { 300, 390 }, { 430, 380 } },
+				{ { 300, 420 }, { 400, 440 }, { 470, 470 } },
 			},
+			subregions = {
+				{
+					id = "ruinas",
+					name = "Ruínas Geladas",
+					kind = "ruinas",
+					x = 384,
+					z = 488,
+					r = 20,
+				},
+				{
+					id = "cavernas",
+					name = "Cavernas de Gelo",
+					kind = "caverna",
+					x = 470,
+					z = 470,
+					r = 30,
+				},
+				{ id = "lago", name = "Lago Congelado", kind = "lago", x = 492, z = 380, r = 22 },
+			},
+			hidden = { { 522, 350 }, { 522, 512 }, { 430, 512 } },
+			extraWaypoints = { { id = "geleira_funda", name = "Lago Congelado", x = 436, z = 420 } },
 		},
 		planalto = {
 			waypoint = { 12, 376 },
-			trainer = { -50, 520 },
+			trainer = { -50, 690 },
 			landmark = { 40, 410 },
 			clearings = { { -45, 420, 14 }, { 50, 470, 14 } },
 			secret = { 75, 526, 9 },
 			paths = {
 				{ { 0, 362 }, { 0, 420 }, { -45, 420 } },
-				{ { 0, 420 }, { 0, 500 }, { -50, 520 } },
+				{ { 0, 420 }, { 0, 690 }, { -50, 690 } },
 				{ { 0, 470 }, { 50, 470 }, { 64, 512 } },
+				{ { 0, 640 }, { 55, 640 } },
+			},
+			subregions = {
+				{
+					id = "torres",
+					name = "Torres Quebradas",
+					kind = "ruinas",
+					x = -55,
+					z = 600,
+					r = 24,
+				},
+				{
+					id = "raios",
+					name = "Clareira dos Raios",
+					kind = "clareira",
+					x = 58,
+					z = 640,
+					r = 22,
+				},
+				{
+					id = "penhasco",
+					name = "Penhasco dos Ventos",
+					kind = "fendas",
+					x = 58,
+					z = 696,
+					r = 18,
+				},
+			},
+			hidden = { { 92, 712 }, { -92, 572 }, { -92, 712 } },
+			extraWaypoints = {
+				{ id = "planalto_alto", name = "Torres Quebradas", x = 20, z = 620 },
 			},
 		},
 	},
@@ -297,7 +469,21 @@ function WorldLayout.isOpen(zoneId: string, x: number, z: number, margin: number
 	if WorldLayout.inSecret(zoneId, x, z, margin + 3) then
 		return false
 	end
+	-- Rodada 9: sub-regiões têm decoração própria; cantos escondidos ficam livres.
+	for _, sub in poi.subregions or {} do
+		if math.sqrt((x - sub.x) ^ 2 + (z - sub.z) ^ 2) < sub.r + margin then
+			return false
+		end
+	end
+	for _, spot in poi.hidden or {} do
+		if math.sqrt((x - spot[1]) ^ 2 + (z - spot[2]) ^ 2) < 6 + margin then
+			return false
+		end
+	end
 	local spots = { poi.waypoint, poi.trainer, poi.landmark }
+	for _, extra in poi.extraWaypoints or {} do
+		table.insert(spots, { extra.x, extra.z })
+	end
 	local entry = WorldLayout.entryOf(zoneId)
 	if entry ~= nil then
 		table.insert(spots, { entry[1], entry[3] })
@@ -372,8 +558,43 @@ function WorldLayout.secretPoint(zoneId: string, rng: () -> number): { number }?
 	}
 end
 
+-- Rodada 9: sub-região onde o ponto está (ou nil).
+function WorldLayout.subregionAt(zoneId: string, x: number, z: number): any?
+	local poi = WorldLayout.pois[zoneId]
+	if poi == nil then
+		return nil
+	end
+	for _, sub in poi.subregions or {} do
+		if (x - sub.x) ^ 2 + (z - sub.z) ^ 2 <= sub.r * sub.r then
+			return sub
+		end
+	end
+	return nil
+end
+
+-- Rodada 9: centros das sub-regiões e do miolo antigo, para espalhar os
+-- selvagens ociosos pelo bioma inteiro (cada parte tem alguém andando).
+function WorldLayout.idleAnchors(zoneId: string): { { number } }
+	local list: { { number } } = {}
+	local poi = WorldLayout.pois[zoneId]
+	if poi == nil then
+		local bounds = WorldLayout.zones[zoneId]
+		if bounds ~= nil then
+			table.insert(list, bounds.center)
+		end
+		return list
+	end
+	for _, clearing in poi.clearings do
+		table.insert(list, { clearing[1], 0, clearing[2] })
+	end
+	for _, sub in poi.subregions or {} do
+		table.insert(list, { sub.x, 0, sub.z })
+	end
+	return list
+end
+
 -- Pontos de viagem (hub + um por bioma). id do bioma = id do ponto.
-function WorldLayout.waypoints(): { { id: string, zoneId: string?, position: { number } } }
+function WorldLayout.waypoints(): { { id: string, zoneId: string?, name: string?, position: { number } } }
 	local list = {
 		{
 			id = "hub",
@@ -387,8 +608,18 @@ function WorldLayout.waypoints(): { { id: string, zoneId: string?, position: { n
 	end
 	table.sort(ids)
 	for _, zoneId in ids do
-		local spot = WorldLayout.pois[zoneId].waypoint
+		local poi = WorldLayout.pois[zoneId]
+		local spot = poi.waypoint
 		table.insert(list, { id = zoneId, zoneId = zoneId, position = { spot[1], 0, spot[2] } })
+		-- Rodada 9: segundo ponto de viagem nas sub-regiões novas.
+		for _, extra in poi.extraWaypoints or {} do
+			table.insert(list, {
+				id = extra.id,
+				zoneId = zoneId,
+				name = extra.name,
+				position = { extra.x, 0, extra.z },
+			})
+		end
 	end
 	return list
 end

@@ -23,7 +23,12 @@ function TravelRules.nameOf(config: any, point: any): string
 		return "Praça do Laboratório"
 	end
 	local biome = config.biomesById[point.zoneId]
-	return if biome ~= nil then biome.displayName else point.id
+	local base = if biome ~= nil then biome.displayName else point.id
+	-- Rodada 9: segundo ponto do bioma ("Vulcão · Campo de Lava").
+	if type(point.name) == "string" then
+		return `{base} · {point.name}`
+	end
+	return base
 end
 
 function TravelRules.zoneOf(config: any, point: any): number

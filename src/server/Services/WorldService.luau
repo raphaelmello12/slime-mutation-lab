@@ -20,6 +20,7 @@ local Spawning = require(Shared:WaitForChild("Spawning")) :: any
 local SlimeModel = require(Shared:WaitForChild("SlimeModel")) :: any
 local ElementIcon = require(Shared:WaitForChild("ElementIcon")) :: any
 local CosmeticRules = require(Shared:WaitForChild("CosmeticRules")) :: any
+local WildDensity = require(Shared:WaitForChild("WildDensity")) :: any
 
 local EventService = require(script.Parent.EventService)
 
@@ -33,7 +34,11 @@ export type Wild = {
 	-- Rodada 7: onde nasceu (anda só em volta) e se é da área secreta.
 	home: Vector3,
 	secret: boolean,
+	-- Rodada 9: canto escondido (WorldLayout.pois.hidden), parado no canto.
+	hidden: boolean?,
 	model: Model,
+	title: TextLabel?,
+	baseTitle: string?,
 	body: BasePart,
 	prompt: ProximityPrompt,
 	busy: boolean,
@@ -1527,11 +1532,20 @@ end
 
 -- Selvagens --------------------------------------------------------------------------
 
-local spawnWild: (biome: any, index: number, secret: boolean, near: Vector3?) -> ()
+local spawnWild: (
+	biome: any,
+	index: number,
+	secret: boolean,
+	near: Vector3?,
+	hiddenAt: { number }?,
+	nearRadius: number?
+) -> ()
 
 -- Rodada 7: vagas de selvagens por bioma (índice → selvagem). As vagas da área
--- secreta usam índices a partir de SECRET_BASE.
+-- secreta usam índices a partir de SECRET_BASE; rodada 9: cantos escondidos a
+-- partir de HIDDEN_BASE.
 local SECRET_BASE = 1000
+local HIDDEN_BASE = 1100
 local slots: { [string]: { [number]: Wild } } = {}
 local emptyUntil: { [string]: { [number]: number } } = {}
 
@@ -1541,8 +1555,9 @@ local function wander(wild: Wild)
 		if not wild.busy then
 			-- Rodada 7: anda só em volta de onde nasceu (o bioma ficou grande).
 			local home = wild.home
-			local target = if wild.secret
-				then WorldLayout.secretPoint(wild.biomeId, function()
+			local target = if wild.hidden == true
+				then { home.X + random:NextNumber(-2, 2), home.Y, home.Z + random:NextNumber(-2, 2) }
+				elseif wild.secret then WorldLayout.secretPoint(wild.biomeId, function()
 					return random:NextNumber()
 				end) or { home.X, home.Y, home.Z }
 				else WorldLayout.nearPoint(
@@ -1602,7 +1617,14 @@ local function hpBillboard(parent: BasePart, offsetY: number, width: number): (T
 	return title, fill
 end
 
-spawnWild = function(biome: any, index: number, secret: boolean, near: Vector3?)
+spawnWild = function(
+	biome: any,
+	index: number,
+	secret: boolean,
+	near: Vector3?,
+	hiddenAt: { number }?,
+	nearRadius: number?
+)
 	local folder = wildFolder
 	local encounter = Config.encountersById[biome.encounterId]
 	if folder == nil or encounter == nil then
@@ -1610,13 +1632,15 @@ spawnWild = function(biome: any, index: number, secret: boolean, near: Vector3?)
 	end
 	-- Evento global (meteoros, tempestade...) muda as chances de nascer.
 	local mods = EventService.spawnMods()
-	if secret then
-		-- Área secreta: chance de super raro multiplicada (Config.Hunting.secret).
+	if secret or hiddenAt ~= nil then
+		-- Área secreta / canto escondido: chance de super raro multiplicada.
 		local boosted = if mods ~= nil
 			then table.clone(mods)
 			else { superRareMult = 1, elementSpawnMult = {} }
-		boosted.superRareMult = (boosted.superRareMult or 1)
-			* (Config.Hunting.secret.superRareMult or 1)
+		local mult = if hiddenAt ~= nil
+			then (Config.Hunting.hiddenSpot or {}).superRareMult or 1
+			else Config.Hunting.secret.superRareMult or 1
+		boosted.superRareMult = (boosted.superRareMult or 1) * mult
 		mods = boosted
 	end
 	local slimeId, superRare = Spawning.roll(encounter, Config, function()
@@ -1630,14 +1654,19 @@ spawnWild = function(biome: any, index: number, secret: boolean, near: Vector3?)
 		return random:NextNumber()
 	end
 	-- Rodada 7: nasce perto de um jogador (não colado nele), na área secreta ou solto.
-	local point = if secret
-		then WorldLayout.secretPoint(biome.id, rng) or WorldLayout.wildPoint(biome.id, 6, rng)
+	local point = if hiddenAt ~= nil
+		then { hiddenAt[1], 0, hiddenAt[2] }
+		elseif secret then WorldLayout.secretPoint(biome.id, rng) or WorldLayout.wildPoint(
+			biome.id,
+			6,
+			rng
+		)
 		elseif near ~= nil then WorldLayout.nearPoint(
 			biome.id,
 			{ near.X, near.Y, near.Z },
-			WorldLayout.nearSpawnRadius,
+			nearRadius or WorldLayout.nearSpawnRadius,
 			rng,
-			18
+			if nearRadius ~= nil then 0 else 18
 		)
 		else WorldLayout.wildPoint(biome.id, 6, rng)
 
@@ -1724,7 +1753,10 @@ spawnWild = function(biome: any, index: number, secret: boolean, near: Vector3?)
 		difficulty = difficulty,
 		home = Vector3.new(point[1], FLOOR_TOP, point[3]),
 		secret = secret,
+		hidden = hiddenAt ~= nil,
 		model = model,
+		title = title,
+		baseTitle = title.Text,
 		body = body,
 		prompt = proximity,
 		busy = false,
@@ -1757,6 +1789,11 @@ function WorldService.engageWild(wild: Wild, playerName: string)
 	wild.prompt.Enabled = false
 	wild.model:SetAttribute("Estado", "luta")
 	wild.model:SetAttribute("Lutador", playerName)
+	-- Rodada 9 (anti-disputa): todo mundo vê que este já está em luta.
+	local title = wild.title
+	if title ~= nil then
+		title.Text = `⚔ Em luta com {playerName}`
+	end
 	WorldService.setWildHp(wild, 1, false)
 end
 
@@ -1804,6 +1841,9 @@ function WorldService.releaseWild(wild: Wild)
 	wild.prompt.Enabled = true
 	wild.model:SetAttribute("Estado", "livre")
 	wild.model:SetAttribute("Lutador", nil)
+	if wild.title ~= nil then
+		wild.title.Text = wild.baseTitle or ""
+	end
 	local billboard = wild.body:FindFirstChild("Placa")
 	local back = if billboard ~= nil then billboard:FindFirstChild("BarraFundo") else nil
 	if back ~= nil and back:IsA("Frame") then
@@ -1831,82 +1871,155 @@ function WorldService.removeWild(wild: Wild)
 	freeSlot(wild, Config.Hunting.wildRespawnSeconds)
 end
 
--- Rodada 7: gerente de selvagens. Mantém a densidade perto dos jogadores:
--- sem ninguém no bioma ficam `idleWildCount`; com jogadores, mais
--- `perPlayerWilds` por jogador (até `wildCount`), nascendo perto deles. Os
--- livres longe de todo mundo somem para renascer perto de alguém.
-local function playerSpots(biomeId: string): { Vector3 }
-	local bounds = WorldLayout.zones[biomeId]
+-- Rodada 9: gerente de selvagens para terrenos enormes e até 30 jogadores (regras
+-- puras em shared/WildDensity, testadas no tools/load_test_wilds):
+--   * cada bioma quer idle + perPlayerWilds × jogadores, até o teto do bioma;
+--   * a soma nunca passa de serverWildCap (desempenho);
+--   * cada nascimento vai para o jogador com MENOS livres por perto;
+--   * bioma vazio fica com os ociosos espalhados pelas sub-regiões;
+--   * livre longe de todos (despawnDistance) some e renasce perto de alguém.
+-- Posições simuladas (StudioDebug "SimularJogadores") contam como jogadores, para o
+-- teste de carga no Studio.
+local simulatedSpots: { Vector3 } = {}
+
+function WorldService.setSimulatedSpots(list: { Vector3 })
+	simulatedSpots = list
+end
+
+local function allSpots(): { Vector3 }
 	local list: { Vector3 } = {}
 	for _, player in Players:GetPlayers() do
 		local character = player.Character
 		local root = if character ~= nil then character:FindFirstChild("HumanoidRootPart") else nil
 		if root ~= nil and root:IsA("BasePart") then
-			local p = root.Position
-			if WorldLayout.contains(bounds, { p.X, p.Y, p.Z }, 20) then
-				table.insert(list, p)
-			end
+			table.insert(list, root.Position)
+		end
+	end
+	for _, spot in simulatedSpots do
+		table.insert(list, spot)
+	end
+	return list
+end
+
+local function spotsIn(biomeId: string, spots: { Vector3 }): { Vector3 }
+	local bounds = WorldLayout.zones[biomeId]
+	local list: { Vector3 } = {}
+	for _, p in spots do
+		if WorldLayout.contains(bounds, { p.X, p.Y, p.Z }, 20) then
+			table.insert(list, p)
 		end
 	end
 	return list
 end
 
-local function farFromAll(wild: Wild, spots: { Vector3 }, distance: number): boolean
-	if wild.busy then
-		return false
-	end
-	local at = wild.body.Position
-	for _, spot in spots do
-		if (Vector3.new(at.X, 0, at.Z) - Vector3.new(spot.X, 0, spot.Z)).Magnitude < distance then
-			return false
-		end
-	end
-	return true
+local function flat(position: Vector3): any
+	return { x = position.X, z = position.Z }
 end
 
-local function tickBiome(biome: any)
+local function tickBiome(biome: any, spots: { Vector3 }, desired: number)
 	local hunting = Config.Hunting
-	local spots = playerSpots(biome.id)
-	local idle = biome.idleWildCount or biome.wildCount
-	local desired = if #spots == 0
-		then idle
-		else math.min(biome.wildCount, idle + (hunting.perPlayerWilds or 0) * #spots)
 	local list = slots[biome.id] or {}
 	slots[biome.id] = list
 	local waits = emptyUntil[biome.id] or {}
 	emptyUntil[biome.id] = waits
 	local now = os.clock()
-	local despawn = hunting.despawnDistance or 120
-	-- Some quem está longe de todos (só com gente no bioma) ou passou do desejado.
+	local players = {}
+	for _, spot in spots do
+		table.insert(players, flat(spot))
+	end
+	local wilds = {}
 	for index, wild in table.clone(list) do
-		local far = #spots > 0 and farFromAll(wild, spots, despawn)
-		local surplus = index > desired and (#spots == 0 or farFromAll(wild, spots, 40))
-		if index < SECRET_BASE and (far or surplus) and not wild.busy then
+		if wild.model.Parent == nil and not wild.busy then
+			-- Modelo sumiu por fora (nunca deveria): libera a vaga.
+			freeSlot(wild, 0)
+		elseif index < SECRET_BASE then
+			local at = flat(wild.body.Position)
+			wilds[index] = { x = at.x, z = at.z, busy = wild.busy }
+		end
+	end
+	local anchorList = WorldLayout.idleAnchors(biome.id)
+	local anchors = {}
+	for _, anchor in anchorList do
+		table.insert(anchors, { x = anchor[1], z = anchor[3] })
+	end
+	local plan = WildDensity.planBiome({
+		wilds = wilds,
+		waits = waits,
+		players = players,
+		anchors = anchors,
+		desired = desired,
+		now = now,
+	}, hunting)
+	for _, index in plan.despawn do
+		local wild = list[index]
+		if wild ~= nil and not wild.busy then
 			wild.model:Destroy()
 			freeSlot(wild, 0)
 		end
 	end
-	-- Enche as vagas que faltam (no máximo 6 por rodada, para não engasgar).
-	local spawned = 0
-	for index = 1, desired do
-		if spawned >= 6 then
-			break
-		end
-		if list[index] == nil and (waits[index] or 0) <= now then
-			local near = if #spots > 0 then spots[random:NextInteger(1, #spots)] else nil
-			spawnWild(biome, index, false, near)
-			spawned += 1
+	for _, order in plan.spawn do
+		if order.player ~= nil then
+			spawnWild(biome, order.index, false, spots[order.player])
+		elseif order.anchor ~= nil then
+			spawnWild(biome, order.index, false, vec(anchorList[order.anchor]), nil, 26)
+		else
+			spawnWild(biome, order.index, false, nil)
 		end
 	end
-	local secretCount = if WorldLayout.pois[biome.id] ~= nil
-		then (hunting.secret.wildCount or 0)
-		else 0
+	local poi = WorldLayout.pois[biome.id]
+	local secretCount = if poi ~= nil then (hunting.secret.wildCount or 0) else 0
 	for offset = 1, secretCount do
 		local index = SECRET_BASE + offset
 		if list[index] == nil and (waits[index] or 0) <= now then
 			spawnWild(biome, index, true, nil)
 		end
 	end
+	-- Rodada 9: cantos escondidos (1 vaga cada, super raro com chance alta).
+	for offset, at in if poi ~= nil then poi.hidden or {} else {} do
+		local index = HIDDEN_BASE + offset
+		if list[index] == nil and (waits[index] or 0) <= now then
+			spawnWild(biome, index, false, nil, at)
+		end
+	end
+end
+
+-- Uma rodada do gerente: conta jogadores por bioma, divide o teto do servidor e
+-- ajusta cada bioma. Devolve o total de selvagens vivos (para o teste de carga).
+local lastTickStats = { wilds = 0, desired = 0, seconds = 0 }
+
+local function managerTick(biomes: { any })
+	local started = os.clock()
+	local spots = allSpots()
+	local perBiome = {}
+	local wants = {}
+	for index, biome in biomes do
+		local inside = spotsIn(biome.id, spots)
+		perBiome[index] = inside
+		wants[index] = {
+			desired = WildDensity.desired(biome, #inside, Config.Hunting),
+			players = #inside,
+		}
+	end
+	local allocation = WildDensity.allocate(wants, Config.Hunting)
+	local desiredTotal = 0
+	for index, biome in biomes do
+		desiredTotal += allocation[index]
+		local ok, err = pcall(tickBiome, biome, perBiome[index], allocation[index])
+		if not ok then
+			warn(`[Slime Mutation Lab] selvagens de {biome.id}: {tostring(err)}`)
+		end
+	end
+	local total = 0
+	for _, list in slots do
+		for _ in list do
+			total += 1
+		end
+	end
+	lastTickStats = { wilds = total, desired = desiredTotal, seconds = os.clock() - started }
+end
+
+function WorldService.wildStats(): any
+	return lastTickStats
 end
 
 -- Chefes -------------------------------------------------------------------------------
@@ -2174,8 +2287,8 @@ function WorldService.start()
 	wildFolder = wild
 	folder.Parent = Workspace
 
+	managerTick(Config.Hunting.biomes)
 	for _, biome in Config.Hunting.biomes do
-		tickBiome(biome)
 		if biome.bossEncounterId ~= "" then
 			local encounter = Config.encountersById[biome.bossEncounterId]
 			local boss = buildBossMarker(folder, biome.id, encounter)
@@ -2279,11 +2392,9 @@ function WorldService.startWildManager()
 					table.insert(list, entry.biome)
 				end
 			end
-			for _, biome in list do
-				local ok, err = pcall(tickBiome, biome)
-				if not ok then
-					warn(`[Slime Mutation Lab] selvagens de {biome.id}: {tostring(err)}`)
-				end
+			local ok, err = pcall(managerTick, list)
+			if not ok then
+				warn(`[Slime Mutation Lab] gerente de selvagens: {tostring(err)}`)
 			end
 		end
 	end)
