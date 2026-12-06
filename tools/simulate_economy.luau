@@ -2,6 +2,13 @@
 -- `lune run tools/simulate_economy [rodadas=6] [dias=520] [perfil] [modo]`
 --   modo "antes" = sem nada da rodada 10 (sem farm, melhorias, tônico, Super/Mestra
 --   por moedas, convite/Premium) para comparar com o mesmo modelo.
+--   modo "r12" = números da rodada 12 no modelo da rodada 13 (comparação justa).
+--
+-- Rodada 13: faixas 1-10, 10-20, 20-50, 50-100; moedas por nível do selvagem;
+-- Básicas compradas em pacote (x50/x10/x1) e cargas grátis quando zera; venda
+-- pelo nível do jogador; chefe escala com a zona; frascos offline coletados no
+-- login; colunas "% do disponível gasto/dia" (meta 70-90%), "AFK/ativo",
+-- "Básicas compradas/h" e "lutas sem carga".
 --
 -- Perfis:
 --   casual  1 h/dia ativo
@@ -42,12 +49,35 @@ local LabUpgrades = require("../src/shared/LabUpgrades")
 -- Rodada 12: melhorias da pistola (alcance, aspirar) e vagas por nível.
 local GunRules = require("../src/shared/GunRules")
 local Storage = require("../src/shared/Storage")
+-- Rodada 13: moedas por nível do selvagem/zona, venda por nível e mercado de cargas.
+local CoinRewards = require("../src/shared/CoinRewards")
+local ChargeShop = require("../src/shared/ChargeShop")
 
 local runs = tonumber(process.args[1]) or 6
 local DAYS = tonumber(process.args[2]) or 520
 local onlyProfile = process.args[3]
 local mode = process.args[4] or "depois"
 local BEFORE = mode == "antes"
+-- Rodada 13: "r12" = mesmo modelo, com os números da rodada 12 (moedas fixas por
+-- bioma só no drop, Básica 20 avulsa, Boa 90, venda sem nível, chefe sem escala
+-- de zona). Para comparar antes/depois da rodada 13.
+local R12 = mode == "r12"
+if R12 then
+	config.Economy = {}
+	config.chargesById.carga_basica.softCost = 20
+	config.chargesById.carga_boa.softCost = 90
+	config.Engagement.afk.flaskFactor = 0.25
+	config.Selling.baseByRarity = {
+		Comum = 90,
+		Incomum = 150,
+		Raro = 240,
+		Epico = 480,
+		Lendario = 2300,
+		Mitico = 5500,
+	}
+end
+-- Sem as mudanças da rodada 13 (modos "antes" e "r12").
+local OLD13 = BEFORE or R12
 
 local pacing = config.Pacing
 -- "antes" = valores da rodada 9 (frascos de Lendário/Mítico antes do ajuste).
@@ -87,8 +117,10 @@ local function levelAt(hours: number): number
 	return 1
 end
 
+-- Rodada 13: quatro faixas (o começo separado em 1-10 e 10-20).
 local PHASES = {
-	{ id = "nv 1-20", from = 1, to = 19 },
+	{ id = "nv 1-10", from = 1, to = 9 },
+	{ id = "nv 10-20", from = 10, to = 19 },
 	{ id = "nv 20-50", from = 20, to = 49 },
 	{ id = "nv 50-100", from = 50, to = 100 },
 }
@@ -225,6 +257,12 @@ local function runOnce(profile: any, seed: number): any
 			sinks = {},
 			endBalance = 0,
 			days = 0,
+			-- Rodada 13: % do disponível (saldo do começo do dia + ganho) gasto no dia.
+			dailyUse = {},
+			chargesBought = 0,
+			noChargeFights = 0,
+			rescues = 0,
+			fights = 0,
 		}
 	end
 	local currentPhase = 1
@@ -337,6 +375,8 @@ local function runOnce(profile: any, seed: number): any
 		return list
 	end
 
+	local currentLevel = 1
+	local pendingOffline = 0
 	local labReadyAt = 0
 	local pendingChild: any = nil
 	local function tryMutation(now: number)
@@ -389,11 +429,12 @@ local function runOnce(profile: any, seed: number): any
 			return
 		end
 		local list = spares()
+		local sellLevel = currentLevel
 		table.sort(list, function(a, b)
-			return SellRules.price(config, a) < SellRules.price(config, b)
+			return SellRules.price(config, a, sellLevel) < SellRules.price(config, b, sellLevel)
 		end)
 		for index = 1, math.min(#list, 10) do
-			earn("venda", SellRules.price(config, list[index]))
+			earn("venda", SellRules.price(config, list[index], sellLevel))
 			table.remove(data.inventory, table.find(data.inventory, list[index]))
 		end
 	end
@@ -490,7 +531,10 @@ local function runOnce(profile: any, seed: number): any
 		+ pacing.secondsPerSearch * 0.5
 	local dropPity = {}
 	local bossPity = {}
-	local freeCharges = 0
+	-- Rodada 13: estoque de Básicas (drops, compras em pacote, cargas grátis).
+	local freeCharges = if OLD13 then 0 else 5
+	local lastRescue = -math.huge
+	local rescueRules = (config.Economy.chargeShop or {}).rescue
 	local clock = 0
 	local activeHours = 0
 	local cosmeticIndex = 1
@@ -509,8 +553,15 @@ local function runOnce(profile: any, seed: number): any
 
 	for day = 1, DAYS do
 		local level = levelAt(activeHours)
+		currentLevel = level
 		currentPhase = phaseOf(level)
 		phases[currentPhase].days += 1
+		-- Coleta dos frascos offline no login.
+		earn("frascos_offline", pendingOffline, true)
+		pendingOffline = 0
+		local dayStartBalance = data.coins
+		local dayStartPhase = currentPhase
+		local dayStartSpent = phases[currentPhase].spent
 		local biome = biomeFor(level)
 		local encounter = config.encountersById[biome.encounterId]
 		local fights = math.floor(profile.hours * 3600 / cycle)
@@ -521,6 +572,13 @@ local function runOnce(profile: any, seed: number): any
 		for fight = 1, fights do
 			local now = clock + fight * cycle
 			level = levelAt(activeHours + fight * cycle / 3600)
+			currentLevel = level
+			if phaseOf(level) ~= currentPhase then
+				currentPhase = phaseOf(level)
+			end
+			phases[currentPhase].fights += 1
+			-- Rodada 13: hora ativa contada por luta (a faixa pode mudar no meio do dia).
+			phases[currentPhase].activeHours += profile.hours / fights
 			local slimeId, superRare = Spawning.roll(encounter, config, rng)
 			-- Rodada 12: troca shiny por Lendário/Mítico do bioma.
 			local rareId = WildRare.roll(config, biome, rng, {})
@@ -529,9 +587,25 @@ local function runOnce(profile: any, seed: number): any
 			end
 			local entry, nextPity = Drops.roll(encounter.drops, 1, rng, dropPity, true)
 			dropPity = nextPity
+			local wildLevel = CoinRewards.wildLevel(
+				config,
+				CoinRewards.zoneOf(config, biome.id),
+				rarityOf(slimeId)
+			)
+			if not OLD13 then
+				-- Rodada 13: vitória paga sempre, pelo nível do selvagem.
+				earn("derrotas", CoinRewards.wildWin(config, wildLevel) * coinMult())
+			end
 			if entry ~= nil then
 				if entry.kind == "currency" then
-					earn("derrotas", (entry.amount or 0) * coinMult())
+					earn(
+						"derrotas",
+						(
+							if OLD13
+								then entry.amount or 0
+								else CoinRewards.wildBonus(config, wildLevel)
+						) * coinMult()
+					)
 				elseif entry.kind == "charge" and entry.chargeId == "carga_basica" then
 					freeCharges += entry.amount or 1
 				end
@@ -553,10 +627,41 @@ local function runOnce(profile: any, seed: number): any
 					spend("cargas", super.softCost)
 				elseif freeCharges > 0 then
 					freeCharges -= 1
-				elseif data.coins >= basic.softCost then
+				elseif OLD13 and data.coins >= basic.softCost then
 					spend("cargas", basic.softCost)
+					phases[currentPhase].chargesBought += 1
+				elseif not OLD13 then
+					-- Rodada 13: compra no maior pacote que cabe (x50, x10, x1).
+					for _, amount in { 50, 10, 1 } do
+						local price = ChargeShop.price(config, "carga_basica", amount)
+						local keep = if amount == 1 then 0 else reserve
+						if price ~= nil and data.coins - price >= keep then
+							spend("cargas", price)
+							freeCharges += amount
+							phases[currentPhase].chargesBought += amount
+							break
+						end
+					end
+					if
+						freeCharges == 0
+						and rescueRules ~= nil
+						and now - lastRescue >= rescueRules.cooldownSeconds
+					then
+						-- Sem carga e sem moedas: Básicas grátis.
+						freeCharges += rescueRules.amount
+						lastRescue = now
+						phases[currentPhase].rescues += 1
+					end
+					if freeCharges > 0 then
+						freeCharges -= 1
+					else
+						charge = nil
+					end
 				else
 					charge = nil
+				end
+				if charge == nil then
+					phases[currentPhase].noChargeFights += 1
 				end
 				if charge ~= nil then
 					local chance = Capture.chance(
@@ -600,7 +705,6 @@ local function runOnce(profile: any, seed: number): any
 			end
 		end
 		activeHours += profile.hours
-		phases[currentPhase].activeHours += profile.hours
 		level = levelAt(activeHours)
 		-- Chefe por hora ativa (zona mais alta com chefe).
 		local bossBiome = nil
@@ -615,7 +719,11 @@ local function runOnce(profile: any, seed: number): any
 				local entry, nextPity = Drops.roll(boss.drops, 1, rng, bossPity, true)
 				bossPity = nextPity
 				if entry ~= nil and entry.kind == "currency" then
-					earn("chefes", (entry.amount or 0) * coinMult())
+					local amount = entry.amount or 0
+					if not OLD13 then
+						amount = CoinRewards.boss(config, amount, bossBiome.order)
+					end
+					earn("chefes", amount * coinMult())
 				elseif entry ~= nil and entry.kind == "slime" then
 					addSlime(entry.slimeId, nil)
 				end
@@ -664,16 +772,16 @@ local function runOnce(profile: any, seed: number): any
 			)
 			phases[currentPhase].afkHours += profile.afkHours
 		end
-		-- Offline: o resto do dia, com o teto de 8 h (só passes).
+		-- Offline: o resto do dia, com o teto de 8 h (só passes). Rodada 13: fica
+		-- pendente e é coletado no login do dia seguinte (como no jogo).
 		local offlineSeconds = math.min(
 			config.Flasks.offlineCapSeconds,
 			(24 - profile.hours - profile.afkHours) * 3600
 		)
-		earn(
-			"frascos_offline",
-			shelfPerSecond() * offlineSeconds * config.Flasks.offlineFactor * coinMult(true),
-			true
-		)
+		pendingOffline = shelfPerSecond()
+			* offlineSeconds
+			* config.Flasks.offlineFactor
+			* coinMult(true)
 		clock += 86400
 		tryMutation(clock)
 		tryFuse(reserve)
@@ -710,6 +818,12 @@ local function runOnce(profile: any, seed: number): any
 		end
 		phases[currentPhase].endBalance = data.coins
 		lastDayEarned = totalEarned() - dayStartEarned
+		-- Rodada 13: % do que estava disponível no dia que foi gasto.
+		local daySpent = phases[currentPhase].spent - dayStartSpent
+		local available = dayStartBalance + lastDayEarned
+		if dayStartPhase == currentPhase and available > 0 and daySpent >= 0 then
+			table.insert(phases[currentPhase].dailyUse, daySpent / available * 100)
+		end
 		finalLevel = level
 		for _, mark in { 20, 50, 100 } do
 			if dayReached[mark] == nil and level >= mark then
@@ -758,6 +872,11 @@ for _, profile in PROFILES do
 			activeRate = {},
 			afkRate = {},
 			spentPct = {},
+			dailyUse = {},
+			huntRate = {},
+			chargesPerHour = {},
+			noChargePct = {},
+			rescuesPerHour = {},
 			endBalance = {},
 			balanceDays = {},
 			days = {},
@@ -774,6 +893,16 @@ for _, profile in PROFILES do
 				table.insert(bucket.activeRate, p.earnActive / math.max(p.activeHours, 1e-9))
 				table.insert(bucket.afkRate, if p.afkHours > 0 then p.earnAfk / p.afkHours else 0)
 				table.insert(bucket.spentPct, p.spent / math.max(p.earnActive + p.earnAfk, 1) * 100)
+				table.insert(bucket.dailyUse, median(table.clone(p.dailyUse)))
+				-- Só o que entra durante a caça (lutas + frascos online), sem diárias.
+				table.insert(
+					bucket.huntRate,
+					((p.sources.derrotas or 0) + (p.sources.frascos or 0))
+						/ math.max(p.activeHours, 1e-9)
+				)
+				table.insert(bucket.chargesPerHour, p.chargesBought / math.max(p.activeHours, 1e-9))
+				table.insert(bucket.noChargePct, p.noChargeFights / math.max(p.fights, 1) * 100)
+				table.insert(bucket.rescuesPerHour, p.rescues / math.max(p.activeHours, 1e-9))
 				table.insert(bucket.endBalance, p.endBalance)
 				table.insert(
 					bucket.balanceDays,
@@ -812,24 +941,46 @@ for _, profile in PROFILES do
 	)
 	print("")
 	print(
-		"| Fase | Dias | Moedas/h ativo | Moedas/h AFK (farm+frascos) | % gasto | Saldo no fim | Saldo em dias de renda |"
+		"| Fase | Dias | Moedas/h ativo | Moedas/h AFK (farm+frascos) | AFK/ativo | % gasto (fase) | % do disponível gasto/dia | Básicas compradas/h | Lutas sem carga | Saldo no fim | Saldo em dias de renda |"
 	)
-	print("|---|---|---|---|---|---|---|")
+	print("|---|---|---|---|---|---|---|---|---|---|---|")
 	for index, phase in PHASES do
 		local bucket = perPhase[index]
 		if #bucket.days > 0 then
+			local active = median(table.clone(bucket.activeRate))
+			local afk = median(table.clone(bucket.afkRate))
 			print(
 				string.format(
-					"| %s | %s | %s | %s | %.0f%% | %s | %.1f |",
+					"| %s | %s | %s | %s | %s | %.0f%% | %.0f%% | %s | %.1f%% | %s | %.1f |",
 					phase.id,
 					tostring(median(bucket.days)),
-					fmt(median(bucket.activeRate)),
-					if profile.afkHours > 0 then fmt(median(bucket.afkRate)) else "—",
+					fmt(active),
+					if profile.afkHours > 0 then fmt(afk) else "—",
+					if profile.afkHours > 0
+						then string.format("%.0f%%", afk / math.max(active, 1) * 100)
+						else "—",
 					median(bucket.spentPct),
+					median(bucket.dailyUse),
+					fmt(median(bucket.chargesPerHour)),
+					median(bucket.noChargePct),
 					fmt(median(bucket.endBalance)),
 					median(bucket.balanceDays)
 				)
 			)
+			if index == 1 then
+				local unit = ChargeShop.cheapestUnit(config, "carga_basica")
+					or config.chargesById.carga_basica.softCost
+				local hunt = median(table.clone(bucket.huntRate))
+				print(
+					string.format(
+						"|  ↳ 15 min caçando no %s (só lutas + frascos, sem diárias) = %s moedas = %d Cargas Básicas (%s cada no x50) |  |  |  |  |  |  |  |  |  |  |",
+						phase.id,
+						fmt(hunt / 4),
+						math.floor(hunt / 4 / unit),
+						fmt(unit)
+					)
+				)
+			end
 		end
 	end
 	print("")

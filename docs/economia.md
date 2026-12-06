@@ -1,7 +1,9 @@
-# Economia de moedas (rodada 10)
+# Economia de moedas (rodada 13; base da rodada 10)
 
 Tudo o que entra e sai de moedas no jogo, quanto rende por hora em cada fase e o que mudou na rodada 10.
-Simulação: `lune run tools/simulate_economy [rodadas] [dias] [perfil] [antes|depois]`.
+Simulação: `lune run tools/simulate_economy [rodadas] [dias] [perfil] [antes|r12|depois]`. Saídas completas da rodada 13 em `docs/sim/economia-r13.md` (depois) e `docs/sim/economia-r12.md` (mesmo modelo, números da rodada 12).
+
+**O que mudou na rodada 13** está na seção 7 (moedas pelo nível do selvagem e da zona, mercado de cargas, venda por nível, AFK menor).
 
 ## 1. Fontes (de onde vêm as moedas)
 
@@ -9,8 +11,10 @@ Simulação: `lune run tools/simulate_economy [rodadas] [dias] [perfil] [antes|d
 |---|---|---|---|
 | Frascos da prateleira (online) | `IncomeService`, `shared/Income` | A cada segundo, só os slimes expostos | Sim (passes, amigos, Premium). Com a farm ligada, só 25% |
 | Frascos offline (Coletar) | `DataService.applyOffline`, `LabService.collectFlasks` | Ao voltar: 10% da renda por até 8 h | Só os passes |
-| Derrota de selvagem | `BattleService` (`drop_luta`) | Drop sorteado na vitória | Sim |
-| Loot de chefe | `BattleService` | Vitória contra chefe (zonas 2–4) | Sim |
+| Vitória contra selvagem (rodada 13) | `BattleService` (`vitoria_selvagem`), `shared/CoinRewards` | Toda vitória: 12 × (1 + 0,1 × (nível do selvagem − 1)) | Sim |
+| Drop de moedas do selvagem | `BattleService` (`drop_luta`) | ~71% das vitórias: +50% da vitória (rodada 13; antes valor fixo por bioma) | Sim |
+| Derrota contra selvagem (rodada 13) | `BattleService` (`derrota_selvagem`) | O time caiu: 25% da vitória. Fugir não paga | Sim |
+| Loot de chefe | `BattleService` | Vitória contra chefe (zonas 2–4); rodada 13: × (1 + 0,75 × (zona − 1)) | Sim |
 | Estação de Farm (AFK) | `FarmService`, `shared/AfkFarm` | Por minuto, parado perto da estação (até 8 h/dia) | Sim |
 | Missões diárias e semanais | `RewardService` | Resgate | Não |
 | Login em sequência | `RewardService` | 1x por dia | Não |
@@ -18,7 +22,7 @@ Simulação: `lune run tools/simulate_economy [rodadas] [dias] [perfil] [antes|d
 | Slimedex (marcos) | `RewardService` | Resgate | Não |
 | Códigos promocionais | `RewardService` + `server/CodesList` | 1x por código | Não |
 | Bônus do grupo | `RewardService` | 1x (desligado até ter `groupId`) | Não |
-| Venda ao Comprador | `SellService` | Vender slimes | Não |
+| Venda ao Comprador | `SellService`, `shared/SellRules` | Vender slimes; rodada 13: × nível do jogador (+1%/nv, teto ×1,5) | Não |
 | Cosmético repetido do drop | `BattleService` | 50 moedas | Não |
 | Troca entre jogadores | `TradeService` | Só transfere (com taxa) | — |
 
@@ -28,7 +32,7 @@ Simulação: `lune run tools/simulate_economy [rodadas] [dias] [perfil] [antes|d
 
 | Sumidouro | Onde | Tipo | Observação |
 |---|---|---|---|
-| Cargas Básica/Boa | `BattleService.buyCharge` | Repetível | 20 / 90 |
+| Cargas Básica/Boa (rodada 13) | `BattleService.buyCharge`, `shared/ChargeShop` | Repetível | Básica 15 (x10 135, x50 600 = 12 cada); Boa 40 (x10 360, x50 1.600). Antes 20 / 90, só de 1 em 1 |
 | **Cargas Super/Mestra por moedas** (novo) | idem | Repetível | 2.500 (nv 12) / 15.000 (nv 25). Também caem de chefes e vêm em pacotes Robux |
 | Fusão de estrelas | `FusionService` | Repetível | Custo sobe com raridade e estrela |
 | Mutação | `BreedingService` | Repetível | Custo por raridade do resultado |
@@ -135,4 +139,75 @@ Marcos de nível (iguais antes e depois): 3 h → nv20 no dia 7, nv50 no dia 50,
 - `Config/Flasks` — renda dos frascos por raridade;
 - `Config/Engagement` — amigos, Premium, tetos de moedas, farm AFK (taxa, degraus, teto diário, fator dos frascos);
 - `Config/LabUpgrades` — melhorias (efeito, níveis, custo, crescimento, nível de jogador), Tônico e teto da sorte;
-- `Config/Charges.softCost` — preço das cargas por moedas.
+- `Config/Charges.softCost` — preço de 1 carga por moedas;
+- `Config/Economy` (rodada 13) — nível do selvagem, moedas de vitória/derrota/chefe, venda por nível, pacotes x10/x50 e cargas grátis.
+
+## 7. Rodada 13: economia por nível e mercado de cargas
+
+### O que mudou
+
+| O quê | Antes (rodada 12) | Agora | Onde |
+|---|---|---|---|
+| Moedas por vitória contra selvagem | Só o drop (~71% das vitórias): Clareira 15, Vulcão/Pântano 25, Caverna/Geleira 40, Planalto 60, igual para toda raridade | **Toda vitória** paga 12 × (1 + 0,1 × (nível do selvagem − 1)); o drop de moedas vira bônus de +50% | `Config/Economy.wild` |
+| Nível do selvagem | Não existia | Nível de entrada da zona + raridade (Comum +0, Incomum +1, Raro +3, Épico +5, Lendário +8, Mítico +12). Clareira Comum = nv 1 (12 moedas); Vulcão Comum nv 8 (20); Planalto Comum nv 60 (83); Mítico do Planalto nv 72 (97). Aparece na luta ("Nv 15") | `Config/Economy.wildLevel` |
+| Derrota contra selvagem | 0 | 25% da vitória (fugir continua 0) | idem |
+| Chefe | Valor fixo | × (1 + 0,75 × (zona − 1)) | `Config/Economy.boss` |
+| Treinadores | Já escalavam por zona (1ª vitória 800 → 10.000; revanche 150 → 1.200) | Sem mudança | `Config/Trainers` |
+| Venda ao Comprador | Raridade × estrelas × IV × aura × mutação | Igual × **nível do jogador** (+1% por nível, teto ×1,5 no nv 51). Bases revistas: Comum 90 → 65, Incomum 150 → 105, Raro 240 → 175, Épico 480 → 350, Lendário 2.300 → 1.700, Mítico 5.500 → 4.000 | `Config/Selling`, `Config/Economy.sellLevel` |
+| Carga Básica | 20, de 1 em 1 | 15 (x1), 135 (x10, −10%), 600 (x50, −20% = 12 cada) | `Config/Charges`, `Config/Economy.chargeShop` |
+| Carga Boa | 90 | 40 (x10 360, x50 1.600) | idem |
+| Super / Mestra por moedas | 2.500 (nv 12) / 15.000 (nv 25) | Iguais, com pacote x10/x50 | idem |
+| Sem cargas e sem moedas | Travado (0,6–0,9% das lutas sem carga no começo) | 5 Básicas grátis, a cada 3 min no máximo (automático quando o selvagem cai atordoado, ou botão no Mercado) | `Config/Economy.chargeShop.rescue` |
+| Frascos com a farm AFK ligada | 25% | 12% | `Config/Engagement.afk.flaskFactor` |
+
+**Por que a venda caiu na base:** a regra anti-arbitragem (rodada 8) diz que vender não pode virar farm de moedas. Com a Básica a 12 no pacote, capturar um Comum custa 12 / 8% = 150 moedas em cargas. Agora o preço máximo (IV 100, ×1,5 de nível) fica abaixo de 85% desse custo e o preço típico (IV 45, nível 1) acima de 25% do custo da carga avulsa (`tools/round8_tests`). No nível 30, um Comum IV 45 vende por ~82 (antes 88); a partir do nível 51, por ~95.
+
+### Simulação (mediana de 6 rodadas, até 520 dias)
+
+Mesmas premissas da seção 5, mais:
+- as Básicas são compradas no maior pacote que cabe no bolso (x50, x10, x1);
+- os frascos offline são coletados no login do dia seguinte (como no jogo);
+- **"% do disponível gasto/dia"** = o que o jogador gastou no dia ÷ (saldo do começo do dia + ganho do dia). É a meta de **70–90%**. O "% gasto (fase)" de antes fica em 95–100% em qualquer economia saudável, porque em fases de centenas de dias qualquer reserva limitada vira quase nada perto da renda total;
+- **"Lutas sem carga"** = lutas vencidas em que o jogador não tinha carga para aspirar.
+
+**Moedas por hora de jogo ativo** (rodada 12 → rodada 13):
+
+| Perfil | nv 1-10 | nv 10-20 | nv 20-50 | nv 50-100 |
+|---|---|---|---|---|
+| casual 1 h/dia | 3.268 → **4.028** | 7.986 → **9.677** | 35.287 → **40.603** | 92.870 → **107.733** |
+| 3 h/dia | 2.354 → **2.962** | 3.688 → **6.630** | 29.795 → **41.270** | 111.068 → **122.201** |
+| AFK (1 h + 8 h farm) | 3.527 → **4.311** | 10.000 → **14.858** | 51.395 → **54.898** | 106.926 → **107.944** |
+| pagante 3 h (x2, VIP, amigo, Premium) | 5.067 → **7.908** | 18.216 → **22.107** | 86.558 → **97.415** | 306.458 → **305.538** |
+
+**Hora AFK ÷ hora ativa** (perfil AFK): 21% / 28% / 34% / 35% → **15% / 18% / 22% / 22%**.
+
+**% do disponível gasto por dia** (meta 70–90%):
+
+| Perfil | nv 1-10 | nv 10-20 | nv 20-50 | nv 50-100 |
+|---|---|---|---|---|
+| casual | 75% | 79% | 77% | 74% |
+| 3 h | 95% | 83% | 80% | 72% |
+| AFK | 83% | 79% | 61% | 48% |
+| pagante | 98% | 82% | 75% | 73% |
+
+**Saldo no fim da faixa em dias de renda:** 0,0–0,9 em todos os perfis e faixas. Ninguém acumula.
+
+**Começo do jogo (nv 1-10): 15 min caçando** (só lutas e frascos, sem missões nem login) rendem 525–658 moedas = **43–54 Cargas Básicas** no pacote x50 (antes: 391–472 moedas = 19–23 Básicas a 20). Lutas sem carga: 0,6–0,9% → **0%**.
+
+**Gasto por faixa (3 h/dia, rodada 13):**
+- nv 1-10: fusão 6,4 mil, cargas 3,5 mil, expansões 2,6 mil, treino 1,1 mil, mutação 800;
+- nv 10-20: fusão 89 mil, mutação 14 mil, cargas 10 mil, melhorias 5,7 mil, expansões 4,2 mil;
+- nv 20-50: Tônico 3,7 mi, fusão 2,1 mi, melhorias 637 mil, expansões 264 mil, mutação 237 mil, cargas 94 mil, pistola 94 mil;
+- nv 50-100: Tônico 198 mi, fusão 11,6 mi, mutação 3,5 mi, melhorias 1,1 mi, cargas 1,1 mi.
+
+Os outros perfis estão em `docs/sim/economia-r13.md`.
+
+### Leitura
+
+1. **Nível/zona mais alta rende mais.** A vitória vai de 12 moedas (Clareira) a 83–97 (Planalto). A hora ativa sobe em todas as faixas, e mais no começo (3 h: +26% no nv 1-10 e +80% no nv 10-20, onde antes a renda quase não crescia ao trocar de zona).
+2. **Iniciante nunca fica travado.** As cargas ficaram mais baratas, vêm em pacote e há Básicas grátis quando o jogador zera cargas e moedas. Nenhuma luta sem carga na simulação.
+3. **Avançado não acumula.** O saldo fica abaixo de 1 dia de renda. Os sumidouros que escalam com o nível (Tônico, fusão de raridades altas, melhorias crescentes, reroll) absorvem a renda maior.
+4. **AFK rende bem menos que ativo:** a hora parada vale 15–22% da hora caçando.
+5. **Fora da meta de 70–90%:**
+   - 3 h e pagante no **nv 1-10** gastam 95–98% do disponível. A fase dura 2 dias e tudo vai para cargas, fusão e expansões. Como nenhuma luta fica sem carga, não é aperto;
+   - **AFK no nv 20-100 gasta 48–61% do disponível por dia.** Quase toda a renda dele é passiva e chega fora da hora em que ele joga, e os gastos mais úteis (Tônico, cargas) só valem caçando. Mesmo assim, o saldo no fim da faixa é 0,9 dia de renda (ele gasta 100% do que ganha na fase, só com um dia de atraso). Se quiser apertar mais: baixe `Config/Engagement.afk.flaskFactor` (0,12) ou crie um gasto útil para quem fica parado.

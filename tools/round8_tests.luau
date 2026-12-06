@@ -535,7 +535,13 @@ return function(test: any, eq: any, close: any, config: any)
 		local denial, total = SellRules.sell(data, config, { "a" }, now, {})
 		eq(denial, nil, "vendeu")
 		eq(data.coins, coins + total, "moedas")
-		eq(total, SellRules.price(config, slime("z", "slime_fogo_01")), "preço")
+		-- Rodada 13: o preço leva o nível do jogador.
+		local PlayerLevelR13 = require("../src/shared/PlayerLevel")
+		eq(
+			total,
+			SellRules.price(config, slime("z", "slime_fogo_01"), PlayerLevelR13.of(data, config)),
+			"preço"
+		)
 		-- Filtro em massa: Comuns 0★ com IV < 60, nunca os protegidos.
 		local list = SellRules.filter(
 			data,
@@ -549,15 +555,21 @@ return function(test: any, eq: any, close: any, config: any)
 				"nunca protegido"
 			)
 		end
-		-- Anti-arbitragem: preço máximo (IV 100) < 50% do custo de capturar com
-		-- Carga Básica; preço típico (IV 45) acima de 30%.
-		local charge = config.chargesById.carga_basica.softCost
+		-- Anti-arbitragem (rodada 13: preço sobe com o nível do jogador até ×1,5 e
+		-- a Básica tem pacote): preço máximo (IV 100, nível máximo) < 85% do custo
+		-- de capturar com a Básica no pacote mais barato; típico (IV 45, nível 1)
+		-- acima de 25% do custo com a Básica avulsa.
+		local ChargeShop = require("../src/shared/ChargeShop")
+		local charge = ChargeShop.cheapestUnit(config, "carga_basica") :: number
+		local single = config.chargesById.carga_basica.softCost
+		local maxLevel = config.PlayerLevel.maxLevel
 		for _, rarity in config.Rarities do
 			local chance = rarity.captureBase
 			if rarity.id == "Lendario" or rarity.id == "Mitico" then
 				chance *= config.Hunting.superRare.captureMultiplier
 			end
 			local cost = charge / chance
+			local singleCost = single / chance
 			for stars = 0, 5 do
 				local copies = 2 ^ stars
 				local def = nil
@@ -567,19 +579,30 @@ return function(test: any, eq: any, close: any, config: any)
 						break
 					end
 				end
-				local best =
-					SellRules.price(config, slime("x", def.id, { stars = stars, ivs = flat(100) }))
-				local typical =
-					SellRules.price(config, slime("x", def.id, { stars = stars, ivs = flat(45) }))
+				local best = SellRules.price(
+					config,
+					slime("x", def.id, { stars = stars, ivs = flat(100) }),
+					maxLevel
+				)
+				local typical = SellRules.price(
+					config,
+					slime("x", def.id, { stars = stars, ivs = flat(45) }),
+					1
+				)
 				local spent = cost * copies
-				assert(best < 0.5 * spent, `{rarity.id} {stars}★ vende demais: {best} de {spent}`)
 				assert(
-					typical > 0.3 * spent,
-					`{rarity.id} {stars}★ vende pouco: {typical} de {spent}`
+					best < 0.85 * spent,
+					`{rarity.id} {stars}★ vende demais: {best} de {spent}`
+				)
+				assert(
+					typical > 0.25 * singleCost * copies,
+					`{rarity.id} {stars}★ vende pouco: {typical} de {singleCost * copies}`
 				)
 			end
 		end
 		-- Ovo comprado com moedas também não dá lucro na venda.
+		local CoinRewardsMax =
+			require("../src/shared/CoinRewards").sellLevelMult(config, config.PlayerLevel.maxLevel)
 		for _, egg in config.Eggs do
 			local HatchRoll = require("../src/shared/HatchRoll")
 			local zone = config.zonesById[egg.zoneId]
@@ -595,6 +618,11 @@ return function(test: any, eq: any, close: any, config: any)
 				end
 			end
 			assert(expected < 0.5 * egg.cost, `{egg.id}: venda esperada {expected} de {egg.cost}`)
+			-- Rodada 13: no nível máximo (×1,5) continua abaixo de 75%.
+			assert(
+				expected * CoinRewardsMax < 0.75 * egg.cost,
+				`{egg.id}: venda esperada no nível máximo {expected * CoinRewardsMax} de {egg.cost}`
+			)
 		end
 	end)
 

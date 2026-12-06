@@ -298,7 +298,11 @@ return function(test, eq, close, config)
 	test("r10 frascos: farm ligada rende 25%, desligada 100%, valores do ajuste", function()
 		eq(AfkFarm.flaskFactor({}, config), 1, "sem farm")
 		eq(AfkFarm.flaskFactor({ afkFarm = { active = false } }, config), 1, "desligada")
-		eq(AfkFarm.flaskFactor({ afkFarm = { active = true } }, config), 0.25, "ligada")
+		eq(
+			AfkFarm.flaskFactor({ afkFarm = { active = true } }, config),
+			config.Engagement.afk.flaskFactor,
+			"ligada (rodada 13: 0,12)"
+		)
 		eq(config.Flasks.perMinute.Lendario, 55, "Lendário")
 		eq(config.Flasks.perMinute.Mitico, 140, "Mítico")
 	end)

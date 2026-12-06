@@ -297,6 +297,8 @@ return function(test, eq, _close, config)
 		local data = fullLab(2, 20)
 		data.tutorialDone = true
 		data.lifetime = { captures = 0 }
+		-- Rodada 13: a dica das cargas vem antes de tudo (testada no round13).
+		data.hintsSeen = { cargas = true }
 		eq(Hints.next(data, config), nil, "sem captura, sem dica")
 		data.lifetime.captures = 1
 		eq(Hints.next(data, config).id, "zonas", "dica de zonas")
