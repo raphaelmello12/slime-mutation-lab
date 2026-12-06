@@ -10,6 +10,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local DataService = require(script.Parent.DataService)
 local RateLimiter = require(script.Parent.RateLimiter)
 local TextFilter = require(script.Parent.TextFilter)
+local TradeService = require(script.Parent.TradeService)
 local Remotes = require(script.Parent.Parent.Remotes)
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -71,6 +72,7 @@ local function setNickname(player: Player, uid: any, text: any)
 	if cleaned == "" then
 		slime.nickname = nil
 		Remotes.push(player, `Apelido removido: voltou a se chamar {speciesName(slime)}.`)
+		TradeService.touch(player, uid)
 		return
 	end
 	busy[player] = true
@@ -95,6 +97,7 @@ local function setNickname(player: Player, uid: any, text: any)
 	end
 	again.nickname = filtered
 	Remotes.push(player, `{speciesName(again)} agora se chama "{filtered}".`)
+	TradeService.touch(player, uid)
 end
 
 function NicknameService.start()

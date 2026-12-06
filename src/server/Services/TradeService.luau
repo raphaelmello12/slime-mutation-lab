@@ -825,6 +825,18 @@ function TradeService.isOffered(player: Player, uid: string): boolean
 	return offer ~= nil and table.find(offer.uids, uid) ~= nil
 end
 
+-- Rodada 17 (P5): um slime oferecido mudou (apelido, IV do treino). Redesenha
+-- a janela dos dois lados para o outro jogador ver o slime como ele está agora.
+function TradeService.touch(player: Player, uid: string)
+	if not TradeService.isOffered(player, uid) then
+		return
+	end
+	local session = sessionsByPlayer[player]
+	if session ~= nil and not session.closed then
+		pushBoth(session)
+	end
+end
+
 function TradeService.start()
 	local ok, store = pcall(function()
 		return DataStoreService:GetDataStore(RULES.logStoreName)

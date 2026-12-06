@@ -16,6 +16,7 @@ local DataService = require(script.Parent.DataService)
 local Economy = require(script.Parent.Economy)
 local Progress = require(script.Parent.Progress)
 local RateLimiter = require(script.Parent.RateLimiter)
+local TradeService = require(script.Parent.TradeService)
 local WorldService = require(script.Parent.WorldService)
 local Remotes = require(script.Parent.Parent.Remotes)
 
@@ -96,6 +97,7 @@ local function trainWith(player: Player, data: any, slime: any, stat: string, mo
 		player,
 		`Treino concluído: {definition.displayName} +{gained}% em {statName(stat)} (agora {ivs[stat]}%).`
 	)
+	TradeService.touch(player, slime.uid)
 	return true
 end
 

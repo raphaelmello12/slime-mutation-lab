@@ -117,15 +117,21 @@ local function chargeCard(
 	end
 end
 
+-- Texto do total (usado pelo Hud nas atualizações só de moedas).
+function ChargeShopPanel.coinsText(coins: number): string
+	return `Você tem 💰 {Ui.formatCoins(coins)} moedas`
+end
+
 function ChargeShopPanel.render(body: Instance, state: any, actions: any)
 	local coins = tonumber(state.coins) or 0
 	local playerLevel = tonumber(state.level and state.level.level) or 1
 	local shop = state.chargeShop or {}
 
 	local intro = Ui.card(body, "Intro", 1)
-	local head =
-		Ui.label(intro, `Você tem 💰 {Ui.formatCoins(coins)} moedas`, 17, Ui.COLORS.warn)
+	local head = Ui.label(intro, ChargeShopPanel.coinsText(coins), 17, Ui.COLORS.warn)
 	head.Font = Enum.Font.GothamBold
+	-- Rodada 17 (P8): o Hud atualiza este total a cada moeda (sem redesenhar).
+	head.Name = "MoedasMercado"
 	Ui.paragraph(
 		intro,
 		"Cada aspiração gasta 1 carga (soltar antes não gasta). As cargas 💰 de MOEDAS são a base da caça: pacotes maiores saem mais baratos. As 💎 PREMIUM gravam aura e têm mais chance.",

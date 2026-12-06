@@ -1037,6 +1037,12 @@ function Hud.mount(remotes: any)
 					if openPanel == "cargas" then
 						renderPanel()
 					end
+				elseif openPanel == "cargas" then
+					-- Rodada 17 (P8): o total do topo do Mercado anda a cada moeda.
+					local total = body:FindFirstChild("MoedasMercado", true)
+					if total ~= nil and total:IsA("TextLabel") then
+						total.Text = ChargeShopPanel.coinsText(tonumber(state.coins) or 0)
+					end
 				end
 			end
 			return
