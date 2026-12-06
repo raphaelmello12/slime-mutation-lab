@@ -12,17 +12,13 @@ local function team(entries)
 	for i, e in entries do
 		table.insert(
 			list,
-			Battle.fighterFromSlime(
-				{
-					uid = "p" .. i,
-					slimeId = e[1],
-					stars = e[2],
-					mutations = {},
-					ivs = { hp = 50, atk = 50, def = 50, spAtk = 50, spDef = 50, spd = 50 },
-				},
-				config,
-				"p" .. i
-			)
+			Battle.fighterFromSlime({
+				uid = "p" .. i,
+				slimeId = e[1],
+				stars = e[2],
+				mutations = {},
+				ivs = { hp = 50, atk = 50, def = 50, spAtk = 50, spDef = 50, spd = 50 },
+			}, config, "p" .. i)
 		)
 	end
 	return list
@@ -31,9 +27,18 @@ local currentEncounter: any = nil
 local ladder = {
 	{ "T1 ~1h", { { "slime_fogo_01", 1 }, { "slime_planta_03", 0 }, { "slime_normal_01", 0 } } },
 	{ "T2 ~3h", { { "slime_fogo_02", 1 }, { "slime_agua_02", 1 }, { "slime_planta_03", 2 } } },
-	{ "T3 épicos2-3★", { { "slime_fogo_04", 2 }, { "slime_agua_04", 2 }, { "slime_fada_03", 3 } } },
-	{ "T4 épicos4-5★", { { "slime_fogo_04", 4 }, { "slime_agua_04", 4 }, { "slime_fada_03", 5 } } },
-	{ "T5 lend 3★", { { "slime_fogo_05", 3 }, { "slime_agua_05", 3 }, { "slime_dragao_04", 3 } } },
+	{
+		"T3 épicos2-3★",
+		{ { "slime_fogo_04", 2 }, { "slime_agua_04", 2 }, { "slime_fada_03", 3 } },
+	},
+	{
+		"T4 épicos4-5★",
+		{ { "slime_fogo_04", 4 }, { "slime_agua_04", 4 }, { "slime_fada_03", 5 } },
+	},
+	{
+		"T5 lend 3★",
+		{ { "slime_fogo_05", 3 }, { "slime_agua_05", 3 }, { "slime_dragao_04", 3 } },
+	},
 }
 config.Hunting.superRare.fight = {
 	hpVsNormal = tonumber(process.args[1]) or 2.5,

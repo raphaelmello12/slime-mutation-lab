@@ -211,3 +211,23 @@ Os outros perfis estão em `docs/sim/economia-r13.md`.
 5. **Fora da meta de 70–90%:**
    - 3 h e pagante no **nv 1-10** gastam 95–98% do disponível. A fase dura 2 dias e tudo vai para cargas, fusão e expansões. Como nenhuma luta fica sem carga, não é aperto;
    - **AFK no nv 20-100 gasta 48–61% do disponível por dia.** Quase toda a renda dele é passiva e chega fora da hora em que ele joga, e os gastos mais úteis (Tônico, cargas) só valem caçando. Mesmo assim, o saldo no fim da faixa é 0,9 dia de renda (ele gasta 100% do que ganha na fase, só com um dia de atraso). Se quiser apertar mais: baixe `Config/Engagement.afk.flaskFactor` (0,12) ou crie um gasto útil para quem fica parado.
+
+## 8. Rodada 14: Lendário e Mítico selvagens (custo da captura)
+
+Os raros aparecem mais e a captura ficou mais difícil. O custo da captura sai das cargas, e todas são compráveis com moedas (sem Robux obrigatório).
+
+| | Lendário | Mítico |
+|---|---|---|
+| Chance por tentativa (atordoado, Básica, pistola nv 1) | 4% (era 7%) | 2% (era 3,5%) |
+| Captura garantida (pity, por jogador e por raridade, salva) | 35ª tentativa (era 6ª) | 60ª tentativa (era 8ª) |
+| Tentativas em média com Básica / Boa | ~19 / ~16 | ~35 / ~30 |
+| Moedas em cargas por captura (Básica a 12 no x50 / Boa a 32) | ~230 / ~510 | ~420 / ~960 |
+| Pior caso (pity inteira) com Básica | 420 moedas | 720 moedas |
+
+- **Referência:** 15 min caçando no nv 1-10 rendem 525–658 moedas (seção 7). Mesmo o pior caso do Mítico custa menos de 1 h de caça no começo do jogo.
+- **Se faltar carga no meio da luta:** o raro não foge e o tempo atordoado (60 s) renova a cada tentativa e a cada compra. Dá para comprar pelo botão "Comprar mais" da luta, e as Básicas grátis continuam valendo quando cargas e moedas zeram.
+- **Efeito na renda (tools/simulate_journey):** com ~1,5 Lendário e ~0,35 Mítico por hora de caça, a prateleira se enche de raros com estrelas. As moedas por hora ativa sobem bastante no nv 20-100. Detalhes e recomendação em `docs/RELATORIO-SIMULACAO.md`.
+- **Onde mexer:**
+  - `Config/Hunting.superRare.captureBase` e `capturePity` (captura);
+  - `Config/Hunting.wildRare` (aparição, anti-azar, reserva, avisos);
+  - `Config/Flasks.perMinute` (quanto o raro rende na prateleira).

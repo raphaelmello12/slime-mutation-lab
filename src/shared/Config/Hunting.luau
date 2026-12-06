@@ -102,6 +102,8 @@ local Hunting = {
 		reserveSeconds = 75,
 		-- Raro livre (ninguém lutando) some depois disto. Nunca some em luta.
 		lifetimeSeconds = 480,
+		-- Depois de cada luta (perdeu, fugiu, acordou) ele fica pelo menos isto.
+		graceAfterFightSeconds = 120,
 		-- Raro atordoado: não foge ao falhar; o tempo renova a cada tentativa e a
 		-- cada compra de cargas. Se o jogador sair ou o tempo acabar, ele acorda e
 		-- volta a andar (não some).

@@ -2403,6 +2403,14 @@ function WorldService.releaseWild(wild: Wild)
 			return
 		end
 	end
+	if wild.superRare then
+		-- Rodada 14: depois de uma luta o raro fica pelo menos `rareGraceSeconds`
+		-- (o tempo de vida conta do nascimento; sem isto ele sumia logo após uma
+		-- luta longa).
+		local life = tonumber((Config.Hunting.wildRare or {}).lifetimeSeconds) or 0
+		local grace = tonumber((Config.Hunting.wildRare or {}).graceAfterFightSeconds) or 0
+		wild.spawnedAt = math.max(wild.spawnedAt or 0, os.clock() - life + grace)
+	end
 	wild.busy = false
 	wild.prompt.Enabled = true
 	wild.model:SetAttribute("Estado", "livre")
