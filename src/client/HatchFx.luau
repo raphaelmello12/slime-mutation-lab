@@ -481,6 +481,7 @@ function HatchFx.mount(gameConfig: any)
 	screen.IgnoreGuiInset = true
 	screen.DisplayOrder = 20
 	screen.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+	Ui.autoScale(screen)
 	screen.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
 	gui = screen
 end

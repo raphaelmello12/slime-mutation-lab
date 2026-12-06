@@ -184,10 +184,29 @@ function Hud.mount(remotes: any)
 		end)
 	end
 
-	-- Menu embaixo à esquerda (grade de 2 colunas).
+	-- Menu embaixo à esquerda (grade de 3 colunas no PC).
 	local menu = Ui.frame(gui, "Menu")
 	menu.AnchorPoint = Vector2.new(0, 1)
 	menu.Position = UDim2.new(0, 12, 1, -12)
+	-- Rodada 9 (playtest mobile): no toque o canto de baixo à esquerda é do joystick.
+	-- O menu vira um botão "📋 Menu" na lateral esquerda (acima do joystick) que abre
+	-- a grade ao lado; escolher um painel fecha a grade.
+	local menuToggle: TextButton? = nil
+	if touch then
+		-- Grade aberta logo abaixo do status (não sobe nele) e acima dos avisos.
+		menu.AnchorPoint = Vector2.new(0, 0)
+		menu.Position = UDim2.new(0, 104, 0, 72)
+		menu.ZIndex = 5
+		menu.Visible = false
+		local toggle = Ui.button(gui, "📋 Menu", "normal", UDim2.fromOffset(84, 44), function()
+			menu.Visible = not menu.Visible
+		end)
+		toggle.Name = "MenuToque"
+		toggle.AnchorPoint = Vector2.new(0, 0.5)
+		toggle.Position = UDim2.new(0, 12, 0.42, 0)
+		toggle.TextSize = 15
+		menuToggle = toggle
+	end
 	local cellHeight = if touch then 42 else 36
 	local columns = if touch then 4 else 3
 	menu.Size = UDim2.fromOffset(columns * 88, math.ceil(#MENU_ORDER / columns) * (cellHeight + 5))
@@ -291,6 +310,9 @@ function Hud.mount(remotes: any)
 			UDim2.new(1, 0, 0, 38),
 			function()
 				setPanel(key)
+				if touch then
+					menu.Visible = false
+				end
 			end
 		)
 		menuButton.LayoutOrder = index
@@ -344,6 +366,15 @@ function Hud.mount(remotes: any)
 				end
 			end
 			menuButtons.natal.Text = Locale.t("menu.natal") .. (if gift then " ❗" else "")
+		end
+		-- Toque: o botão do menu avisa quando algum item tem algo para resgatar.
+		if menuToggle ~= nil then
+			local any = false
+			for _, menuButton in menuButtons do
+				any = any
+					or (menuButton.Visible and string.find(menuButton.Text, "❗", 1, true) ~= nil)
+			end
+			menuToggle.Text = if any then "📋 Menu ❗" else "📋 Menu"
 		end
 	end
 

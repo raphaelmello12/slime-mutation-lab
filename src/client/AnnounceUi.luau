@@ -83,6 +83,7 @@ function AnnounceUi.mount(gameConfig: any)
 	screen.Name = "Anuncios"
 	screen.ResetOnSpawn = false
 	screen.DisplayOrder = 15
+	Ui.autoScale(screen)
 	screen.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
 	gui = screen
 end

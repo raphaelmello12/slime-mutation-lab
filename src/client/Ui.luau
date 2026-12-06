@@ -18,6 +18,23 @@ Ui.COLORS = {
 	premium = Color3.fromRGB(150, 110, 230),
 }
 
+-- Rodada 9 (playtest mobile): escala a tela pela altura (mesma regra do HUD) para
+-- telas de tamanho fixo (chocagem, anúncios) caberem no celular e na TV.
+function Ui.autoScale(screen: ScreenGui, minimum: number?)
+	local scale = Instance.new("UIScale")
+	scale.Parent = screen
+	local function rescale()
+		local camera = workspace.CurrentCamera
+		local viewport = if camera ~= nil then camera.ViewportSize else Vector2.new(1280, 760)
+		scale.Scale = math.clamp(viewport.Y / 760, minimum or 0.55, 1.3)
+	end
+	rescale()
+	local camera = workspace.CurrentCamera
+	if camera ~= nil then
+		camera:GetPropertyChangedSignal("ViewportSize"):Connect(rescale)
+	end
+end
+
 function Ui.corner(parent: GuiObject, radius: number)
 	local uiCorner = Instance.new("UICorner")
 	uiCorner.CornerRadius = UDim.new(0, radius)
