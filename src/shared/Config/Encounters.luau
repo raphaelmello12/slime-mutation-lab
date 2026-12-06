@@ -293,7 +293,10 @@ local Encounters: { EncounterDef } = {
 		difficulty = 4,
 		elementId = "Agua",
 		rarityId = "Epico",
-		baseStats = { hp = 560, atk = 11, def = 7, spAtk = 13, spDef = 8, spd = 5 },
+		-- Rodada 10 (balanço final): era hp 560/atk 11/def 7/spAtk 13/spDef 8. No nv 15–19
+		-- (Raro até 1★) só o Raro de Veneno vencia: Água não tem Raro de Planta nem de
+		-- Elétrico. Com -10% em tudo, 3 espécies de Raro 1★ vencem (tools/round10_tests).
+		baseStats = { hp = 504, atk = 10, def = 6, spAtk = 12, spDef = 7, spd = 5 },
 		boss = {
 			scale = 5.5,
 			accessories = { "chapeu_vitoria_regia", "oculos_redondos" },

@@ -922,4 +922,194 @@ return function(test, eq, close, config)
 		eq(#rows, count, "uma linha por chave")
 		eq(Locale.t("shop.confirmProduct", { name = "Ovo" }), "Comprar Ovo?", "pt com variável")
 	end)
+
+	test("r10 balanço: nenhuma forma de conseguir slime com moedas dá lucro na venda", function()
+		local SellRules = require("../src/shared/SellRules")
+		local function ivs(value: number): any
+			return {
+				hp = value,
+				atk = value,
+				def = value,
+				spAtk = value,
+				spDef = value,
+				spd = value,
+			}
+		end
+		local function firstOf(rarityId: string, mutant: boolean): any?
+			for _, def in config.AllSlimes do
+				if def.rarityId == rarityId and (def.mutant == true) == mutant then
+					return def
+				end
+			end
+			return nil
+		end
+		-- wild = true: captura (selvagem nunca é mutante nem tem cor; BattleService
+		-- grava mutations = {}). Senão, o teto de tudo (mutante + cor).
+		local function maxPrice(
+			rarityId: string,
+			stars: number,
+			auraId: string,
+			wild: boolean?
+		): number
+			local best = 0
+			for _, mutant in if wild then { false } else { false, true } do
+				local def = firstOf(rarityId, mutant)
+				if def ~= nil then
+					best = math.max(
+						best,
+						SellRules.price(config, {
+							slimeId = def.id,
+							stars = stars,
+							ivs = ivs(100),
+							auraId = auraId,
+							mutations = if wild then {} else { "x" },
+						})
+					)
+				end
+			end
+			return best
+		end
+		-- 1) Captura: toda carga vendida por moedas, pistola no máximo, com pity.
+		local gunMax = 1 + (config.Gun.maxLevel - 1) * config.Gun.bonusPerLevel
+		for _, charge in config.Charges do
+			if charge.softCost > 0 then
+				for _, rarity in config.Rarities do
+					local chance = rarity.captureBase * charge.multiplier * gunMax
+					if rarity.id == "Lendario" or rarity.id == "Mitico" then
+						chance *= config.Hunting.superRare.captureMultiplier
+					end
+					chance = math.min(1, chance)
+					local pity = rarity.capturePity or 0
+					local throws = if pity > 0
+						then (1 - (1 - chance) ^ pity) / chance
+						else 1 / chance
+					local cost = charge.softCost * throws
+					local sale = maxPrice(rarity.id, 0, charge.auraId, true)
+					assert(
+						sale < cost,
+						`{charge.id} em {rarity.id}: vende {sale}, custa {math.floor(cost)}`
+					)
+				end
+			end
+		end
+		-- 2) Mutação: consome as entradas. O valor esperado do resultado (no teto de
+		-- tudo: IV 100, mutante, cor) fica abaixo do custo + venda das entradas.
+		local rules = config.Breeding
+		local orderOf, byOrder = {}, {}
+		for _, rarity in config.Rarities do
+			orderOf[rarity.id] = rarity.order
+			byOrder[rarity.order] = rarity.id
+		end
+		for _, rarity in config.Rarities do
+			local apex = rules.apexChances[rarity.id]
+			local tier = rules.byRarity[rarity.id]
+			if apex ~= nil and tier ~= nil then
+				for stars = 0, 5 do
+					local mult = rules.starMult.base + rules.starMult.perStar * stars
+					local boost = 1 + rules.maxBonus
+					local mythic = math.min(rules.caps.Mitico, apex.mitico * mult * boost)
+					local legend = math.min(rules.caps.Lendario, apex.lendario * mult * boost)
+					if rarity.id == "Mitico" then
+						mythic, legend = 1, 0
+					end
+					local rest = math.max(0, 1 - mythic - legend)
+					local up = byOrder[(orderOf[rarity.id] or 1) + 1] or rarity.id
+					local expected = mythic * maxPrice("Mitico", 0, "")
+						+ legend * maxPrice("Lendario", 0, "")
+						+ rest * maxPrice(up, 0, "")
+					local def = firstOf(rarity.id, false)
+					local inputs = 3
+						* SellRules.price(config, { slimeId = def.id, stars = stars, ivs = ivs(0) })
+					assert(
+						expected < tier.cost + inputs,
+						`mutação {rarity.id} {stars}★: resultado vale {math.floor(expected)}, custa {tier.cost} + {inputs}`
+					)
+				end
+			end
+		end
+	end)
+
+	test("r10 balanço: todo chefe é vencível com o time que o nível deixa usar", function()
+		local Battle = require("../src/shared/Battle")
+		local levels = config.PlayerLevel
+		-- Melhor (raridade, estrelas) que pode lutar no nível.
+		local function bestAllowed(level: number): (string, number)
+			local bestId, bestOrder, bestStars = "Comum", 0, 0
+			for _, rarity in config.Rarities do
+				local row = levels.teamLevels[rarity.id]
+				if row ~= nil then
+					for stars = 5, 0, -1 do
+						if row[stars + 1] <= level then
+							if rarity.order > bestOrder then
+								bestId, bestOrder, bestStars = rarity.id, rarity.order, stars
+							end
+							break
+						end
+					end
+				end
+			end
+			return bestId, bestStars
+		end
+		local function winRate(team: { any }, encounter: any): (number, number)
+			local wins, rounds = 0, 0
+			for seed = 1, 10 do
+				local result = Battle.resolve(
+					Battle.teamFromInventory(team, config),
+					{ Battle.bossFighter(encounter) },
+					seed * 131,
+					config
+				)
+				rounds += result.rounds
+				if result.winner == "player" then
+					wins += 1
+				end
+			end
+			return wins / 10, rounds / 10
+		end
+		for _, encounter in config.Encounters do
+			if encounter.kind == "boss" then
+				local biome = config.biomesById[encounter.zoneId]
+				local order = if biome ~= nil then biome.order else 1
+				-- Alguns níveis depois de entrar na zona (o jogador caça antes do chefe).
+				local level = (levels.zoneLevels[order] or 1) + 4
+				local rarityId, stars = bestAllowed(level)
+				local winners = 0
+				for _, def in config.Slimes do
+					if def.rarityId == rarityId and def.mutant ~= true then
+						local team = {}
+						for index = 1, 3 do
+							table.insert(team, {
+								uid = tostring(index),
+								slimeId = def.id,
+								stars = stars,
+								mutations = {},
+								auraId = "",
+							})
+						end
+						if winRate(team, encounter) >= 0.7 then
+							winners += 1
+						end
+					end
+				end
+				assert(
+					winners >= 3,
+					`{encounter.id} (nv {level}, {rarityId} {stars}★): só {winners} times vencem`
+				)
+				-- Time de quem já caça super raros vence sempre e sem luta infinita.
+				local late = {}
+				for index, entry in config.Pacing.lateTeam do
+					table.insert(late, {
+						uid = `l{index}`,
+						slimeId = entry.slimeId,
+						stars = entry.stars,
+						mutations = {},
+						auraId = "",
+					})
+				end
+				local rate, rounds = winRate(late, encounter)
+				assert(rate >= 0.9, `{encounter.id}: time avançado vence só {rate}`)
+				assert(rounds <= 120, `{encounter.id}: luta longa demais ({rounds} rodadas)`)
+			end
+		end
+	end)
 end
