@@ -24,7 +24,8 @@ local function rulesCard(body: Instance, rules: any)
 			.. `Fator de HP: x{hpFull} com HP cheio até x{hpLow} quase sem HP; atordoado x{stunned}. `
 			.. `O atordoado espera {tostring(rules.stunSeconds)} s antes de fugir. `
 			.. `{tostring(rules.throwsPerFight or 1)} arremesso(s) por luta: se falhar, o slime rompe `
-			.. "o feixe e foge (a carga é gasta). A base abaixo é a chance com a Carga Básica e "
+			.. "o feixe e foge (a carga é gasta). Lendário e Mítico selvagens não fogem: dá "
+			.. "para tentar até capturar. A base abaixo é a chance com a Carga Básica e "
 			.. "o selvagem derrotado.",
 		12,
 		Ui.COLORS.ink
@@ -52,20 +53,37 @@ local function rulesCard(body: Instance, rules: any)
 	end
 	Ui.paragraph(
 		card,
-		`Lendário e Mítico selvagens não têm lugar fixo: cada slime que nasce pode virar um `
-			.. `Lendário ({oneIn(rare.legendary)}) ou Mítico ({oneIn(rare.mythic)}) daquele bioma, `
-			.. `no mesmo ponto. Canto escondido: x{tostring(rare.hiddenMult or 1)}. Sorte (poções, `
-			.. `Sorte do Servidor) aumenta; com muita gente no mesmo bioma a chance de cada `
-			.. `nascimento cai um pouco (todos são avisados). Captura no atordoado com a Básica: `
-			.. `Lendário {Ui.formatPercent(tonumber(rare.legendaryCapture) or 0)} (garantida em `
-			.. `{tostring(rare.legendaryPity or 0)} tentativas), Mítico `
-			.. `{Ui.formatPercent(tonumber(rare.mythicCapture) or 0)} (em {tostring(
+		`Lendário e Mítico selvagens são POR JOGADOR. Cada slime que você derrota renasce e `
+			.. `pode voltar como Lendário ({oneIn(rare.legendary)}) ou Mítico ({oneIn(rare.mythic)}) `
+			.. `perto de você. Anti-azar: a cada {tostring(rare.legendaryEvery or 0)} derrotas suas `
+			.. `sem Lendário nasce um garantido (Mítico: {tostring(rare.mythicEvery or 0)}). O raro `
+			.. `que nasce para você fica reservado por {tostring(rare.reserveSeconds or 0)} s e não `
+			.. `foge ao falhar a captura. Captura no atordoado com a Básica: Lendário `
+			.. `{Ui.formatPercent(tonumber(rare.legendaryCapture) or 0)} (garantida na `
+			.. `{tostring(rare.legendaryPity or 0)}ª tentativa sua), Mítico `
+			.. `{Ui.formatPercent(tonumber(rare.mythicCapture) or 0)} (na {tostring(
 				rare.mythicPity or 0
-			)}).`,
+			)}ª). As tentativas ficam salvas no seu perfil, mesmo se o raro sumir.`,
 		12,
 		Ui.COLORS.premium
 	).LayoutOrder =
 		5
+end
+
+-- Rodada 14: progresso individual (anti-azar e garantia de captura).
+local function rareHuntCard(body: Instance, rows: { any })
+	local card = Ui.card(body, "seu_progresso_raros", -1)
+	Ui.paragraph(card, "★ Seus raros", 16, Ui.COLORS.premium).LayoutOrder = 1
+	for index, row in rows do
+		Ui.paragraph(
+			card,
+			`{tostring(row.rarityName)}: próximo garantido em até {tostring(row.spawnLeft)} derrotas · `
+				.. `captura garantida em {tostring(row.captureLeft)} tentativa(s).`,
+			13,
+			Ui.COLORS.ink
+		).LayoutOrder = index
+			+ 1
+	end
 end
 
 local function biomeCard(body: Instance, biome: any, order: number, playerLevel: number)
@@ -101,7 +119,7 @@ local function biomeCard(body: Instance, biome: any, order: number, playerLevel:
 		2
 	Ui.paragraph(
 		card,
-		`Lendário/Mítico deste bioma (por nascimento): {Ui.formatPercent(superTotal)} no total · `
+		`Lendário/Mítico deste bioma (por derrota sua): {Ui.formatPercent(superTotal)} no total · `
 			.. table.concat(superNames, ", ")
 			.. ".",
 		11,
@@ -132,6 +150,9 @@ local function biomeCard(body: Instance, biome: any, order: number, playerLevel:
 end
 
 function ZonesPanel.render(body: Instance, state: any, _actions: any)
+	if type(state.rareHunt) == "table" and #state.rareHunt > 0 then
+		rareHuntCard(body, state.rareHunt)
+	end
 	if type(state.captureRules) == "table" then
 		rulesCard(body, state.captureRules)
 	end

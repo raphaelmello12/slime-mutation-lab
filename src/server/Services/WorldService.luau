@@ -22,6 +22,7 @@ local ElementIcon = require(Shared:WaitForChild("ElementIcon")) :: any
 local CosmeticRules = require(Shared:WaitForChild("CosmeticRules")) :: any
 local WildDensity = require(Shared:WaitForChild("WildDensity")) :: any
 local WildRare = require(Shared:WaitForChild("WildRare")) :: any
+local RareHunt = require(Shared:WaitForChild("RareHunt")) :: any
 
 local EventService = require(script.Parent.EventService)
 local Luck = require(script.Parent.Luck)
@@ -47,6 +48,12 @@ export type Wild = {
 	prompt: ProximityPrompt,
 	busy: boolean,
 	index: number,
+	-- Rodada 14: raro nascido para um jogador (reserva por RareHunt.reserveSeconds).
+	reservedFor: number?,
+	reservedName: string?,
+	reservedUntil: number?,
+	-- "sorteio" | "garantia" (só raros da rodada 14).
+	rareSource: string?,
 }
 
 export type Boss = {
@@ -1965,7 +1972,8 @@ local spawnWild: (
 	near: Vector3?,
 	hiddenAt: { number }?,
 	nearRadius: number?,
-	luck: number?
+	luck: number?,
+	forced: any?
 ) -> ()
 
 -- Rodada 7: vagas de selvagens por bioma (índice → selvagem). As vagas da área
@@ -1973,13 +1981,14 @@ local spawnWild: (
 -- partir de HIDDEN_BASE.
 local SECRET_BASE = 1000
 local HIDDEN_BASE = 1100
+-- Rodada 14: raros (Lendário/Mítico) ficam em vagas extras a partir daqui: o
+-- gerente de densidade não os conta nem some com eles por distância; eles têm
+-- tempo de vida próprio (RareHunt.expired) e nunca somem em luta.
+local RARE_BASE = 2000
+local rareCounter = 0
 local slots: { [string]: { [number]: Wild } } = {}
 -- Rodada 12: selvagem pela chave (a pistola manda a chave do modelo clicado).
 local wildsByKey: { [string]: Wild } = {}
-
--- Rodada 12: jogadores em cada bioma na última rodada do gerente (lotação do
--- WildRare: o aviso vai para todos do bioma).
-local biomeCrowd: { [string]: number } = {}
 
 local function rareEvent(): RemoteEvent
 	return ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("RaroNoBioma") :: RemoteEvent
@@ -2069,7 +2078,8 @@ spawnWild = function(
 	near: Vector3?,
 	hiddenAt: { number }?,
 	nearRadius: number?,
-	luck: number?
+	luck: number?,
+	forced: any?
 )
 	local folder = wildFolder
 	local encounter = Config.encountersById[biome.encounterId]
@@ -2081,19 +2091,15 @@ spawnWild = function(
 	local slimeId, superRare = Spawning.roll(encounter, Config, function()
 		return random:NextNumber()
 	end, mods)
-	-- Rodada 12: modelo "shiny" (shared/WildRare). O slime normal pode virar um
-	-- Lendário/Mítico do bioma, no mesmo ponto. Sem vaga fixa nem garantida.
-	local rareId = WildRare.roll(Config, biome, function()
-		return random:NextNumber()
-	end, {
-		luck = luck or Luck.serverMultiplier(),
-		hidden = hiddenAt ~= nil,
-		eventMult = if mods ~= nil then mods.superRareMult else 1,
-		players = biomeCrowd[biome.id] or 1,
-	})
-	if rareId ~= nil then
-		slimeId = rareId
+	-- Rodada 14: Lendário/Mítico só nascem pelo WorldService.onWildDefeated
+	-- (sorteio no renascimento depois de derrota + anti-azar), já escolhidos.
+	local _ = luck
+	if forced ~= nil then
+		slimeId = forced.slimeId
 		superRare = true
+	elseif superRare then
+		-- Evento antigo de super raro (superRare.spawnChance) está desligado.
+		superRare = false
 	end
 	local difficulty = Spawning.difficulty(encounter, superRare, Config)
 	local definition = Config.slimesById[slimeId]
@@ -2144,7 +2150,26 @@ spawnWild = function(
 
 	local title = hpBillboard(body, WorldLayout.wildSize * 0.9, 220)
 	-- Rodada 7: ícone do elemento À ESQUERDA do nome (mutante: 2 ícones).
-	title.Text = if superRare then `★ {string.upper(rarity.displayName)} SELVAGEM ★` else ""
+	-- Rodada 14: string.upper não troca letra acentuada ("LENDáRIO").
+	local upperName = string.upper(rarity.displayName)
+	for lower, upper in
+		{
+			["á"] = "Á",
+			["é"] = "É",
+			["í"] = "Í",
+			["ó"] = "Ó",
+			["ú"] = "Ú",
+			["ã"] = "Ã",
+			["õ"] = "Õ",
+			["ç"] = "Ç",
+			["â"] = "Â",
+			["ê"] = "Ê",
+			["ô"] = "Ô",
+		}
+	do
+		upperName = (string.gsub(upperName, lower, upper))
+	end
+	title.Text = if superRare then `★ {upperName} SELVAGEM ★` else ""
 	title.TextColor3 = rgb(rarity.color, Color3.new(1, 1, 1))
 	title.Size = UDim2.new(1, 0, 0, 14)
 	local nameRow = Instance.new("Frame")
@@ -2247,6 +2272,13 @@ spawnWild = function(
 		index = index,
 		spawnedAt = os.clock(),
 	}
+	if forced ~= nil and forced.owner ~= nil then
+		wild.reservedFor = forced.owner.UserId
+		wild.reservedName = forced.owner.DisplayName
+		wild.reservedUntil = os.clock() + RareHunt.reserveSeconds(Config)
+		wild.rareSource = forced.source
+		model:SetAttribute("ReservadoPara", forced.owner.UserId)
+	end
 	model:SetAttribute("Chave", wild.key)
 	wildsByKey[wild.key] = wild
 
@@ -2262,7 +2294,8 @@ spawnWild = function(
 
 	model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
 	model.Parent = folder
-	-- Rodada 12: aviso (com som no cliente) só para quem está neste bioma.
+	-- Rodada 14: Mítico avisa o servidor todo; Lendário só o dono e quem está
+	-- perto (RareHunt.noticeScope). O brilho continua visível de longe.
 	if superRare then
 		local payload = {
 			name = definition.displayName,
@@ -2270,17 +2303,23 @@ spawnWild = function(
 			rarityName = rarity.displayName,
 			biomeName = biome.displayName,
 			position = body.Position,
+			owner = wild.reservedName,
+			ownerId = wild.reservedFor,
+			reserveSeconds = RareHunt.reserveSeconds(Config),
+			source = wild.rareSource,
 		}
+		local scope = RareHunt.noticeScope(Config, definition.rarityId)
+		local radius = RareHunt.noticeRadius(Config)
 		for _, player in Players:GetPlayers() do
 			local character = player.Character
 			local root = if character ~= nil
 				then character:FindFirstChild("HumanoidRootPart")
 				else nil
-			if root ~= nil and root:IsA("BasePart") then
-				local p = root.Position
-				if WorldLayout.zoneAt({ p.X, p.Y, p.Z }, 0) == biome.id then
-					rareEvent():FireClient(player, payload)
-				end
+			local close = root ~= nil
+				and root:IsA("BasePart")
+				and (root.Position - body.Position).Magnitude <= radius
+			if scope == "server" or close or player.UserId == wild.reservedFor then
+				rareEvent():FireClient(player, payload)
 			end
 		end
 	end
@@ -2324,9 +2363,23 @@ function WorldService.setWildHp(wild: Wild, fraction: number, stunned: boolean)
 		-- Atordoado: tomba de lado e fica meio transparente. Não muda o tamanho do
 		-- corpo: as peças soldadas (chifres, cauda...) descolariam.
 		local body = wild.body
+		body:SetAttribute("TransparenciaOriginal", body.Transparency)
 		body.Transparency = math.max(body.Transparency, 0.25)
 		body.CFrame = body.CFrame * CFrame.Angles(0, 0, math.rad(20))
 	end
+end
+
+-- Rodada 14: raro atordoado acorda e volta a andar (não foge nem some).
+local function wakeUp(wild: Wild)
+	if wild.model:GetAttribute("Estado") ~= "atordoado" then
+		return
+	end
+	local body = wild.body
+	local original = body:GetAttribute("TransparenciaOriginal")
+	body.Transparency = if type(original) == "number" then original else 0
+	body.CFrame = body.CFrame * CFrame.Angles(0, 0, math.rad(-20))
+	wild.model:SetAttribute("HP", 1)
+	wild.model:SetAttribute("Estado", "luta")
 end
 
 -- Luta acabou sem captura (jogador perdeu ou fugiu): o selvagem volta a andar.
@@ -2341,9 +2394,14 @@ function WorldService.releaseWild(wild: Wild)
 		return
 	end
 	if wild.model:GetAttribute("Estado") == "atordoado" then
-		-- Acordou e fugiu.
-		WorldService.removeWild(wild)
-		return
+		if wild.superRare then
+			-- Rodada 14: raro não foge; acorda e volta a andar (o pity está salvo).
+			wakeUp(wild)
+		else
+			-- Acordou e fugiu.
+			WorldService.removeWild(wild)
+			return
+		end
 	end
 	wild.busy = false
 	wild.prompt.Enabled = true
@@ -2435,7 +2493,6 @@ end
 
 local function tickBiome(biome: any, spots: { Vector3 }, desired: number)
 	local hunting = Config.Hunting
-	biomeCrowd[biome.id] = #spots
 	local list = slots[biome.id] or {}
 	slots[biome.id] = list
 	local waits = emptyUntil[biome.id] or {}
@@ -2492,6 +2549,7 @@ local function tickBiome(biome: any, spots: { Vector3 }, desired: number)
 		for index, wild in table.clone(list) do
 			if
 				index >= SECRET_BASE
+				and index < RARE_BASE
 				and not wild.busy
 				and wild.model.Parent ~= nil
 				and now - (wild.spawnedAt or now) > reroll
@@ -2499,6 +2557,18 @@ local function tickBiome(biome: any, spots: { Vector3 }, desired: number)
 				wild.model:Destroy()
 				freeSlot(wild, 0)
 			end
+		end
+	end
+	-- Rodada 14: raro livre que passou do tempo de vida some (nunca em luta).
+	for index, wild in table.clone(list) do
+		if
+			index >= RARE_BASE
+			and not wild.busy
+			and wild.model.Parent ~= nil
+			and RareHunt.expired(Config, wild.spawnedAt or now, now)
+		then
+			wild.model:Destroy()
+			freeSlot(wild, 0)
 		end
 	end
 	local poi = WorldLayout.pois[biome.id]
@@ -2916,8 +2986,154 @@ function WorldService.isSeasonalBiomeActive(biomeId: string): boolean
 	return entry ~= nil and not entry.closing
 end
 
+-- Rodada 14: Lendário/Mítico por jogador (shared/RareHunt) ---------------------------
+
+local function aliveRares(biomeId: string): number
+	local total = 0
+	for index, wild in slots[biomeId] or {} do
+		if index >= RARE_BASE and wild.model.Parent ~= nil then
+			total += 1
+		end
+	end
+	return total
+end
+
+local function biomeById(biomeId: string): any
+	local found = (Config.biomesById or {})[biomeId]
+	if found ~= nil then
+		return found
+	end
+	for _, biome in Config.Hunting.biomes do
+		if biome.id == biomeId then
+			return biome
+		end
+	end
+	local seasonal = seasonalBiomes[biomeId]
+	return if seasonal ~= nil then seasonal.biome else nil
+end
+
+-- Faz nascer um raro perto do jogador, reservado para ele. `slimeId` nil =
+-- sorteia na lista do bioma. Devolve true se nasceu.
+local function spawnRareFor(
+	player: Player,
+	biome: any,
+	rarityId: string,
+	source: string,
+	slimeId: string?
+): boolean
+	if wildFolder == nil or not RareHunt.fits(Config, aliveRares(biome.id), source) then
+		return false
+	end
+	local chosen = slimeId
+	if chosen == nil then
+		local pool = WildRare.pool(Config, biome, rarityId)
+		if #pool == 0 then
+			return false
+		end
+		chosen = pool[random:NextInteger(1, #pool)]
+	end
+	local character = player.Character
+	local root = if character ~= nil then character:FindFirstChild("HumanoidRootPart") else nil
+	if root == nil or not root:IsA("BasePart") then
+		return false
+	end
+	rareCounter += 1
+	local index = RARE_BASE + rareCounter
+	spawnWild(biome, index, false, root.Position, nil, nil, nil, {
+		slimeId = chosen,
+		owner = player,
+		source = source,
+	})
+	local list = slots[biome.id]
+	return list ~= nil and list[index] ~= nil
+end
+
+-- O jogador derrotou um selvagem (BattleService.onWin). Anti-azar primeiro; se
+-- não venceu, o renascimento do derrotado sorteia (WildRare, sem dividir pela
+-- lotação). AFK (farm da estação) não conta nem sorteia. Devolve
+-- (raridade, origem) do raro que nasceu, ou nil.
+function WorldService.onWildDefeated(player: Player, wild: Wild?, data: any): (string?, string?)
+	if wild == nil or RareHunt.isAfk(data) then
+		return nil, nil
+	end
+	local biome = biomeById(wild.biomeId)
+	if biome == nil then
+		return nil, nil
+	end
+	local due = RareHunt.onDefeat(data, Config)
+	if due ~= nil and spawnRareFor(player, biome, due, "garantia") then
+		RareHunt.reset(data, due)
+		return due, "garantia"
+	end
+	local mods = EventService.spawnMods()
+	local slimeId, rarityId = WildRare.roll(Config, biome, function()
+		return random:NextNumber()
+	end, {
+		luck = Luck.multiplier(player),
+		hidden = wild.hidden == true,
+		eventMult = if mods ~= nil then mods.superRareMult else 1,
+	})
+	if slimeId ~= nil and rarityId ~= nil then
+		if spawnRareFor(player, biome, rarityId, "sorteio", slimeId) then
+			RareHunt.reset(data, rarityId)
+			return rarityId, "sorteio"
+		end
+	end
+	return nil, nil
+end
+
+-- Pode este jogador lutar com o selvagem? nil = pode; senão o texto da recusa.
+function WorldService.reservationDenial(player: Player, wild: Wild): string?
+	if not wild.superRare then
+		return nil
+	end
+	local left = RareHunt.reservedFor(wild, player.UserId, os.clock())
+	if left == nil then
+		return nil
+	end
+	return `Esse slime apareceu para {wild.reservedName or "outro jogador"}: fica reservado por mais {RareHunt.clock(
+		left
+	)}. Depois fica livre para todos.`
+end
+
+-- Placa do raro: "reservado p/ Fulano 0:45" enquanto durar a reserva.
+local function updateReservations()
+	local now = os.clock()
+	for _, list in slots do
+		for index, wild in list do
+			if
+				index >= RARE_BASE
+				and wild.model.Parent ~= nil
+				and wild.title ~= nil
+				and not wild.busy
+			then
+				local untilAt = wild.reservedUntil or 0
+				if wild.reservedFor ~= nil and now < untilAt then
+					wild.title.Text =
+						`{wild.baseTitle or ""} 🔒 {wild.reservedName or "?"} {RareHunt.clock(
+							untilAt - now
+						)}`
+				else
+					-- Reserva acabou (ou voltou de uma luta): livre para todos.
+					if wild.reservedFor ~= nil then
+						wild.reservedFor = nil
+						wild.model:SetAttribute("ReservadoPara", nil)
+					end
+					wild.title.Text = `{wild.baseTitle or ""} · LIVRE`
+				end
+			end
+		end
+	end
+end
+
 -- Rodada 7: laço do gerente de selvagens (densidade perto dos jogadores).
 function WorldService.startWildManager()
+	task.spawn(function()
+		while true do
+			task.wait(1)
+			pcall(updateReservations)
+		end
+	end)
 	task.spawn(function()
 		while true do
 			task.wait(Config.Hunting.wildTickSeconds or 3)

@@ -40,6 +40,7 @@ local ZoneGate = require(Shared:WaitForChild("ZoneGate")) :: any
 local Hints = require(Shared:WaitForChild("Hints")) :: any
 local WildRare = require(Shared:WaitForChild("WildRare")) :: any
 local ChargeShop = require(Shared:WaitForChild("ChargeShop")) :: any
+local RareHunt = require(Shared:WaitForChild("RareHunt")) :: any
 
 local Snapshot = {}
 
@@ -539,6 +540,32 @@ function Snapshot.biomes(config: any, luck: number): { any }
 	return result
 end
 
+-- Rodada 14: progresso individual do jogador com Lendário/Mítico selvagens:
+-- derrotas até o próximo garantido (anti-azar) e tentativas até a captura
+-- garantida (pity). Não muda o perfil.
+function Snapshot.rareHunt(data: any, config: any): any
+	local rows = {}
+	local hunt = if type(data.rareHunt) == "table" then data.rareHunt else {}
+	local pity = if type(data.capturePity) == "table" then data.capturePity else {}
+	for _, rarityId in { "Lendario", "Mitico" } do
+		local limit = RareHunt.threshold(config, rarityId) or 0
+		local pityAt = Capture.pityAt(config, rarityId, true) or 0
+		local rarity = config.raritiesById[rarityId]
+		table.insert(rows, {
+			rarityId = rarityId,
+			rarityName = if rarity ~= nil then rarity.displayName else rarityId,
+			spawnLeft = math.max(0, limit - (tonumber(hunt[rarityId]) or 0)),
+			spawnEvery = limit,
+			captureLeft = math.max(
+				1,
+				pityAt - (tonumber(pity[Capture.pityKey(rarityId, true)]) or 0)
+			),
+			captureAt = pityAt,
+		})
+	end
+	return rows
+end
+
 function Snapshot.captureRules(config: any): any
 	local rules = config.Combat.capture
 	local superRare = config.Hunting.superRare
@@ -567,6 +594,10 @@ function Snapshot.captureRules(config: any): any
 			mythicCapture = (superRare.captureBase or {}).Mitico,
 			legendaryPity = (superRare.capturePity or {}).Lendario,
 			mythicPity = (superRare.capturePity or {}).Mitico,
+			-- Rodada 14: anti-azar e reserva.
+			legendaryEvery = (config.Hunting.wildRare.antiAzar or {}).Lendario,
+			mythicEvery = (config.Hunting.wildRare.antiAzar or {}).Mitico,
+			reserveSeconds = config.Hunting.wildRare.reserveSeconds,
 		},
 		stunSeconds = config.Hunting.stunSeconds,
 		throwsPerFight = config.Hunting.throwsPerFight or 1,
@@ -1208,6 +1239,7 @@ function Snapshot.build(data: any, config: any, luck: number, _pending: any, ext
 		areas = ZoneGate.rows(data, config),
 		biomes = Snapshot.biomes(config, luck),
 		captureRules = Snapshot.captureRules(config),
+		rareHunt = Snapshot.rareHunt(data, config),
 		cosmetics = Snapshot.cosmetics(data, config),
 		materials = Snapshot.materials(data),
 		encounters = encounters,

@@ -1,6 +1,9 @@
 --!strict
 
 -- Rodada 12: Lendário e Mítico selvagens no modelo "shiny". Puro (Lune).
+-- Rodada 14: o sorteio agora acontece no RENASCIMENTO de cada slime derrotado
+-- (WorldService.onWildDefeated) e o raro nasce para quem derrotou, sem dividir
+-- pela lotação (crowdExponent = 0). O anti-azar fica em shared/RareHunt.
 -- Não existe mais vaga fixa nem garantida de Lendário/Mítico. A cada slime
 -- normal que nasce num bioma, há uma chance baixa de ele ser TROCADO por um
 -- Lendário ou Mítico DAQUELE bioma (elemento principal ou secundário entre os

@@ -885,10 +885,20 @@ function Hud.mount(remotes: any)
 			return
 		end
 		SettingsPanel.play("anuncio")
+		-- Rodada 14: o raro é de quem o fez nascer (reserva) e depois fica livre.
+		local mine = payload.ownerId ~= nil and payload.ownerId == player.UserId
+		local seconds = math.floor(tonumber(payload.reserveSeconds) or 0)
+		local reserve = if mine
+			then ` É seu: fica reservado para você por {seconds} s.`
+			elseif
+				payload.owner ~= nil
+			then ` Reservado para {tostring(payload.owner)} por {seconds} s; depois fica livre.`
+			else ""
+		local kind = if payload.source == "garantia" and mine then " (anti-azar)" else ""
 		showToast(
-			`★ Um {tostring(payload.rarityName)} selvagem apareceu em {tostring(payload.biomeName)}: {tostring(
-				payload.name
-			)}! Procure a coluna de luz.`
+			`★ Um {tostring(payload.rarityName)}{kind} selvagem apareceu em {tostring(
+				payload.biomeName
+			)}: {tostring(payload.name)}! Procure a coluna de luz.{reserve}`
 		)
 	end)
 

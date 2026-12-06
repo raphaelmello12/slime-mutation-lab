@@ -345,10 +345,12 @@ local function update(payload: any)
 	end
 	lastStatus = payload.status
 	if payload.status == "stunned" then
-		local left = math.ceil(tonumber(payload.stunnedLeft) or 0);
+		local left = math.ceil(tonumber(payload.stunnedLeft) or 0)
+		-- Rodada 14: super raro não foge; acorda e volta a andar (a garantia fica salva).
+		local wakeVerb = if payload.rareNoFlee == true then "volta a andar" else "foge"
 		(status :: TextLabel).Text = if payload.aspiring == true
-			then `ASPIRANDO... não solte! Ele acorda e foge em {left} s.`
-			else `ATORDOADO! Segure o clique nele para aspirar. Ele acorda e foge em {left} s.`
+			then `ASPIRANDO... não solte! Ele acorda e {wakeVerb} em {left} s.`
+			else `ATORDOADO! Segure o clique nele para aspirar. Ele acorda e {wakeVerb} em {left} s.`
 	else
 		local poder =
 			`Poder {tostring(view.poderPlayer or 0)} contra {tostring(view.poderEnemy or 0)}`
@@ -393,14 +395,17 @@ local function update(payload: any)
 		local help = if payload.status == "stunned"
 			then "Segure o clique (ou o toque) no slime com a pistola para aspirar. Soltar cancela sem gastar a carga. "
 			else "Vença a luta: quando ele cair atordoado, segure o clique nele com a pistola para aspirar. "
-		help ..= selectedText .. "Troque a carga na HUD da pistola (teclas 1-4). " .. `Arremessos nesta luta: {throwsLeft}/{tonumber(
-			payload.throwsPerFight
-		) or 1} ` .. "(se falhar, ele rompe o feixe e foge; a carga é gasta)."
-		if pity > 0 then
-			help ..= ` Captura garantida em até {pity} tentativas.`
+		help ..= selectedText .. "Troque a carga na HUD da pistola (teclas 1-4). "
+		if payload.rareNoFlee == true then
+			-- Rodada 14: super raro não foge; o tempo atordoado renova a cada tentativa.
+			help ..= "Super raro NÃO foge ao falhar: tente quantas vezes quiser (o tempo renova a cada tentativa e ao comprar cargas)."
+		else
+			help ..= `Arremessos nesta luta: {throwsLeft}/{tonumber(payload.throwsPerFight) or 1} ` .. "(se falhar, ele rompe o feixe e foge; a carga é gasta)."
 		end
-		if enemy.superRare == true then
-			help ..= " Super raros são bem mais difíceis de capturar."
+		if pity > 0 and enemy.superRare == true then
+			help ..= ` 🛡 Garantido em {pity} (suas tentativas ficam salvas).`
+		elseif pity > 0 then
+			help ..= ` Captura garantida em até {pity} tentativas.`
 		end
 		(helpLabel :: TextLabel).Text = help
 	elseif dropsLabel ~= nil then

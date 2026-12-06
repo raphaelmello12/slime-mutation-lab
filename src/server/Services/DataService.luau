@@ -38,6 +38,12 @@ local TEMPLATE = {
 		carga_basica = 5,
 	},
 	capturePity = {},
+	-- Rodada 14: anti-azar de aparição (derrotas desde o último raro DESTE
+	-- jogador, por raridade). Ver shared/RareHunt.
+	rareHunt = {
+		Lendario = 0,
+		Mitico = 0,
+	},
 	hatchPity = {
 		Epico = 0,
 		Lendario = 0,

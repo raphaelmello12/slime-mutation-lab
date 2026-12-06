@@ -154,6 +154,62 @@ function Battle.wildFighter(slimeId: string, difficulty: number, config: any, iv
 	}
 end
 
+-- Rodada 14: Lendário/Mítico selvagem luta com força PROPORCIONAL aos selvagens
+-- normais do próprio bioma (Hunting.superRare.fight): HP efetivo (HP × defesas)
+-- = hpVsNormal × a média dos normais; dano (termo de nível × ataque) =
+-- damageVsNormal × a média. Sem isto um Lendário da Clareira vencia até times
+-- de Épicos 2-3★ (tools/simulate_battles, rodada 14) e o raro "aparecia" mas
+-- não dava para atordoar. A vantagem de tipo continua valendo.
+-- Devolve (hpScale, damageScale), cada um <= 1 (nunca deixa o raro mais forte).
+local function strength(slimeId: string, difficulty: number, config: any): (number, number)
+	local definition = config.slimesById[slimeId]
+	local stats = Power.effectiveStats(
+		definition.baseStats,
+		difficulty,
+		definition.rarityId,
+		{},
+		config,
+		0,
+		nil
+	)
+	local level = Battle.combatLevel(difficulty, definition.rarityId, config)
+	local bulk = stats.hp * (stats.def + stats.spDef) / 2
+	local hit = (2 * level / 5 + 2) * math.max(stats.atk, stats.spAtk)
+	return bulk, hit
+end
+
+function Battle.rareWildScale(
+	config: any,
+	encounter: any,
+	slimeId: string,
+	difficulty: number
+): (number, number)
+	local rules = ((config.Hunting or {}).superRare or {}).fight
+	if type(rules) ~= "table" or type(encounter.slimePool) ~= "table" then
+		return 1, 1
+	end
+	local bulkSum, hitSum, weightSum = 0, 0, 0
+	for _, entry in encounter.slimePool do
+		local weight = tonumber(entry.weight) or 0
+		if weight > 0 and config.slimesById[entry.slimeId] ~= nil then
+			local bulk, hit = strength(entry.slimeId, encounter.difficulty or 0, config)
+			bulkSum += bulk * weight
+			hitSum += hit * weight
+			weightSum += weight
+		end
+	end
+	if weightSum <= 0 or config.slimesById[slimeId] == nil then
+		return 1, 1
+	end
+	local rareBulk, rareHit = strength(slimeId, difficulty, config)
+	local hpScale = (tonumber(rules.hpVsNormal) or 1) * bulkSum / weightSum / math.max(rareBulk, 1)
+	local damageScale = (tonumber(rules.damageVsNormal) or 1)
+		* hitSum
+		/ weightSum
+		/ math.max(rareHit, 1)
+	return math.clamp(hpScale, 0.01, 1), math.clamp(damageScale, 0.01, 1)
+end
+
 function Battle.bossFighter(encounter: any): any
 	return {
 		key = "boss",

@@ -69,20 +69,47 @@ local Hunting = {
 	-- Rodada 12: sem bônus de raro (era x8 e virava ponto fixo de Lendário).
 	secret = { wildCount = 2, superRareMult = 1 },
 	-- Rodada 12: Lendário/Mítico selvagem estilo "shiny" (shared/WildRare).
-	-- Ajustado com tools/simulate_legendary (meta: 1º Lendário visto em ~3–6 h
-	-- de jogo e 1º Mítico em ~20–40 h).
+	-- Rodada 14 (shared/RareHunt): POR JOGADOR. Dois sistemas somados:
+	--   (a) sorteio do bioma: cada slime DERROTADO renasce e, com `chance`, renasce
+	--       como Lendário/Mítico do bioma perto de quem derrotou. Sem dividir pelos
+	--       jogadores (mais gente derrotando = mais raros no servidor);
+	--   (b) anti-azar: `antiAzar[raridade]` derrotas do próprio jogador sem um raro
+	--       dele = um garantido perto dele (contador salvo no perfil, data.rareHunt).
+	-- Calibrado com tools/simulate_legendary (rodada 14): com 77-94 derrotas por
+	-- hora de caça ativa → 1 Lendário a cada ~38-46 min (garantido em até 75
+	-- derrotas, 48-58 min) e 1 Mítico a cada ~2,6-3,2 h (até 300, 3,2-3,9 h).
 	wildRare = {
-		-- Sugestão inicial era 1/1500 e 1/8000: sozinho dava 13 h até o 1º Lendário
-		-- e 70 h até o 1º Mítico. Com 1/600 e 1/3500 (e a lotação abaixo), todos os
-		-- cenários de 1, 10 e 30 jogadores ficam dentro da meta (NOTES-RODADA-12).
-		chance = { Lendario = 1 / 600, Mitico = 1 / 3500 },
-		-- Divide a chance por (jogadores no bioma)^crowdExponent (shared/WildRare).
-		crowdExponent = 0.7,
-		hiddenMult = 12,
-		-- Teto por nascimento (sorte máxima × canto escondido não passa disto).
-		maxChance = { Lendario = 0.05, Mitico = 0.01 },
+		-- Por renascimento depois de derrota. Antes (rodada 12): 1/600 e 1/3500 por
+		-- QUALQUER nascimento, ÷ (jogadores no bioma)^0,7. Por hora isto equivale a
+		-- ~1/300 e ~1/1600 por nascimento (um jogador vê ~160 nascimentos/h e
+		-- derrota ~77-94).
+		chance = { Lendario = 1 / 150, Mitico = 1 / 750 },
+		-- Rodada 14: 0 = sem divisão pela lotação (o raro é de quem derrotou).
+		crowdExponent = 0,
+		-- Derrota de um slime de canto escondido: sem bônus (era x12 por
+		-- nascimento). Com o renascimento em 3 s, acampar o canto com x2 dava ~2x
+		-- mais Lendários que caçar normal (tools/simulate_journey, rodada 14).
+		hiddenMult = 1,
+		-- Teto por sorteio (sorte máxima × canto × evento não passa disto).
+		maxChance = { Lendario = 0.03, Mitico = 0.006 },
 		excludeSlimeIds = { "slime_fada_04" },
-		-- Aviso para quem está no bioma e brilho visível de longe.
+		-- Anti-azar: derrotas do próprio jogador desde o último raro dele.
+		antiAzar = { Lendario = 75, Mitico = 300 },
+		-- Raros vivos por bioma: o sorteio respeita o primeiro; o garantido, só o duro.
+		maxAlivePerBiome = 8,
+		hardMaxPerBiome = 16,
+		-- Reserva para quem fez o raro nascer (os outros não podem começar a luta).
+		reserveSeconds = 75,
+		-- Raro livre (ninguém lutando) some depois disto. Nunca some em luta.
+		lifetimeSeconds = 480,
+		-- Raro atordoado: não foge ao falhar; o tempo renova a cada tentativa e a
+		-- cada compra de cargas. Se o jogador sair ou o tempo acabar, ele acorda e
+		-- volta a andar (não some).
+		stunSeconds = 60,
+		-- Avisos: Mítico para o servidor todo (~10/h com 30 jogadores); Lendário só
+		-- para o dono e quem está colado nele (60 studs). Com 200 studs, 30 na
+		-- Clareira recebiam ~53 avisos/h cada. O farol fica visível de longe.
+		announce = { serverWide = { "Mitico" }, nearRadius = 60 },
 		beaconDistance = 450,
 	},
 	wildSpeed = 5,
@@ -95,19 +122,24 @@ local Hunting = {
 		-- Captura do super raro = base da raridade × isto (0,7% × 0,45 ≈ 0,3%),
 		-- a não ser que a raridade esteja em `captureBase` abaixo.
 		captureMultiplier = 0.45,
-		-- Rodada 12: Lendário/Mítico selvagem só existe como super raro (modelo
-		-- shiny, ~1 visto a cada 3–6 h). Com 0,3% e pity 350 a captura levava
-		-- milhares de horas. Base e pity próprias (a pity só conta tentativas no
-		-- atordoado, contador `_super` da rodada 11):
-		--   Lendário 7% com a Básica no atordoado, pity 6 → 1º capturado ~25–30 h;
-		--   Mítico 3,5%, pity 8 → 1º capturado ~200–250 h.
-		-- Fica ABAIXO dos ovos (~45 ovos até o 1º Lendário) em ritmo, mas alcançável.
-		captureBase = { Lendario = 0.07, Mitico = 0.035 },
-		capturePity = { Lendario = 6, Mitico = 8 },
+		-- Rodada 12: base e pity próprias do super raro (7%/3,5%, pity 6/8). A pity
+		-- só conta tentativas no atordoado (contador `_super` da rodada 11), por
+		-- jogador e por raridade, salva no perfil.
+		-- Rodada 14 (raros aparecem mais, captura mais difícil): 7%/3,5% com pity
+		-- 6/8 → 4%/2% com pity 35/60. Com a Básica: ~19 tentativas em média no
+		-- Lendário e ~35 no Mítico (Boa: ~16 e ~30). O raro não foge ao falhar.
+		captureBase = { Lendario = 0.04, Mitico = 0.02 },
+		capturePity = { Lendario = 35, Mitico = 60 },
 		-- Raridades que só aparecem soltas como super raro (chances na loja).
 		wildRarities = { "Lendario", "Mitico" },
 		-- O super raro nasce com a dificuldade do bioma + isto (não é nível de slime).
 		difficultyBonus = 3,
+		-- Rodada 14: força da LUTA contra o raro selvagem, relativa à média dos
+		-- normais do bioma (shared/Battle.rareWildScale): HP efetivo ×hpVsNormal e
+		-- dano ×damageVsNormal. Antes ele era invencível para times normais (um
+		-- Lendário da Clareira vencia times de Épicos 2-3★). A dificuldade fica na
+		-- captura (4%/2%, pity 35/60), como pedido.
+		fight = { hpVsNormal = 2.5, damageVsNormal = 1.5 },
 	},
 	biomes = {
 		{

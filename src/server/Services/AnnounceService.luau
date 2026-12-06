@@ -48,6 +48,11 @@ function AnnounceService.announce(player: Player, slime: any, verb: string)
 	end
 	local special = slime.superRare == true or slime.hidden == true
 	local level = RarityStyle.announceLevel(Config, def.rarityId, special)
+	-- Rodada 14: Lendário selvagem ficou comum (~1 por hora por jogador): a
+	-- captura vai só para o chat; banner para todos fica com o Mítico.
+	if level == "banner" and slime.superRare == true and def.rarityId ~= "Mitico" then
+		level = "chat"
+	end
 	if level == nil then
 		return
 	end

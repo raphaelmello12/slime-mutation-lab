@@ -43,6 +43,7 @@ local Storage = require(Shared:WaitForChild("Storage")) :: any
 local GunRules = require(Shared:WaitForChild("GunRules")) :: any
 local CoinRewards = require(Shared:WaitForChild("CoinRewards")) :: any
 local ChargeShop = require(Shared:WaitForChild("ChargeShop")) :: any
+local RareHunt = require(Shared:WaitForChild("RareHunt")) :: any
 
 -- Gerador para o sorteio de IV (servidor).
 local ivRandom = Random.new()
@@ -304,6 +305,8 @@ local function battlePayload(player: Player, session: Session, note: string?): a
 		stunnedLeft = if stunned then math.max(0, session.stunnedUntil - os.clock()) else 0,
 		throwsLeft = session.throwsLeft,
 		throwsPerFight = Config.Hunting.throwsPerFight,
+		-- Rodada 14: super raro não foge ao falhar (tenta até capturar).
+		rareNoFlee = session.superRare == true,
 		enemyPosition = enemyPosition(session),
 		captureRows = {},
 		pityLeft = 0,
@@ -502,14 +505,29 @@ local function onWin(player: Player, session: Session)
 	)
 	dropNote = LevelService.note(xpGained) .. " " .. dropNote
 	session.status = "stunned"
-	session.stunnedUntil = os.clock() + Config.Hunting.stunSeconds
+	-- Rodada 14: super raro fica atordoado mais tempo (renova a cada tentativa).
+	session.stunnedUntil = os.clock()
+		+ (if session.superRare then RareHunt.stunSeconds(Config) else Config.Hunting.stunSeconds)
 	if session.wild ~= nil then
 		WorldService.setWildHp(session.wild, 0, true)
 	end
 	local definition = Config.slimesById[session.slimeId]
+	-- Rodada 14: anti-azar e sorteio do renascimento (raro nasce perto, reservado).
+	local rareRarity, rareSource = WorldService.onWildDefeated(player, session.wild, data)
+	local rareNote = ""
+	if rareRarity ~= nil then
+		local rarityDef = Config.raritiesById[rareRarity]
+		rareNote =
+			` ★ Um {if rarityDef ~= nil then rarityDef.displayName else rareRarity} {if rareSource
+					== "garantia"
+				then "garantido (anti-azar)"
+				else "selvagem"} nasceu perto de você, reservado por {math.floor(
+				RareHunt.reserveSeconds(Config)
+			)} s!`
+	end
 	Remotes.push(
 		player,
-		`Vitória! {definition.displayName} está atordoado: segure o clique nele com a pistola para aspirar. {dropNote}`
+		`Vitória! {definition.displayName} está atordoado: segure o clique nele com a pistola para aspirar. {dropNote}{rareNote}`
 	)
 	-- Rodada 13: sem carga nenhuma e sem moedas → Básicas grátis na hora (com espera).
 	rescueCharges(player, true)
@@ -571,7 +589,13 @@ local function runSession(player: Player, session: Session)
 		elseif session.status == "stunned" then
 			if os.clock() >= session.stunnedUntil then
 				local definition = Config.slimesById[session.slimeId]
-				finishLost(player, session, `{definition.displayName} acordou e fugiu.`)
+				finishLost(
+					player,
+					session,
+					if session.superRare
+						then `{definition.displayName} acordou e voltou a andar. Sua garantia de captura continua salva: lute de novo com ele.`
+						else `{definition.displayName} acordou e fugiu.`
+				)
 				return
 			end
 			pushBattle(player, session)
@@ -683,6 +707,12 @@ function BattleService.fightWild(player: Player, wild: any, reach: number?)
 		Remotes.push(player, "Esse slime já está em luta com outro jogador.")
 		return
 	end
+	-- Rodada 14: raro reservado para quem o fez nascer.
+	local reserved = WorldService.reservationDenial(player, wild)
+	if reserved ~= nil then
+		Remotes.push(player, reserved)
+		return
+	end
 	local encounter = Config.encountersById[wild.encounterId]
 	-- Rodada 11: o servidor confere a distância (o prompt é disparado pelo cliente;
 	-- um exploit podia puxar um super raro de um canto escondido do outro lado do mapa).
@@ -716,6 +746,11 @@ end
 startWildSession = function(player: Player, data: any, wild: any, encounter: any)
 	local seed = Random.new():NextInteger(1, 2147483646)
 	local enemy = Battle.wildFighter(wild.slimeId, wild.difficulty, Config)
+	if wild.superRare then
+		-- Rodada 14: luta proporcional aos normais do bioma (a dificuldade é a captura).
+		enemy.hpScale, enemy.damageScale =
+			Battle.rareWildScale(Config, encounter, wild.slimeId, wild.difficulty)
+	end
 	-- Rodada 10: ajuda de iniciante até a 1ª captura (Config/Tutorial.firstCapture.assist).
 	local assist =
 		Capture.beginnerAssist(Config, Config.slimesById[wild.slimeId].rarityId, capturesOf(data))
@@ -730,6 +765,10 @@ startWildSession = function(player: Player, data: any, wild: any, encounter: any
 	session.rarityId = Config.slimesById[wild.slimeId].rarityId
 	session.superRare = wild.superRare
 	session.difficulty = wild.difficulty
+	if wild.superRare then
+		-- Rodada 14: super raro não foge ao falhar a captura.
+		session.throwsLeft = 9999
+	end
 	sessions[player] = session
 	Progress.record(player, "battle_start", { kind = "wild" })
 	player:SetAttribute("AlvoLuta", wild.body.Position)
@@ -1000,6 +1039,19 @@ local function finishCapture(player: Player, sessionId: any)
 	data.capturePity[pityKey] = Capture.pityAfter(pityCount, success, nextPity, stunned)
 
 	local definition = Config.slimesById[session.slimeId]
+	if not success and session.superRare then
+		-- Rodada 14: não foge; o atordoamento renova e a garantia avança.
+		session.stunnedUntil =
+			math.max(session.stunnedUntil, os.clock() + RareHunt.stunSeconds(Config))
+		local percent = math.floor(shown * 1000 + 0.5) / 10
+		local left = math.max(1, (pityAt or 0) - data.capturePity[pityKey])
+		local text =
+			`{definition.displayName} escapou do feixe (chance era {percent}%). Ele não foge: tente de novo. Garantido em {left}.`
+		captureFx(player, session, "escape", nil)
+		Remotes.push(player, text)
+		pushBattle(player, session, text)
+		return
+	end
 	if not success then
 		local percent = math.floor(shown * 1000 + 0.5) / 10
 		if session.throwsLeft <= 0 then
@@ -1142,6 +1194,11 @@ local function buyCharge(player: Player, chargeId: any, amount: any)
 		)}.`
 	local session = sessions[player]
 	if session ~= nil and not session.ended then
+		-- Rodada 14: comprou no meio da luta com um raro atordoado: o tempo renova.
+		if session.superRare and session.status == "stunned" then
+			session.stunnedUntil =
+				math.max(session.stunnedUntil, os.clock() + RareHunt.stunSeconds(Config))
+		end
 		pushBattle(player, session, note)
 	end
 	Remotes.push(player, note)
