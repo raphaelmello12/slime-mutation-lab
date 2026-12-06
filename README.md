@@ -101,6 +101,7 @@ A simulação imprime raridade, mutação, slime, drops do chefe (sem pity) e ca
 - Prateleira só aceita slime com `inFlask`. O mesmo uid não ocupa dois slots. Slime chocado já nasce num frasco.
 - Time: até `Combat.teamSize` (3) uids. Liberar tira o slime do time e da prateleira; o último slime não sai.
 - Chefe com vários jogadores passa por `CoopBoss`. Mais de um time responde `not_implemented`. Solo usa a mesma luta.
+- Rankings (rodada 16, ver [docs/rankings.md](docs/rankings.md)): 7 globais e 3 semanais que zeram toda segunda 00:00 UTC. Todo valor sai do perfil no servidor, com teto de sanidade. O top 3 semanal ganha um prêmio só cosmético (título e borda), que nunca é vendido. Não existe ranking de moedas nem de Robux.
 - Perfil carregado passa por `ProfileData.sanitize`: slime com id que saiu da config vai para `quarantine` (não some), números inválidos viram 0, prateleira e time são consertados.
 
 ## Compras (Developer Products)
@@ -139,6 +140,6 @@ Com os ids placeholder, o botão **Comprar (Robux)** não abre compra real. No S
 
 ## Afinar números
 
-`src/shared/Config/Rarities.luau` e `Zones.luau` (55/27/12/5/0,9/0,1 nas zonas 4–6; Lendário 1% e sem Mítico nas 1–3), `Mutations.luau`, `TypeChart.luau`, `Slimes.luau`, `Eggs.luau`, `Charges.luau`, `Gun.luau`, `Encounters.luau`, `Combat.luau`, `DevProducts.luau`. Posições do mapa ficam em `src/shared/WorldLayout.luau`; limites de frequência e tempos em `src/shared/Constants.luau`.
+`src/shared/Config/Rarities.luau` e `Zones.luau` (55/27/12/5/0,9/0,1 nas zonas 4–6; Lendário 1% e sem Mítico nas 1–3), `Mutations.luau`, `TypeChart.luau`, `Slimes.luau`, `Eggs.luau`, `Charges.luau`, `Gun.luau`, `Encounters.luau`, `Combat.luau`, `DevProducts.luau`, `Leaderboards.luau` (rankings, tempos de escrita/leitura e prêmio semanal). Posições do mapa ficam em `src/shared/WorldLayout.luau`; limites de frequência e tempos em `src/shared/Constants.luau`.
 
 Próximos marcos: [CONTRIBUTING.md](CONTRIBUTING.md) e [NOTES-RODADA-1.md](NOTES-RODADA-1.md).
