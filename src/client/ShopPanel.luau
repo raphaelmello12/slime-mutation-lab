@@ -93,10 +93,17 @@ local function chargeCard(
 	if charge.premium == true then
 		table.insert(lines, "Premium: a chance de captura é igual à da Básica; só muda a aura.")
 	end
+	local ivFloor = tonumber(charge.ivFloor) or 0
+	if ivFloor > 0 then
+		table.insert(
+			lines,
+			`IV de cada atributo nunca abaixo de {ivFloor} (a chance de 91–100 é a mesma).`
+		)
+	end
 	if chargeId == "carga_super" or chargeId == "carga_mestra" then
 		table.insert(
 			lines,
-			"Também cai dos chefes (Rei Magma, Matriarca do Lodo, Guardião da Caverna)."
+			`Grátis: compra com moedas a partir do nível {needed}, cai dos chefes (Rei Magma, Matriarca do Lodo, Guardião da Caverna) e vem em missões, Slimedex e treinadores. Robux só adianta.`
 		)
 	end
 	Ui.paragraph(card, table.concat(lines, " "), 13, Ui.COLORS.muted).LayoutOrder = 2

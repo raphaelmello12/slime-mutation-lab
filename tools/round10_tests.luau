@@ -713,4 +713,50 @@ return function(test, eq, close, config)
 			eq(#element.color, 3, element.id .. " tem cor")
 		end
 	end)
+	test(
+		"r10 captura especial: carga com aura sai de graça (moedas + chefe) e o efeito é limitado",
+		function()
+			local Potential = require("../src/shared/Potential")
+			local function dropsFromBoss(chargeId: string): boolean
+				for _, encounter in config.Encounters do
+					for _, entry in encounter.drops or encounter.loot or {} do
+						if type(entry) == "table" and entry.chargeId == chargeId then
+							return true
+						end
+					end
+				end
+				return false
+			end
+			for _, charge in config.Charges do
+				if charge.auraId ~= "" then
+					assert(charge.softCost > 0, `{charge.id} por moedas`)
+					assert(dropsFromBoss(charge.id), `{charge.id} cai de chefe`)
+					assert(config.aurasById[charge.auraId] ~= nil, `{charge.id} aura existe`)
+					local floor = Potential.chargeFloor(config, charge.id)
+					assert(floor > 0 and floor < 50, `{charge.id} piso de IV leve ({floor})`)
+					assert(charge.multiplier <= 3, `{charge.id} multiplicador limitado`)
+				end
+			end
+			-- Chance de captura nunca passa do teto, nem com a melhor carga.
+			assert(config.Combat.capture.chanceCap < 1, "teto de captura < 100%")
+			-- Evento Lua Prisma: aura extra só quando a carga não deu nenhuma, chance pequena.
+			local WorldEvents = require("../src/shared/WorldEvents")
+			for _, event in config.WorldEvents.events or config.WorldEvents do
+				local bonus = type(event) == "table" and WorldEvents.bonusAura(event) or nil
+				if bonus ~= nil then
+					assert(
+						bonus.chance > 0 and bonus.chance <= 0.1,
+						`{event.id} chance de aura extra baixa`
+					)
+					eq(
+						WorldEvents.rollBonusAura(event, "Brilho", function()
+							return 0
+						end),
+						"Brilho",
+						"não troca aura que já veio"
+					)
+				end
+			end
+		end
+	)
 end

@@ -942,6 +942,8 @@ function Snapshot.build(data: any, config: any, luck: number, _pending: any, ext
 			devProductId = charge.devProductId,
 			premium = charge.premium == true and config.Combat.capture.premiumAffectsChance ~= true,
 			requiredLevel = PlayerLevel.chargeLevel(config, charge.id),
+			-- Rodada 10: regras da carga especial à vista no cartão.
+			ivFloor = Potential.chargeFloor(config, charge.id),
 		})
 	end
 
