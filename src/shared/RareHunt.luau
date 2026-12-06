@@ -40,7 +40,10 @@ local function count(value: any): number
 	return math.floor(value)
 end
 
--- Garante data.rareHunt = { Lendario = n, Mitico = n } (save antigo não tem).
+-- Garante data.rareHunt = { Lendario = n, Mitico = n, LendarioSec = s,
+-- MiticoSec = s, lastDefeatAt = t } (save antigo não tem).
+-- Rodada 17: `<raridade>Sec` = segundos de CAÇA ATIVA desde o último raro
+-- daquela raridade; `lastDefeatAt` = os.time() da última derrota contada.
 function RareHunt.state(data: any): { [string]: number }
 	if type(data.rareHunt) ~= "table" then
 		data.rareHunt = {}
@@ -48,8 +51,63 @@ function RareHunt.state(data: any): { [string]: number }
 	local state = data.rareHunt
 	for _, rarityId in RareHunt.RARITIES do
 		state[rarityId] = count(state[rarityId])
+		state[rarityId .. "Sec"] = count(state[rarityId .. "Sec"])
 	end
+	state.lastDefeatAt = count(state.lastDefeatAt)
 	return state
+end
+
+-- Rodada 17: garantido por TEMPO DE CAÇA ATIVA (Config/Hunting.wildRare.activeTime).
+-- O contador de derrotas (75/300) só bate a meta para quem derrota ~80-95 por
+-- hora; com 40/h o 1º Mítico levava ~7,5 h. O tempo ativo vale para qualquer
+-- ritmo, o que vier primeiro.
+--
+-- "Caça ativa" à prova de AFK/macro:
+--   * o tempo só anda NUMA DERROTA REAL de selvagem (a farm AFK não derrota
+--     ninguém e é ignorada): soma o intervalo desde a derrota anterior;
+--   * intervalo acima de `breakSeconds` (pausa, menus, sair e voltar) soma 0;
+--   * cada intervalo soma no máximo `creditCapSeconds`;
+--   * o garantido por tempo exige pelo menos `minDefeats` derrotas desde o
+--     último raro daquela raridade.
+-- Assim o tempo creditado nunca passa do tempo real: no máximo 1 garantido por
+-- `seconds` de caça, e quem derrota rápido continua batendo o contador antes.
+function RareHunt.timeRules(config: any, rarityId: string): (number?, number)
+	local active = rules(config).activeTime
+	if type(active) ~= "table" then
+		return nil, 0
+	end
+	local seconds = (active.seconds or {})[rarityId]
+	if type(seconds) ~= "number" or seconds <= 0 then
+		return nil, 0
+	end
+	local minDefeats = tonumber((active.minDefeats or {})[rarityId]) or 0
+	return math.floor(seconds), math.floor(minDefeats)
+end
+
+-- Segundos de caça que esta derrota soma (e marca a derrota). Puro sobre `data`.
+function RareHunt.credit(data: any, config: any, now: number): number
+	local state = RareHunt.state(data)
+	local active = rules(config).activeTime
+	local last = state.lastDefeatAt
+	state.lastDefeatAt = count(now)
+	if type(active) ~= "table" or last <= 0 then
+		return 0
+	end
+	local gap = now - last
+	if gap <= 0 or gap > (tonumber(active.breakSeconds) or 300) then
+		return 0
+	end
+	return math.min(gap, tonumber(active.creditCapSeconds) or 120)
+end
+
+-- Minutos de caça ativa que faltam para o garantido por tempo (nil = sem regra).
+function RareHunt.minutesLeft(data: any, config: any, rarityId: string): number?
+	local seconds = RareHunt.timeRules(config, rarityId)
+	if seconds == nil then
+		return nil
+	end
+	local done = RareHunt.state(data)[rarityId .. "Sec"]
+	return math.max(0, math.ceil((seconds - done) / 60))
 end
 
 function RareHunt.threshold(config: any, rarityId: string): number?
@@ -76,46 +134,66 @@ end
 -- devolve a raridade que venceu (Mítico tem prioridade) ou nil. NÃO zera: quem
 -- zera é `RareHunt.reset`, quando o raro nasce de fato (com teto lotado o
 -- contador fica e tenta de novo na próxima derrota).
-function RareHunt.onDefeat(data: any, config: any): string?
+-- Rodada 17: `now` (os.time) liga o garantido por tempo; devolve também o
+-- motivo ("derrotas" ou "tempo"). Sem `now`, só o contador de derrotas.
+function RareHunt.onDefeat(data: any, config: any, now: number?): (string?, string?)
 	if RareHunt.isAfk(data) then
-		return nil
+		return nil, nil
 	end
 	local state = RareHunt.state(data)
+	local credit = if now ~= nil then RareHunt.credit(data, config, now) else 0
 	local due: string? = nil
+	local reason: string? = nil
 	for _, rarityId in RareHunt.RARITIES do
 		local limit = RareHunt.threshold(config, rarityId)
 		if limit ~= nil then
 			state[rarityId] = math.min(state[rarityId] + 1, limit)
 			if due == nil and state[rarityId] >= limit then
 				due = rarityId
+				reason = "derrotas"
+			end
+		end
+		local seconds, minDefeats = RareHunt.timeRules(config, rarityId)
+		if seconds ~= nil then
+			local key = rarityId .. "Sec"
+			state[key] = math.min(state[key] + credit, seconds)
+			if due == nil and state[key] >= seconds and state[rarityId] >= minDefeats then
+				due = rarityId
+				reason = "tempo"
 			end
 		end
 	end
-	return due
+	return due, reason
 end
 
 -- Um raro daquela raridade nasceu PARA este jogador (sorteio ou garantido).
--- Devolve o valor do contador antes de zerar (para RareHunt.restore).
-function RareHunt.reset(data: any, rarityId: string): number
+-- Devolve o valor do contador antes de zerar (para RareHunt.restore) e, desde a
+-- rodada 17, os segundos de caça ativa de antes.
+function RareHunt.reset(data: any, rarityId: string): (number, number)
 	local state = RareHunt.state(data)
 	local before = state[rarityId] or 0
+	local beforeSeconds = state[rarityId .. "Sec"] or 0
 	state[rarityId] = 0
-	return before
+	state[rarityId .. "Sec"] = 0
+	return before, beforeSeconds
 end
 
 -- Rodada 15 (bateria de bugs): o dono saiu do jogo sem capturar o raro que
 -- nasceu para ele. O contador tinha sido zerado no nascimento e ficava salvo
 -- assim: o garantido do anti-azar se perdia. Devolve o contador ao valor de
 -- antes do nascimento (sem nunca baixar o atual).
-function RareHunt.restore(data: any, rarityId: string, before: number?)
-	if type(before) ~= "number" or before ~= before or before <= 0 then
-		return
-	end
+function RareHunt.restore(data: any, rarityId: string, before: number?, beforeSeconds: number?)
 	local state = RareHunt.state(data)
 	if state[rarityId] == nil then
 		return
 	end
-	state[rarityId] = math.max(state[rarityId], math.floor(before))
+	if type(before) == "number" and before == before and before > 0 then
+		state[rarityId] = math.max(state[rarityId], math.floor(before))
+	end
+	if type(beforeSeconds) == "number" and beforeSeconds == beforeSeconds and beforeSeconds > 0 then
+		local key = rarityId .. "Sec"
+		state[key] = math.max(state[key], math.floor(beforeSeconds))
+	end
 end
 
 -- Cabe mais um raro vivo no bioma? `source` = "sorteio" | "garantia".

@@ -75,9 +75,12 @@ local function rareHuntCard(body: Instance, rows: { any })
 	local card = Ui.card(body, "seu_progresso_raros", -1)
 	Ui.paragraph(card, "★ Seus raros", 16, Ui.COLORS.premium).LayoutOrder = 1
 	for index, row in rows do
+		-- Rodada 17: ou por tempo de caça ativa, o que vier primeiro.
+		local minutes = tonumber(row.minutesLeft)
+		local timeText = if minutes ~= nil then ` ou ~{minutes} min caçando` else ""
 		Ui.paragraph(
 			card,
-			`{tostring(row.rarityName)}: próximo garantido em até {tostring(row.spawnLeft)} derrotas · `
+			`{tostring(row.rarityName)}: próximo garantido em até {tostring(row.spawnLeft)} derrotas{timeText} · `
 				.. `captura garantida em {tostring(row.captureLeft)} tentativa(s).`,
 			13,
 			Ui.COLORS.ink

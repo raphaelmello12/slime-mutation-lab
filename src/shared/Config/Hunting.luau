@@ -95,6 +95,18 @@ local Hunting = {
 		excludeSlimeIds = { "slime_fada_04" },
 		-- Anti-azar: derrotas do próprio jogador desde o último raro dele.
 		antiAzar = { Lendario = 75, Mitico = 300 },
+		-- Rodada 17: garantido também por TEMPO DE CAÇA ATIVA desde o último raro
+		-- daquela raridade, o que vier primeiro (shared/RareHunt.onDefeat). Só
+		-- anda numa derrota real: soma o intervalo desde a derrota anterior (no
+		-- máximo `creditCapSeconds`; acima de `breakSeconds` é pausa e soma 0) e
+		-- exige `minDefeats` derrotas. AFK não derrota ninguém, então não anda.
+		-- Calibrado com `lune run tools/simulate_legendary 200 9 ritmos`.
+		activeTime = {
+			seconds = { Lendario = 55 * 60, Mitico = 210 * 60 },
+			minDefeats = { Lendario = 25, Mitico = 100 },
+			creditCapSeconds = 150,
+			breakSeconds = 300,
+		},
 		-- Raros vivos por bioma: o sorteio respeita o primeiro; o garantido, só o duro.
 		maxAlivePerBiome = 8,
 		hardMaxPerBiome = 16,

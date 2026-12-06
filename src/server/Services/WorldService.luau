@@ -60,6 +60,8 @@ export type Wild = {
 	ownerId: number?,
 	rareRarity: string?,
 	counterBefore: number?,
+	-- Rodada 17: segundos de caça ativa de antes do nascimento (RareHunt.restore).
+	secondsBefore: number?,
 	-- Rodada 15: quem já recebeu a vitória contra este raro (RareHunt.firstWin).
 	beatenBy: { [number]: boolean }?,
 }
@@ -3082,11 +3084,11 @@ function WorldService.onWildDefeated(player: Player, wild: Wild?, data: any): (s
 	if biome == nil then
 		return nil, nil
 	end
-	local due = RareHunt.onDefeat(data, Config)
+	local due = RareHunt.onDefeat(data, Config, os.time())
 	local guaranteed = if due ~= nil then spawnRareFor(player, biome, due, "garantia") else nil
 	if due ~= nil and guaranteed ~= nil then
 		guaranteed.rareRarity = due
-		guaranteed.counterBefore = RareHunt.reset(data, due)
+		guaranteed.counterBefore, guaranteed.secondsBefore = RareHunt.reset(data, due)
 		return due, "garantia"
 	end
 	local mods = EventService.spawnMods()
@@ -3101,7 +3103,7 @@ function WorldService.onWildDefeated(player: Player, wild: Wild?, data: any): (s
 		local rolled = spawnRareFor(player, biome, rarityId, "sorteio", slimeId)
 		if rolled ~= nil then
 			rolled.rareRarity = rarityId
-			rolled.counterBefore = RareHunt.reset(data, rarityId)
+			rolled.counterBefore, rolled.secondsBefore = RareHunt.reset(data, rarityId)
 			return rarityId, "sorteio"
 		end
 	end
@@ -3130,10 +3132,11 @@ DataService.onBeforeRelease(function(player: Player, data: any)
 		for index, wild in list do
 			if index >= RARE_BASE and wild.ownerId == player.UserId then
 				if wild.rareRarity ~= nil then
-					RareHunt.restore(data, wild.rareRarity, wild.counterBefore)
+					RareHunt.restore(data, wild.rareRarity, wild.counterBefore, wild.secondsBefore)
 				end
 				wild.ownerId = nil
 				wild.counterBefore = nil
+				wild.secondsBefore = nil
 				if wild.reservedFor == player.UserId then
 					wild.reservedFor = nil
 					wild.reservedUntil = nil

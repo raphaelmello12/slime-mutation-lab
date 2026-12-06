@@ -567,6 +567,8 @@ function Snapshot.rareHunt(data: any, config: any): any
 			rarityName = if rarity ~= nil then rarity.displayName else rarityId,
 			spawnLeft = math.max(0, limit - (tonumber(hunt[rarityId]) or 0)),
 			spawnEvery = limit,
+			-- Rodada 17: ou em N minutos de caça ativa (o que vier primeiro).
+			minutesLeft = RareHunt.minutesLeft(data, config, rarityId),
 			captureLeft = math.max(
 				1,
 				pityAt - (tonumber(pity[Capture.pityKey(rarityId, true)]) or 0)

@@ -5,6 +5,9 @@ local HatchRoll = require("../src/shared/HatchRoll")
 local ProfileData = require("../src/shared/ProfileData")
 local Migrations = require("../src/shared/Migrations")
 local RNG = require("../src/shared/RNG")
+local RareHunt = require("../src/shared/RareHunt")
+
+local T0 = 1796601600
 
 local function eggById(config: any, id: string): any
 	for _, egg in config.Eggs do
@@ -177,5 +180,127 @@ return function(test, eq, _close, config)
 		local bad = { inventory = {}, hatchPityByEgg = 5 }
 		ProfileData.sanitize(bad, config, 3, 0)
 		eq(type(bad.hatchPityByEgg), "table", "não-tabela inteira")
+	end)
+
+	-- Item 5: garantido por tempo de caça ativa ---------------------------------
+	local active = config.Hunting.wildRare.activeTime
+	local LSEC = active.seconds.Lendario
+	local MSEC = active.seconds.Mitico
+
+	-- Derrota a cada `gap` s até sair um garantido; devolve (raridade, motivo, derrotas, segundos).
+	local function huntUntil(
+		data: any,
+		gap: number,
+		maxDefeats: number
+	): (string?, string?, number, number)
+		local t = T0
+		for defeats = 1, maxDefeats do
+			t += gap
+			local due, reason = RareHunt.onDefeat(data, config, t)
+			if due ~= nil then
+				return due, reason, defeats, t - T0
+			end
+		end
+		return nil, nil, maxDefeats, t - T0
+	end
+
+	test("r17 tempo ativo: jogador lento (40/h) recebe o Lendário pelo tempo", function()
+		local data = { rareHunt = {} }
+		local due, reason, defeats, seconds = huntUntil(data, 90, 200)
+		eq(due, "Lendario", "Lendário primeiro")
+		eq(reason, "tempo", "pelo tempo")
+		assert(defeats < config.Hunting.wildRare.antiAzar.Lendario, "antes do contador de derrotas")
+		-- A 1ª derrota só marca o relógio (soma 0).
+		assert(seconds >= LSEC and seconds <= LSEC + 2 * 90, `na hora certa ({seconds} s)`)
+		-- Zera junto com o contador.
+		RareHunt.reset(data, "Lendario")
+		eq(data.rareHunt.LendarioSec, 0, "segundos zerados")
+		eq(data.rareHunt.Lendario, 0, "derrotas zeradas")
+	end)
+
+	test("r17 tempo ativo: jogador rápido (95/h) não ganha nada a mais", function()
+		local data = { rareHunt = {} }
+		local due, reason = huntUntil(data, 3600 / 95, 500)
+		eq(due, "Lendario", "Lendário")
+		eq(reason, "derrotas", "pelo contador de derrotas, como antes")
+	end)
+
+	test("r17 tempo ativo: AFK, pausas e macro lento não contam", function()
+		-- AFK na estação: nada anda, nem a marca da derrota.
+		local afk = { rareHunt = {}, afkFarm = { active = true } }
+		for i = 1, 500 do
+			eq(RareHunt.onDefeat(afk, config, T0 + i * 60), nil, "AFK não garante")
+		end
+		eq(afk.rareHunt.LendarioSec or 0, 0, "AFK sem tempo")
+		-- 1 derrota a cada 6 min (acima de breakSeconds): o tempo não anda.
+		local slow = { rareHunt = {} }
+		huntUntil(slow, active.breakSeconds + 60, 60)
+		eq(slow.rareHunt.LendarioSec, 0, "pausa longa soma 0")
+		-- Macro: 1 derrota a cada 4 min soma no máximo creditCapSeconds cada.
+		local macro = { rareHunt = {} }
+		local due, reason, defeats = huntUntil(macro, 240, 200)
+		eq(due, "Lendario", "acaba saindo")
+		assert(
+			defeats >= math.ceil(LSEC / active.creditCapSeconds),
+			`precisa de >= {math.ceil(LSEC / active.creditCapSeconds)} derrotas reais ({defeats})`
+		)
+		assert(reason == "tempo" or reason == "derrotas", "motivo válido")
+		-- Sair e voltar no dia seguinte: o 1º intervalo é pausa (0).
+		local back = { rareHunt = { LendarioSec = LSEC - 10, Lendario = 40, lastDefeatAt = T0 } }
+		eq(RareHunt.onDefeat(back, config, T0 + 86400), nil, "volta sem crédito")
+		eq(back.rareHunt.LendarioSec, LSEC - 10, "nada somado")
+	end)
+
+	test("r17 tempo ativo: exige o mínimo de derrotas reais", function()
+		-- Tempo cheio, mas poucas derrotas: não garante pelo tempo.
+		local data = { rareHunt = { LendarioSec = LSEC, Lendario = 0, lastDefeatAt = T0 } }
+		eq(RareHunt.onDefeat(data, config, T0 + 30), nil, "1 derrota não basta")
+		data.rareHunt.Lendario = active.minDefeats.Lendario - 1
+		eq(RareHunt.onDefeat(data, config, T0 + 60), "Lendario", "no mínimo de derrotas sai")
+	end)
+
+	test("r17 tempo ativo: o tempo creditado nunca passa do tempo real", function()
+		local data = { rareHunt = {} }
+		local t = T0
+		local credited = 0
+		local stream = RNG.makeStream(5)
+		for _ = 1, 3000 do
+			local gap = math.floor(stream() * 600)
+			t += gap
+			local before = RareHunt.state(data).MiticoSec
+			RareHunt.onDefeat(data, config, t)
+			local after = RareHunt.state(data).MiticoSec
+			credited += math.max(0, after - before)
+			if after >= MSEC then
+				RareHunt.reset(data, "Mitico")
+			end
+			if RareHunt.state(data).LendarioSec >= LSEC then
+				RareHunt.reset(data, "Lendario")
+			end
+		end
+		assert(credited <= t - T0, "crédito <= tempo real")
+	end)
+
+	test("r17 tempo ativo: sair sem capturar devolve os segundos (BUG-07)", function()
+		local data = { rareHunt = { Lendario = 30, LendarioSec = LSEC - 5, lastDefeatAt = T0 } }
+		local due = RareHunt.onDefeat(data, config, T0 + 60)
+		eq(due, "Lendario", "sai pelo tempo")
+		local count, seconds = RareHunt.reset(data, "Lendario")
+		eq(seconds, LSEC, "segundos de antes")
+		RareHunt.restore(data, "Lendario", count, seconds)
+		eq(data.rareHunt.LendarioSec, LSEC, "devolvidos")
+		eq(data.rareHunt.Lendario, 31, "contador devolvido")
+		eq(RareHunt.minutesLeft(data, config, "Lendario"), 0, "faltam 0 min")
+	end)
+
+	test("r17 tempo ativo: sanitize mantém os campos novos como números", function()
+		local data = {
+			inventory = {},
+			rareHunt = { Lendario = 3, LendarioSec = "120", MiticoSec = 0 / 0, lastDefeatAt = -4 },
+		}
+		ProfileData.sanitize(data, config, 3, 0)
+		eq(data.rareHunt.LendarioSec, 120, "texto vira número")
+		eq(data.rareHunt.MiticoSec, 0, "NaN vira 0")
+		eq(data.rareHunt.lastDefeatAt, 0, "negativo vira 0")
 	end)
 end

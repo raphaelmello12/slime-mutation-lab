@@ -32,6 +32,9 @@
 --     trocas entre jogadores, eventos sazonais, códigos.
 
 local process = require("@lune/process")
+-- Rodada 17: SIM_TRACE=<perfil> imprime o laboratório dia a dia (diagnóstico).
+local TRACE = process.env.SIM_TRACE
+local TRACE_DAYS = tonumber(process.env.SIM_TRACE_DAYS) or 120
 
 local config = require("./load_config")
 local PlayerLevel = require("../src/shared/PlayerLevel")
@@ -898,7 +901,13 @@ local function runJourney(profile: any, seed: number): any
 				stuck.fullBoth += 1
 			end
 			-- Raros: anti-azar (prioridade) ou sorteio do renascimento.
-			local due = RareHunt.onDefeat(data, config)
+			-- Rodada 17: relógio de parede do dia (o tempo ativo do garantido por
+			-- tempo só anda entre derrotas da mesma sessão).
+			local due = RareHunt.onDefeat(
+				data,
+				config,
+				1e9 + d * 86400 + math.floor(used / (1 - LAB_SHARE))
+			)
 			local rareId, rareRarity = nil, nil
 			if due ~= nil then
 				local pool = WildRare.pool(config, biome, due)
@@ -1025,6 +1034,14 @@ local function runJourney(profile: any, seed: number): any
 			cosmeticIndex += 1
 		end
 		lastDayEarned = totalEarned() - dayStartEarned
+		if TRACE == profile.id and d <= TRACE_DAYS then
+			print(
+				`TRACE d{d} nv{level()} lab {#data.inventory}/{data.maxSlots} dep {#data.depot} armazem {LabUpgrades.level(
+					data,
+					"armazem"
+				)} moedas {math.floor(data.coins)} ganho {math.floor(lastDayEarned)} cheio {stuck.labFull}`
+			)
+		end
 		if level() >= 100 and finishedDay == nil then
 			finishedDay = d
 		end
@@ -1192,7 +1209,7 @@ local function runServer(name: string, placement: { string }, simHours: number, 
 			local biome = config.biomesById[p.biomeId]
 			local list = alive[p.biomeId] or {}
 			alive[p.biomeId] = list
-			local due = RareHunt.onDefeat(p.data, config)
+			local due = RareHunt.onDefeat(p.data, config, 1e9 + math.floor(t))
 			local rarityId, source = nil, nil
 			if due ~= nil then
 				if RareHunt.fits(config, #list, "garantia") then
