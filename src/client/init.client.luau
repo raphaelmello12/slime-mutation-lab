@@ -9,6 +9,11 @@ local Locale = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Lo
 -- Rodada 6: idioma pelo Roblox (pt-BR → pt; outros → en). Dá para trocar em Opções.
 Locale.language = Locale.fromLocaleId(Players.LocalPlayer.LocaleId)
 
+-- Rodada 10 (UI mobile): o layout é de tela deitada. Com "Sensor" o celular em pé
+-- virava retrato e a barra de cima (640 px) passava da tela.
+local playerGui = Players.LocalPlayer:WaitForChild("PlayerGui") :: PlayerGui
+playerGui.ScreenOrientation = Enum.ScreenOrientation.LandscapeSensor
+
 local remotesFolder = ReplicatedStorage:WaitForChild("Remotes", 30)
 if remotesFolder == nil or not remotesFolder:IsA("Folder") then
 	error("Pasta Remotes não apareceu. O servidor subiu?")

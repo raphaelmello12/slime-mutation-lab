@@ -137,16 +137,35 @@ function TutorialUi.mount(gui: ScreenGui)
 	label.Name = "Tutorial"
 	label.AnchorPoint = Vector2.new(0.5, 0)
 	label.Position = UDim2.new(0.5, 0, 0, 104)
-	label.Size = UDim2.fromOffset(560, 0)
+	-- Rodada 10 (UI mobile/PC): largura relativa com teto. Antes eram 560 px fixos,
+	-- que passavam da tela do celular em pé, e em tela pequena a última palavra
+	-- sumia (texto 1 px mais largo que o espaço dentro do padding).
+	label.Size = UDim2.new(0.92, 0, 0, 0)
 	label.AutomaticSize = Enum.AutomaticSize.Y
+	local limit = Instance.new("UISizeConstraint")
+	limit.MaxSize = Vector2.new(560, math.huge)
+	limit.Parent = label
 	label.TextXAlignment = Enum.TextXAlignment.Center
 	label.BackgroundColor3 = Ui.COLORS.accentDark
 	label.BackgroundTransparency = 0.15
 	label.Font = Enum.Font.GothamBold
 	label.Visible = false
 	Ui.corner(label, 8)
-	Ui.padding(label, 8)
+	Ui.textPadding(label, 8)
 	banner = label
+	-- O aviso (toast) fica logo acima; se ele quebrar em 2+ linhas, a faixa desce.
+	local toast = gui:FindFirstChild("Aviso")
+	if toast ~= nil and toast:IsA("GuiObject") then
+		local baseY = label.Position.Y.Offset
+		local function follow()
+			local bottom = toast.Position.Y.Offset + toast.Size.Y.Offset + 6
+			local y = if toast.Visible then math.max(baseY, bottom) else baseY
+			label.Position = UDim2.new(0.5, 0, 0, y)
+		end
+		toast:GetPropertyChangedSignal("Visible"):Connect(follow)
+		toast:GetPropertyChangedSignal("Size"):Connect(follow)
+		follow()
+	end
 end
 
 -- Chamado a cada snapshot completo.

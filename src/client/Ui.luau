@@ -26,7 +26,10 @@ function Ui.autoScale(screen: ScreenGui, minimum: number?)
 	local function rescale()
 		local camera = workspace.CurrentCamera
 		local viewport = if camera ~= nil then camera.ViewportSize else Vector2.new(1280, 760)
-		scale.Scale = math.clamp(viewport.Y / 760, minimum or 0.55, 1.3)
+		local UiScale = require(
+			game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("UiScale")
+		) :: any
+		scale.Scale = UiScale.compute(viewport.X, viewport.Y, minimum or 0.55)
 	end
 	rescale()
 	local camera = workspace.CurrentCamera
@@ -42,12 +45,68 @@ function Ui.corner(parent: GuiObject, radius: number)
 end
 
 function Ui.padding(parent: Instance, pixels: number)
-	local uiPadding = Instance.new("UIPadding")
+	-- Reaproveita o UIPadding que já existir (o Roblox só usa um).
+	local existing = parent:FindFirstChildOfClass("UIPadding")
+	local uiPadding = if existing ~= nil then existing else Instance.new("UIPadding")
 	uiPadding.PaddingTop = UDim.new(0, pixels)
 	uiPadding.PaddingBottom = UDim.new(0, pixels)
 	uiPadding.PaddingLeft = UDim.new(0, pixels)
 	uiPadding.PaddingRight = UDim.new(0, pixels)
 	uiPadding.Parent = parent
+end
+
+-- Rodada 10 (playtest): folga embaixo de texto que cresce sozinho
+-- (AutomaticSize Y). A altura é calculada antes do UIScale; com escala < 1 o
+-- arredondamento deixava a caixa ~1 px mais baixa que o texto, e o Roblox NÃO
+-- desenha a última linha quebrada que não cabe inteira (sumia metade da dica).
+Ui.TEXT_SLACK = 4
+
+-- Escala total (produto dos UIScale acima do objeto).
+local function scaleOf(object: Instance): number
+	local total = 1
+	local node: Instance? = object
+	while node ~= nil do
+		local uiScale = node:FindFirstChildOfClass("UIScale")
+		if uiScale ~= nil then
+			total *= uiScale.Scale
+		end
+		node = node.Parent
+	end
+	return total
+end
+
+-- Faixas de aviso (tutorial, toast, evento): padding e ALTURA medida com
+-- TextService no tamanho sem escala, em vez de AutomaticSize (que ficava ~2 px
+-- curto com UIScale < 1 e escondia a 2ª linha). Refaz quando muda o texto ou a
+-- largura.
+function Ui.textPadding(label: TextLabel, pixels: number)
+	Ui.padding(label, pixels)
+	local TextService = game:GetService("TextService")
+	label.AutomaticSize = Enum.AutomaticSize.None
+	local function fit()
+		local scale = scaleOf(label)
+		local inner = math.max(40, label.AbsoluteSize.X / math.max(scale, 0.01) - pixels * 2)
+		local ok, bounds = pcall(function()
+			return TextService:GetTextSize(
+				label.Text,
+				label.TextSize,
+				label.Font,
+				Vector2.new(inner, 10000)
+			)
+		end)
+		local height = if ok then bounds.Y else label.TextSize
+		label.Size = UDim2.new(
+			label.Size.X.Scale,
+			label.Size.X.Offset,
+			0,
+			math.ceil(height) + pixels * 2 + Ui.TEXT_SLACK
+		)
+	end
+	label:GetPropertyChangedSignal("Text"):Connect(fit)
+	label:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+		task.defer(fit)
+	end)
+	fit()
 end
 
 function Ui.list(parent: Instance, spacing: number, horizontal: boolean?): UIListLayout
@@ -84,6 +143,9 @@ function Ui.paragraph(parent: Instance, text: string, textSize: number, color: C
 	textLabel.Size = UDim2.fromScale(1, 0)
 	textLabel.AutomaticSize = Enum.AutomaticSize.Y
 	textLabel.TextYAlignment = Enum.TextYAlignment.Top
+	local slack = Instance.new("UIPadding")
+	slack.PaddingBottom = UDim.new(0, Ui.TEXT_SLACK)
+	slack.Parent = textLabel
 	return textLabel
 end
 

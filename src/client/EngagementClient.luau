@@ -44,7 +44,8 @@ function EngagementClient.invite()
 		SocialService:PromptGameInvite(player, options)
 	end)
 	if not ok then
-		toast(`Não foi possível abrir o convite: {tostring(err)}`)
+		warn(`[Slime Mutation Lab] convite: {tostring(err)}`)
+		toast("Não foi possível abrir o convite agora. Tente de novo em instantes.")
 	end
 end
 

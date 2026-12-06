@@ -282,7 +282,7 @@ function EventFx.mount(gui: ScreenGui, sharedConfig: any)
 	label.BackgroundColor3 = Ui.COLORS.panel
 	label.Visible = false
 	Ui.corner(label, 8)
-	Ui.padding(label, 6)
+	Ui.textPadding(label, 6)
 	banner = label
 	ReplicatedStorage:GetAttributeChangedSignal("EventoId"):Connect(refresh)
 	refresh()

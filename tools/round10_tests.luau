@@ -1143,5 +1143,61 @@ return function(test, eq, close, config)
 		-- Nada de cair no código cru.
 		assert(string.find(service, "] or denial}", 1, true) == nil, "fallback cru (denial)")
 		assert(string.find(service, "] or reason}", 1, true) == nil, "fallback cru (reason)")
+		-- Erro técnico (err do pcall) nunca vai para o aviso do jogador; só para o Output.
+		for _, entry in fs.readDir("src/client") do
+			if string.sub(entry, -5) == ".luau" then
+				for line in string.gmatch(fs.readFile(`src/client/{entry}`), "[^\n]+") do
+					if
+						string.find(line, "oast(", 1, true)
+						and string.find(line, "tostring(err", 1, true)
+					then
+						error(`{entry}: aviso mostra erro técnico: {line}`)
+					end
+				end
+			end
+		end
+	end)
+
+	test("r10 UI: escala cabe em celular, PC e TV; painel de 700 px nunca passa da tela", function()
+		local UiScale = require("../src/shared/UiScale")
+		local screens = {
+			{ "PC 1080p", 1920, 1080, UiScale.DESKTOP_MIN },
+			{ "notebook", 1366, 768, UiScale.DESKTOP_MIN },
+			{ "Studio baixo", 1914, 540, UiScale.DESKTOP_MIN },
+			{ "celular deitado", 844, 390, UiScale.TOUCH_MIN },
+			{ "celular pequeno", 568, 320, UiScale.TOUCH_MIN },
+			{ "celular em pé", 390, 844, UiScale.TOUCH_MIN },
+			{ "tablet", 1024, 768, UiScale.TOUCH_MIN },
+			{ "TV 4K", 3840, 2160, UiScale.DESKTOP_MIN },
+		}
+		for _, screen in screens do
+			local name, width, height, minimum = screen[1], screen[2], screen[3], screen[4]
+			local scale = UiScale.compute(width, height, minimum)
+			assert(
+				700 * scale <= width,
+				`{name}: painel de 700 px passa da tela ({700 * scale} > {width})`
+			)
+			assert(scale > 0 and scale <= UiScale.MAX, `{name}: escala {scale}`)
+		end
+		close(
+			UiScale.compute(844, 390, UiScale.TOUCH_MIN),
+			UiScale.TOUCH_MIN,
+			1e-9,
+			"toque com mínimo"
+		)
+		close(UiScale.compute(1600, 900, UiScale.DESKTOP_MIN), 900 / 760, 1e-9, "PC pela altura")
+		eq(UiScale.compute(3840, 2160, UiScale.DESKTOP_MIN), UiScale.MAX, "teto na TV")
+		-- Toda tela usa a regra única (nada de math.clamp(viewport.Y / 760) solto).
+		local fs = require("@lune/fs")
+		for _, file in { "src/client/Hud.luau", "src/client/Ui.luau" } do
+			local source = fs.readFile(file)
+			assert(string.find(source, "UiScale.compute", 1, true) ~= nil, `{file} sem UiScale`)
+			assert(
+				string.find(source, "viewport.Y / 760", 1, true) == nil,
+				`{file} com regra antiga`
+			)
+		end
+		local init = fs.readFile("src/client/init.client.luau")
+		assert(string.find(init, "LandscapeSensor", 1, true) ~= nil, "tela deitada")
 	end)
 end

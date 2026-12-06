@@ -51,6 +51,7 @@ local FarmPanel = require(script.Parent:WaitForChild("FarmPanel")) :: any
 local UpgradePanel = require(script.Parent:WaitForChild("UpgradePanel")) :: any
 local EngagementClient = require(script.Parent:WaitForChild("EngagementClient")) :: any
 local Locale = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Locale")) :: any
+local UiScale = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("UiScale")) :: any
 
 local Hud = {}
 
@@ -137,8 +138,8 @@ function Hud.mount(remotes: any)
 		local camera = Workspace.CurrentCamera
 		local viewport = if camera ~= nil then camera.ViewportSize else Vector2.new(1280, 760)
 		-- Toque: mínimo maior para os botões ficarem com ~40 px de altura.
-		local minimum = if touchOnly then 0.85 else 0.62
-		scale.Scale = math.clamp(viewport.Y / 760, minimum, 1.3)
+		local minimum = if touchOnly then UiScale.TOUCH_MIN else UiScale.DESKTOP_MIN
+		scale.Scale = UiScale.compute(viewport.X, viewport.Y, minimum)
 	end
 	rescale()
 	if Workspace.CurrentCamera ~= nil then
@@ -175,7 +176,7 @@ function Hud.mount(remotes: any)
 	toast.BackgroundTransparency = 0.2
 	toast.Visible = false
 	Ui.corner(toast, 8)
-	Ui.padding(toast, 8)
+	Ui.textPadding(toast, 8)
 
 	local function showToast(text: string)
 		if text == "" then
@@ -607,7 +608,8 @@ function Hud.mount(remotes: any)
 			MarketplaceService:PromptProductPurchase(player, productId)
 		end)
 		if not ok then
-			showToast(`Não foi possível abrir a compra: {tostring(err)}`)
+			warn(`[Slime Mutation Lab] compra: {tostring(err)}`)
+			showToast("Não foi possível abrir a compra agora. Tente de novo em instantes.")
 		end
 	end
 	actions.simulate = function(productKey: string)
@@ -770,7 +772,8 @@ function Hud.mount(remotes: any)
 				MarketplaceService:PromptGamePassPurchase(player, gamePassId)
 			end)
 			if not ok then
-				showToast(`Não foi possível abrir a compra: {tostring(err)}`)
+				warn(`[Slime Mutation Lab] compra: {tostring(err)}`)
+				showToast("Não foi possível abrir a compra agora. Tente de novo em instantes.")
 			end
 		elseif remotes.simulatePass ~= nil then
 			remotes.simulatePass:FireServer(passId)
