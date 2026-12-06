@@ -206,7 +206,8 @@ local DevProducts: { DevProductDef } = {
 		id = "pacote_inicial",
 		displayName = "Pacote Inicial (oferta única)",
 		productId = 0,
-		robuxLabel = 99,
+		-- Rodada 10: 99 → 59. Avulso o conteúdo vale ~109 R$ (3 Super + 1 Mestra).
+		robuxLabel = 59,
 		category = "oferta",
 		grants = {
 			{ chargeId = "carga_super", amount = 3 },

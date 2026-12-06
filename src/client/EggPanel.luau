@@ -138,6 +138,11 @@ local function oddsView(body: Instance, odds: any, tiers: any, actions: any)
 	end
 end
 
+-- Rodada 10: a Loja (aba Ovos) abre a tela "Chances" do Ovo Premium.
+function EggPanel.showOdds(key: string)
+	oddsKey = key
+end
+
 local function premiumShop(body: Instance, state: any, actions: any, order: number)
 	local policy = state.policy or {}
 	local card = Ui.card(body, "OvoPremium", order)

@@ -1,13 +1,60 @@
 --!strict
 
 -- Painel Loja: cargas (moeda), pacotes (Robux, ids placeholder), pistola e prateleira.
+-- Rodada 10 (parte 1): abas Destaques / Ovos / Passes / Cosméticos / Aceleradores /
+-- Cargas (moedas), selos calculados (Melhor valor, Entrada, -N%, 1x por conta),
+-- prévia dos cosméticos, "Chances" nos ovos e confirmação antes de toda compra.
+-- Regras em shared/ShopLayout e Config/Shop.
 
+local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Ui = require(script.Parent:WaitForChild("Ui")) :: any
-local Locale = require(
-	game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Locale")
-) :: any
+local SlimeVisual = require(script.Parent:WaitForChild("SlimeVisual")) :: any
+local EggPanel = require(script.Parent:WaitForChild("EggPanel")) :: any
+local Locale = require(Shared:WaitForChild("Locale")) :: any
+local Config = require(Shared:WaitForChild("Config")) :: any
+local ShopLayout = require(Shared:WaitForChild("ShopLayout")) :: any
 
 local ShopPanel = {}
+
+local currentTab = "destaques"
+
+local BADGE_COLORS: { [string]: Color3 } = {
+	valor = Color3.fromRGB(60, 170, 90),
+	desconto = Color3.fromRGB(220, 80, 80),
+	entrada = Color3.fromRGB(60, 130, 220),
+	unico = Color3.fromRGB(150, 110, 230),
+}
+
+local function badgeRow(card: Instance, badges: { any }, order: number)
+	if #badges == 0 then
+		return
+	end
+	local row = Ui.frame(card, "Selos")
+	row.LayoutOrder = order
+	row.Size = UDim2.new(1, 0, 0, 22)
+	Ui.list(row, 6, true)
+	for index, badge in badges do
+		local label = Ui.label(row, ` {badge.text} `, 12, Color3.new(1, 1, 1))
+		label.Font = Enum.Font.GothamBold
+		label.AutomaticSize = Enum.AutomaticSize.X
+		label.Size = UDim2.fromOffset(0, 22)
+		label.BackgroundTransparency = 0
+		label.BackgroundColor3 = BADGE_COLORS[badge.id] or Ui.COLORS.panelAlt
+		label.LayoutOrder = index
+		Ui.corner(label, 6)
+	end
+end
+
+-- Mensagem quando o id ainda é 0 (produto/passe não criado no Creator Hub).
+local function notConfigured(actions: any, state: any, kind: string)
+	if state.isStudio == true then
+		actions.toast(
+			`{kind} com id 0 (placeholder). No Studio use "Simular". Crie no Creator Hub e coloque o id no Config.`
+		)
+	else
+		actions.toast("Esse item ainda não está à venda. Volte em breve!")
+	end
+end
 
 local function section(body: Instance, title: string, order: number)
 	local label = Ui.label(body, title, 15, Ui.COLORS.muted)
@@ -77,38 +124,145 @@ local function chargeCard(
 	end
 end
 
-local function productCard(body: Instance, product: any, order: number, state: any, actions: any)
+local function contentsText(product: any): string
+	local text = tostring(product.description or "")
+	local unit, unitName = ShopLayout.unitPrice(Config, tostring(product.id))
+	if unit ~= nil then
+		text ..= ` · {unit} Robux por {unitName}`
+	end
+	return text
+end
+
+local function productCard(
+	body: Instance,
+	product: any,
+	order: number,
+	state: any,
+	actions: any,
+	context: any
+)
 	local card = Ui.card(body, tostring(product.id), order)
 	local title = Ui.label(card, tostring(product.displayName), 15)
 	title.Font = Enum.Font.GothamBold
 	title.LayoutOrder = 1
-	Ui.paragraph(card, tostring(product.description), 13, Ui.COLORS.muted).LayoutOrder = 2
+	badgeRow(card, ShopLayout.badges(Config, product, context), 2)
+	Ui.paragraph(card, contentsText(product), 13, Ui.COLORS.muted).LayoutOrder = 3
 
-	local row = Ui.row(card, 3, 36)
-	local half = UDim2.new(0.5, -3, 1, 0)
+	local definition = Config.devProductsById[tostring(product.id)] or {}
+	local preview = false
+	local row = Ui.row(card, 5, 36)
 	local productId = tonumber(product.productId) or 0
 	local robux = tonumber(product.robuxLabel) or 0
+	local isEgg = product.category == "ovos"
+	local count = 1 + (if isEgg then 1 else 0) + (if state.isStudio == true then 1 else 0)
+	if type(definition.cosmeticIds) == "table" and #definition.cosmeticIds > 0 then
+		preview = true
+		count += 1
+	end
+	local width = UDim2.new(1 / count, -4, 1, 0)
 	if product.onceOwned == true then
-		Ui.button(row, Locale.t("shop.owned"), "disabled", half, function() end)
+		Ui.button(row, Locale.t("shop.owned"), "disabled", width, function() end)
 		return
 	end
+	local productKey = tostring(product.id)
 	Ui.button(
 		row,
 		if robux > 0 then Locale.t("shop.buy", { robux = robux }) else "Comprar (Robux)",
 		if productId > 0 then "premium" else "disabled",
+		width,
+		function()
+			if productId <= 0 then
+				notConfigured(actions, state, "Produto")
+				return
+			end
+			local extra = if isEgg then " Item aleatório: veja as Chances antes." else ""
+			actions.confirm(
+				`Comprar {tostring(product.displayName)}?`,
+				`{robux} Robux. Você recebe: {contentsText(product)}.{extra}`,
+				"Comprar",
+				function()
+					actions.requestPurchase(productKey, nil)
+				end
+			)
+		end
+	)
+	if isEgg then
+		Ui.button(row, "Chances", "normal", width, function()
+			EggPanel.showOdds((state.eggTiers or {}).premiumKey or "premium")
+			actions.openPanel("ovos")
+		end)
+	end
+	if preview then
+		local shown = false
+		local holder: Frame? = nil
+		Ui.button(row, "Prévia", "normal", width, function()
+			shown = not shown
+			if holder ~= nil then
+				holder.Visible = shown
+				return
+			end
+			local frame = Ui.frame(card, "Previa")
+			frame.LayoutOrder = 4
+			frame.Size = UDim2.new(1, 0, 0, 130)
+			local slimeId = ((Config.Tutorial or {}).choices or {})[1]
+			local visual = {
+				slimeId = if slimeId ~= nil then slimeId.slimeId else Config.Slimes[1].id,
+				auraId = "",
+				cosmetics = table.clone(definition.cosmeticIds),
+				stars = 0,
+			}
+			local viewport = SlimeVisual.portrait(frame, visual, Config, UDim2.fromOffset(130, 130))
+			viewport.BackgroundTransparency = 1
+			holder = frame
+		end)
+	end
+	if state.isStudio == true then
+		Ui.button(row, "Simular (Studio)", "normal", width, function()
+			actions.simulate(productKey)
+		end)
+	end
+end
+
+local function passCard(body: Instance, pass: any, order: number, state: any, actions: any)
+	local card = Ui.card(body, tostring(pass.id), order)
+	local title = Ui.label(card, `🎟️ {tostring(pass.displayName)}`, 15, Ui.COLORS.warn)
+	title.Font = Enum.Font.GothamBold
+	title.LayoutOrder = 1
+	badgeRow(card, { { id = "unico", text = "Permanente" } }, 2)
+	Ui.paragraph(card, tostring(pass.description), 13, Ui.COLORS.muted).LayoutOrder = 3
+	local row = Ui.row(card, 4, 36)
+	local half = UDim2.new(0.5, -3, 1, 0)
+	if pass.owned == true then
+		Ui.button(row, Locale.t("shop.owned"), "disabled", half, function() end)
+		return
+	end
+	local gamePassId = tonumber(pass.gamePassId) or 0
+	local passKey = tostring(pass.id)
+	Ui.button(
+		row,
+		Locale.t("shop.buy", { robux = pass.robuxLabel or 0 }),
+		"premium",
 		half,
 		function()
-			if productId > 0 then
-				actions.requestPurchase(tostring(product.id), nil)
-			else
-				actions.toast("Produto ainda não criado no Creator Hub (id 0).")
+			if gamePassId <= 0 and state.isStudio ~= true then
+				notConfigured(actions, state, "Passe")
+				return
 			end
+			actions.confirm(
+				`Comprar o passe {tostring(pass.displayName)}?`,
+				`{tostring(pass.robuxLabel or 0)} Robux, para sempre nesta conta. {tostring(
+					pass.description
+				)}`,
+				"Comprar",
+				function()
+					actions.buyPass(passKey, gamePassId)
+				end
+			)
 		end
 	)
 	if state.isStudio == true then
-		local productKey = tostring(product.id)
-		Ui.button(row, "Simular (Studio)", "normal", half, function()
-			actions.simulate(productKey)
+		Ui.button(row, Locale.t("shop.simulate"), "normal", half, function()
+			actions.simulatePass(passKey)
 		end)
 	end
 end
@@ -163,13 +317,7 @@ local function directCard(body: Instance, product: any, order: number, state: an
 	end
 end
 
-function ShopPanel.render(body: Instance, state: any, actions: any)
-	local order = 0
-	local function nextOrder(): number
-		order += 1
-		return order
-	end
-
+local function coinsTab(body: Instance, state: any, actions: any, nextOrder: () -> number)
 	section(body, "Cargas de Contenção", nextOrder())
 	if type(state.charges) == "table" then
 		for _, charge in state.charges do
@@ -232,40 +380,10 @@ function ShopPanel.render(body: Instance, state: any, actions: any)
 			function() end
 		)
 	end
+end
 
-	-- Rodada 6: gamepasses permanentes.
-	section(body, Locale.t("shop.passes"), nextOrder())
-	for _, pass in state.passes or {} do
-		local card = Ui.card(body, pass.id, nextOrder())
-		local title = Ui.label(card, tostring(pass.displayName), 15, Ui.COLORS.warn)
-		title.Font = Enum.Font.GothamBold
-		title.LayoutOrder = 1
-		Ui.paragraph(card, tostring(pass.description), 13, Ui.COLORS.muted).LayoutOrder = 2
-		local row = Ui.row(card, 3, 36)
-		local half = UDim2.new(0.5, -3, 1, 0)
-		if pass.owned == true then
-			Ui.button(row, Locale.t("shop.owned"), "disabled", half, function() end)
-		else
-			local gamePassId = tonumber(pass.gamePassId) or 0
-			Ui.button(
-				row,
-				Locale.t("shop.buy", { robux = pass.robuxLabel or 0 }),
-				"premium",
-				half,
-				function()
-					actions.buyPass(pass.id, gamePassId)
-				end
-			)
-			if state.isStudio == true then
-				Ui.button(row, Locale.t("shop.simulate"), "normal", half, function()
-					actions.simulatePass(pass.id)
-				end)
-			end
-		end
-	end
-
-	section(body, "Pacotes (Robux)", nextOrder())
-	local note = Ui.card(body, "Aviso", nextOrder())
+local function noticeCard(body: Instance, state: any, order: number)
+	local note = Ui.card(body, "Aviso", order)
 	local serverLuck = tonumber(state.serverLuckSeconds) or 0
 	if serverLuck > 0 then
 		Ui.paragraph(
@@ -287,9 +405,8 @@ function ShopPanel.render(body: Instance, state: any, actions: any)
 	end
 	Ui.paragraph(
 		note,
-		"Pacotes só aceleram: tudo também se consegue jogando, e a aura é só visual. "
-			.. "A sorte aumenta Épico ou melhor, mutações, drops e captura; as chances "
-			.. "mostradas nos Ovos e na luta já incluem a sorte ativa. Cosméticos ficam no Ateliê.",
+		"Tudo da loja também se consegue jogando: Robux só economiza tempo. Moedas não se compram com Robux. "
+			.. "Itens aleatórios mostram as Chances antes da compra. Aura e cosméticos são só visuais.",
 		12,
 		Ui.COLORS.muted
 	).LayoutOrder =
@@ -304,23 +421,101 @@ function ShopPanel.render(body: Instance, state: any, actions: any)
 		).LayoutOrder =
 			3
 	end
-	if type(state.products) == "table" then
-		for _, product in state.products do
-			-- Rodada 8: some o que a política da região não permite; reroll fica na
-			-- estação de Reroll e o Ovo Premium no painel Ovos (com "Chances").
-			local offers = (state.policy or {}).offers or {}
-			local allowed = type(product) == "table" and offers[product.id] ~= false
-			if allowed and product.category == "direto" then
-				directCard(body, product, nextOrder(), state, actions)
-			elseif
-				allowed
-				and product.kind ~= "cosmetico"
-				and product.category ~= "reroll"
-				and product.category ~= "ovos"
-			then
-				productCard(body, product, nextOrder(), state, actions)
+end
+
+local function tabBar(body: Instance, actions: any, order: number)
+	local bar = Ui.frame(body, "Abas")
+	bar.LayoutOrder = order
+	bar.Size = UDim2.fromScale(1, 0)
+	bar.AutomaticSize = Enum.AutomaticSize.Y
+	local grid = Instance.new("UIGridLayout")
+	grid.CellSize = UDim2.new(1 / 3, -4, 0, 30)
+	grid.CellPadding = UDim2.fromOffset(4, 4)
+	grid.SortOrder = Enum.SortOrder.LayoutOrder
+	grid.Parent = bar
+	for index, tab in (Config.Shop or {}).tabs or {} do
+		local tabId = tab.id
+		local button = Ui.button(
+			bar,
+			tab.label,
+			if currentTab == tabId then "primary" else "normal",
+			UDim2.fromOffset(100, 30),
+			function()
+				currentTab = tabId
+				actions.refreshPanel()
 			end
+		)
+		button.Name = `Aba_{tabId}`
+		button.LayoutOrder = index
+		button.TextSize = 13
+	end
+end
+
+-- Abre a loja já numa aba (ex.: "passes").
+function ShopPanel.setTab(tabId: string)
+	currentTab = tabId
+end
+
+function ShopPanel.render(body: Instance, state: any, actions: any)
+	local order = 0
+	local function nextOrder(): number
+		order += 1
+		return order
+	end
+	tabBar(body, actions, nextOrder())
+	if currentTab == "moedas" then
+		coinsTab(body, state, actions, nextOrder)
+		return
+	end
+	local tabs, entryId = ShopLayout.build(Config, state)
+	local offers = (state.policy or {}).offers or {}
+	local context = { bestValue = ShopLayout.bestValueIds(Config, offers), entryId = entryId }
+	if currentTab == "destaques" then
+		noticeCard(body, state, nextOrder())
+	end
+	if currentTab == "ovos" and (state.policy or {}).paidRandomRestricted == true then
+		Ui.paragraph(
+			body,
+			"Na sua região, itens aleatórios pagos não são vendidos. Os ovos grátis têm os mesmos slimes; "
+				.. "abaixo, a compra direta de um slime à escolha.",
+			13,
+			Ui.COLORS.muted
+		).LayoutOrder =
+			nextOrder()
+	end
+	if currentTab == "cosmeticos" then
+		local row = Ui.row(body, nextOrder(), 34)
+		Ui.button(
+			row,
+			"Abrir o Ateliê (catálogo completo, por moedas ou Robux)",
+			"normal",
+			UDim2.fromScale(1, 1),
+			function()
+				actions.openPanel("cosmeticos")
+			end
+		)
+	end
+	local list = tabs[currentTab] or {}
+	if #list == 0 then
+		Ui.paragraph(body, "Nada por aqui agora.", 14, Ui.COLORS.muted).LayoutOrder = nextOrder()
+	end
+	for _, entry in list do
+		if entry.kind == "pass" then
+			passCard(body, entry.row, nextOrder(), state, actions)
+		elseif entry.row.category == "direto" then
+			directCard(body, entry.row, nextOrder(), state, actions)
+		else
+			productCard(body, entry.row, nextOrder(), state, actions, context)
 		end
+	end
+	if currentTab == "aceleradores" then
+		Ui.paragraph(
+			body,
+			"Reroll garantido de elemento: na estação de Reroll do laboratório.",
+			12,
+			Ui.COLORS.muted
+		).LayoutOrder =
+			nextOrder()
 	end
 end
 

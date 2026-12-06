@@ -51,6 +51,7 @@ local config = Index.build({
 	Policy = require("../src/shared/Config/Policy"),
 	Engagement = require("../src/shared/Config/Engagement"),
 	LabUpgrades = require("../src/shared/Config/LabUpgrades"),
+	Shop = require("../src/shared/Config/Shop"),
 })
 -- Rodada 9 (auditoria S6): os códigos moram no servidor; o servidor (e os testes)
 -- copiam a lista para a config.

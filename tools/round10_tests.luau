@@ -9,6 +9,7 @@ local CaptureFxRules = require("../src/shared/CaptureFxRules")
 local RarityStyle = require("../src/shared/RarityStyle")
 local Compliance = require("../src/shared/Compliance")
 local Receipts = require("../src/shared/Receipts")
+local ShopLayout = require("../src/shared/ShopLayout")
 
 return function(test, eq, close, config)
 	local function withPasses(list: { string }): any
@@ -522,4 +523,155 @@ return function(test, eq, close, config)
 		local text = Receipts.describe(product, config.chargesById, config.cosmeticsById)
 		assert(string.find(text, "+5 espaços", 1, true), "descrição cita os espaços")
 	end)
+	local function snapshotRows(): any
+		local rows = {}
+		for _, product in config.DevProducts do
+			if product.catalog ~= true then
+				table.insert(rows, {
+					id = product.id,
+					category = product.category or "",
+					kind = if type(product.cosmeticIds) == "table"
+							and #product.cosmeticIds > 0
+						then "cosmetico"
+						else "geral",
+					robuxLabel = product.robuxLabel or 0,
+					onceOwned = false,
+				})
+			end
+		end
+		local passes = {}
+		for _, pass in config.Monetization.gamePasses do
+			table.insert(passes, { id = pass.id, robuxLabel = pass.robuxLabel, owned = false })
+		end
+		return { products = rows, passes = passes, policy = { offers = {} } }
+	end
+
+	test(
+		"r10 loja: abas Destaques/Ovos/Passes/Cosméticos/Aceleradores/moedas e todo produto em alguma",
+		function()
+			local ids = {}
+			for _, tab in config.Shop.tabs do
+				table.insert(ids, tab.id)
+			end
+			eq(
+				table.concat(ids, ","),
+				"destaques,ovos,passes,cosmeticos,aceleradores,moedas",
+				"ordem"
+			)
+			local state = snapshotRows()
+			local tabs = ShopLayout.build(config, state)
+			local seen = {}
+			for _, list in tabs do
+				for _, entry in list do
+					seen[entry.row.id] = true
+				end
+			end
+			for _, row in state.products do
+				assert(seen[row.id], `{row.id} sem aba`)
+			end
+			eq(ShopLayout.tabOf(config, config.devProductsById.ovo_premium_3), "ovos", "ovo")
+			eq(
+				ShopLayout.tabOf(config, config.devProductsById.cosm_coroa_dourada),
+				"cosmeticos",
+				"cosmético"
+			)
+			eq(
+				ShopLayout.tabOf(config, config.devProductsById.fusao_robux_g),
+				"aceleradores",
+				"fusão"
+			)
+			eq(
+				ShopLayout.tabOf(config, config.devProductsById.pacote_inicial_direto),
+				"destaques",
+				"oferta"
+			)
+			-- Linha do snapshot marca "cosmetico" quem entrega cosmético; a oferta vence.
+			eq(
+				ShopLayout.tabOf(
+					config,
+					{ id = "pacote_inicial_direto", category = "oferta", kind = "cosmetico" }
+				),
+				"destaques",
+				"oferta com cosmético fica nos Destaques"
+			)
+			eq(#tabs.passes, #config.Monetization.gamePasses, "passes")
+		end
+	)
+
+	test("r10 loja: entrada barata (25–49 R$) nos Destaques e Melhor valor calculado", function()
+		local tabs, entryId = ShopLayout.build(config, snapshotRows())
+		assert(entryId ~= nil, "tem produto de entrada")
+		local robux = config.devProductsById[entryId].robuxLabel
+		assert(robux >= 25 and robux <= 49, `entrada {robux}`)
+		local best = ShopLayout.bestValueIds(config, nil)
+		eq(best.ovo_premium_10, true, "10 ovos é o melhor valor")
+		eq(best.ovo_premium_1, nil, "1 ovo não")
+		-- Preço por ovo cai com a quantidade.
+		local p1 = config.devProductsById.ovo_premium_1.robuxLabel
+		local p3 = config.devProductsById.ovo_premium_3.robuxLabel / 3
+		local p10 = config.devProductsById.ovo_premium_10.robuxLabel / 10
+		assert(p1 > p3 and p3 > p10, "desconto por volume")
+		local unit, unitName = ShopLayout.unitPrice(config, "ovo_premium_10")
+		eq(unit, math.floor(p10 * 10 + 0.5) / 10, "preço por ovo")
+		eq(unitName, "ovo", "unidade")
+		eq(ShopLayout.unitPrice(config, "treino_turbo"), nil, "fora de grupo")
+		-- Região restrita: sem ovo nenhum, sem selo.
+		local none = ShopLayout.bestValueIds(
+			config,
+			{ ovo_premium_1 = false, ovo_premium_3 = false, ovo_premium_10 = false }
+		)
+		eq(next(none), nil, "sem selo onde não vende")
+		assert(#tabs.destaques >= 4, "destaques cheios")
+	end)
+
+	test("r10 loja: pacotes iniciais valem bem mais que o preço (desconto real)", function()
+		for _, id in { "pacote_inicial", "pacote_inicial_direto" } do
+			local product = config.devProductsById[id]
+			local cut = ShopLayout.discount(config, product)
+			if cut < 0.3 then
+				error(
+					`{id}: desconto {cut} (valor {ShopLayout.bundleValue(config, product)} R$, preço {product.robuxLabel})`
+				)
+			end
+			local badges = ShopLayout.badges(config, product, {})
+			local texts = {}
+			for _, badge in badges do
+				table.insert(texts, badge.text)
+			end
+			assert(table.find(texts, "1x por conta"), id .. " oferta única")
+		end
+		-- Produto simples não ganha selo de desconto.
+		eq(ShopLayout.discount(config, config.devProductsById.treino_turbo), 0, "avulso")
+		-- Pacote Realeza: 3 cosméticos por menos que a soma.
+		local realeza = config.devProductsById.pacote_realeza
+		assert(ShopLayout.discount(config, realeza) > 0, "realeza com desconto")
+	end)
+
+	test(
+		"r10 loja: preços coerentes (pacote maior nunca custa mais por unidade; nada vende moedas)",
+		function()
+			local super = ShopLayout.chargeUnitPrice(config, "carga_super")
+			local mestra = ShopLayout.chargeUnitPrice(config, "carga_mestra")
+			assert(super ~= nil and mestra ~= nil and mestra > super, "Mestra vale mais que Super")
+			local last = 0
+			for _, id in
+				{
+					"fusao_robux_p",
+					"fusao_robux_m",
+					"fusao_robux_g",
+					"fusao_robux_xg",
+					"fusao_robux_xxg",
+				}
+			do
+				local robux = config.devProductsById[id].robuxLabel
+				assert(robux > last, `{id} sobe de preço`)
+				last = robux
+			end
+			for _, product in config.DevProducts do
+				assert((product.coins or 0) == 0, `{product.id} não pode dar moedas`)
+				assert((product.robuxLabel or 0) > 0, `{product.id} sem preço`)
+			end
+			eq(config.Policy.sellsCoinsForRobux, false, "sem moedas por Robux")
+		end
+	)
 end
