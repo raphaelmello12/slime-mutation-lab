@@ -80,6 +80,7 @@ function Index.build(parts: {
 	LabUpgrades: any?,
 	Shop: any?,
 	Storage: any?,
+	Economy: any?,
 }): any
 	-- Os quatro últimos são opcionais para os testes montarem configs parciais.
 	local hunting = parts.Hunting or { biomes = {} }
@@ -166,6 +167,8 @@ function Index.build(parts: {
 		Shop = parts.Shop,
 		-- Rodada 12: espaço (vagas por nível, Depósito).
 		Storage = parts.Storage or {},
+		-- Rodada 13: moedas por nível e mercado de cargas.
+		Economy = parts.Economy or {},
 		Mutants = mutants,
 		EventSlimes = eventSlimes,
 		Seasonal = seasonal,

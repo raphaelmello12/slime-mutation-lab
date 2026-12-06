@@ -80,7 +80,10 @@ local Engagement = {
 		-- Com a farm ligada (jogador parado) os frascos da prateleira rendem só esta
 		-- fração. Sem isso, parado rendia quase o mesmo que caçar (os frascos são a
 		-- maior fonte do jogo). Offline continua 10% (Config/Flasks).
-		flaskFactor = 0.25,
+		-- Rodada 13: 0,25 → 0,12. A hora AFK rendia 22–34% da hora ativa e o
+		-- jogador AFK ganhava 3–4× mais por dia do que conseguia gastar; agora fica
+		-- em 16–22% (tools/simulate_economy, perfil afk).
+		flaskFactor = 0.12,
 	},
 }
 

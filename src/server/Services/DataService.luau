@@ -81,6 +81,8 @@ local TEMPLATE = {
 	levelSlots = 0,
 	hintsSeen = {},
 	gunUpgrades = {},
+	-- Rodada 13: última vez que pegou as cargas grátis de emergência (os.time).
+	rescueChargesAt = 0,
 }
 
 local DataService = {}

@@ -57,4 +57,6 @@ return Index.build({
 	Shop = require(script.Shop),
 	-- Rodada 12.
 	Storage = require(script.Storage),
+	-- Rodada 13: moedas por nível e mercado de cargas.
+	Economy = require(script.Economy),
 })

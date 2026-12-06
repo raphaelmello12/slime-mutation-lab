@@ -39,6 +39,7 @@ local GunRules = require(Shared:WaitForChild("GunRules")) :: any
 local ZoneGate = require(Shared:WaitForChild("ZoneGate")) :: any
 local Hints = require(Shared:WaitForChild("Hints")) :: any
 local WildRare = require(Shared:WaitForChild("WildRare")) :: any
+local ChargeShop = require(Shared:WaitForChild("ChargeShop")) :: any
 
 local Snapshot = {}
 
@@ -365,7 +366,9 @@ function Snapshot.depot(data: any, config: any, now: number): { any }
 			locked = slime.locked == true,
 			inDepot = true,
 			visual = CosmeticRules.visual(slime, data, config),
-			sellPrice = if definition ~= nil then SellRules.price(config, slime) else 0,
+			sellPrice = if definition ~= nil
+				then SellRules.price(config, slime, PlayerLevel.of(data, config))
+				else 0,
 			sellWarn = definition ~= nil and SellRules.needsWarning(config, slime),
 			sellDeny = SellRules.slimeDeny(data, slime, now, nil) or "",
 		})
@@ -962,7 +965,9 @@ function Snapshot.build(data: any, config: any, luck: number, _pending: any, ext
 			favorite = slime.favorite == true,
 			locked = slime.locked == true,
 			ivAverage = Potential.average(Potential.of(slime)),
-			sellPrice = if definition ~= nil then SellRules.price(config, slime) else 0,
+			sellPrice = if definition ~= nil
+				then SellRules.price(config, slime, PlayerLevel.of(data, config))
+				else 0,
 			sellWarn = definition ~= nil and SellRules.needsWarning(config, slime),
 			sellDeny = SellRules.slimeDeny(data, slime, now, fighterUids) or "",
 			rerollDeny = if rerollable
@@ -1071,8 +1076,33 @@ function Snapshot.build(data: any, config: any, luck: number, _pending: any, ext
 			requiredLevel = PlayerLevel.chargeLevel(config, charge.id),
 			-- Rodada 10: regras da carga especial à vista no cartão.
 			ivFloor = Potential.chargeFloor(config, charge.id),
+			-- Rodada 13: mercado com moedas. `coinBase` = carga comum de moedas
+			-- (Básica/Boa); Super/Mestra são premium (Robux, chefes, missões), mas
+			-- também saem por moedas a partir do nível delas.
+			coinBase = charge.premium ~= true and (charge.softCost or 0) > 0,
+			isPremium = charge.premium == true,
+			bundles = (function()
+				local list = {}
+				for _, amount in ChargeShop.amounts(config) do
+					local price = ChargeShop.price(config, charge.id, amount)
+					if price ~= nil then
+						table.insert(list, { amount = amount, price = price })
+					end
+				end
+				return list
+			end)(),
 		})
 	end
+	-- Rodada 13: cargas grátis de emergência (0 cargas e sem moedas).
+	local rescueDenial, rescueLeft = ChargeShop.rescueDeny(data, config, os.time())
+	local rescueRules = ((config.Economy or {}).chargeShop or {}).rescue or {}
+	local chargeShop = {
+		lowAt = ((config.Economy or {}).chargeShop or {}).lowAt or 0,
+		rescueReady = rescueDenial == nil,
+		rescueCooldown = if rescueDenial == "cooldown" then rescueLeft else 0,
+		rescueAmount = rescueRules.amount or 0,
+		totalCharges = ChargeShop.totalCharges(data),
+	}
 
 	local products = {}
 	for _, product in config.DevProducts do
@@ -1166,6 +1196,7 @@ function Snapshot.build(data: any, config: any, luck: number, _pending: any, ext
 			then Shelf.upgradeCost(shelfSlots, config.Showcase)
 			else 0,
 		charges = charges,
+		chargeShop = chargeShop,
 		products = products,
 		items = items,
 		tutorial = Snapshot.tutorial(data, config),

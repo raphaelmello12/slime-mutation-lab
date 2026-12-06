@@ -23,6 +23,8 @@ end
 
 local Potential = loadSibling("Potential")
 local Storage = loadSibling("Storage")
+local PlayerLevel = loadSibling("PlayerLevel")
+local CoinRewards = loadSibling("CoinRewards")
 
 local SellRules = {}
 
@@ -31,7 +33,9 @@ local function stars(slime: any): number
 end
 
 -- Preço de venda (moedas inteiras).
-function SellRules.price(config: any, slime: any): number
+-- Rodada 13: `playerLevel` (opcional, padrão 1) multiplica o preço:
+-- Config/Economy.sellLevel (+1% por nível, até ×1,5).
+function SellRules.price(config: any, slime: any, playerLevel: number?): number
 	local rules = config.Selling
 	local def = config.slimesById[slime.slimeId]
 	if def == nil then
@@ -50,6 +54,7 @@ function SellRules.price(config: any, slime: any): number
 	if type(slime.mutations) == "table" and #slime.mutations > 0 then
 		value *= rules.mutationMult
 	end
+	value *= CoinRewards.sellLevelMult(config, playerLevel)
 	return math.floor(value)
 end
 
@@ -199,6 +204,7 @@ function SellRules.quote(data: any, config: any, uids: any, now: number, fighter
 		byUid[slime.uid] = slime
 	end
 	local fromLab = 0
+	local level = PlayerLevel.of(data, config)
 	local seen: { [string]: boolean } = {}
 	local total, warn = 0, false
 	for _, uid in uids do
@@ -211,7 +217,7 @@ function SellRules.quote(data: any, config: any, uids: any, now: number, fighter
 		if denial ~= nil then
 			return { denial = denial, uid = uid }
 		end
-		total += SellRules.price(config, slime)
+		total += SellRules.price(config, slime, level)
 		warn = warn or SellRules.needsWarning(config, slime)
 		if inLab[uid] then
 			fromLab += 1

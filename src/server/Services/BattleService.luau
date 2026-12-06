@@ -41,6 +41,8 @@ local Passes = require(Shared:WaitForChild("Passes")) :: any
 local PlayerLevel = require(Shared:WaitForChild("PlayerLevel")) :: any
 local Storage = require(Shared:WaitForChild("Storage")) :: any
 local GunRules = require(Shared:WaitForChild("GunRules")) :: any
+local CoinRewards = require(Shared:WaitForChild("CoinRewards")) :: any
+local ChargeShop = require(Shared:WaitForChild("ChargeShop")) :: any
 
 -- Gerador para o sorteio de IV (servidor).
 local ivRandom = Random.new()
@@ -122,11 +124,19 @@ local function addCharge(data: any, chargeId: string, amount: number)
 	data.charges[chargeId] = chargeCount(data, chargeId) + amount
 end
 
-local function applyDrop(player: Player, data: any, entry: any): string
+-- Rodada 13: moedas do drop escalam com o nível do selvagem (bônus de vitória)
+-- e com a zona do chefe. `scale(amount)` vem de rollDrop.
+local function applyDrop(
+	player: Player,
+	data: any,
+	entry: any,
+	scale: ((number) -> number)?
+): string
 	local amount = if type(entry.amount) == "number" then entry.amount else 1
 	if entry.kind == "currency" then
-		local got = Economy.earn(player, data, amount, "drop_luta", true)
-		return `Drop: {got} moedas.`
+		local scaled = if scale ~= nil then scale(amount) else amount
+		local got = Economy.earn(player, data, scaled, "drop_luta", true)
+		return `Drop: +{got} moedas.`
 	end
 	if entry.kind == "charge" or entry.kind == "capsule" then
 		addCharge(data, entry.chargeId or entry.capsuleId, amount)
@@ -196,7 +206,12 @@ end
 -- o drop e fugir das lutas ruins.
 local dropRandom = Random.new()
 
-local function rollDrop(player: Player, data: any, encounter: any): string
+local function rollDrop(
+	player: Player,
+	data: any,
+	encounter: any,
+	scale: ((number) -> number)?
+): string
 	if data.dropPity == nil then
 		data.dropPity = {}
 	end
@@ -206,7 +221,7 @@ local function rollDrop(player: Player, data: any, encounter: any): string
 	local dropEntry, nextPity =
 		Drops.roll(encounter.drops, Luck.multiplier(player), dropRng, data.dropPity, true)
 	data.dropPity = nextPity
-	return if dropEntry ~= nil then applyDrop(player, data, dropEntry) else ""
+	return if dropEntry ~= nil then applyDrop(player, data, dropEntry, scale) else ""
 end
 
 local function activeData(player: Player): any?
@@ -226,6 +241,15 @@ local function pityOf(data: any, rarityId: string): number
 		return data.capturePity[rarityId]
 	end
 	return 0
+end
+
+-- Rodada 13: nível do selvagem (zona + raridade; Config/Economy.wildLevel).
+local function wildLevelOf(session: Session): number
+	return CoinRewards.wildLevel(
+		Config,
+		CoinRewards.zoneOf(Config, session.encounter.zoneId),
+		session.rarityId
+	)
 end
 
 -- Onde o inimigo está no mundo (para os efeitos dos golpes no cliente).
@@ -274,6 +298,8 @@ local function battlePayload(player: Player, session: Session, note: string?): a
 				else "",
 			superRare = session.superRare,
 			hpFraction = enemyHp,
+			-- Rodada 13: nível do selvagem (mais alto = mais moedas).
+			level = if session.kind == "wild" then wildLevelOf(session) else 0,
 		},
 		stunnedLeft = if stunned then math.max(0, session.stunnedUntil - os.clock()) else 0,
 		throwsLeft = session.throwsLeft,
@@ -383,6 +409,35 @@ function BattleService.setTrainerHandler(handler: (Player, any) -> string)
 	trainerHandler = handler
 end
 
+-- Rodada 13: nunca travado. Sem nenhuma carga e sem moedas para uma Básica,
+-- ganha Básicas grátis (com espera entre um pedido e outro).
+local function rescueCharges(player: Player, silent: boolean?): boolean
+	local data = activeData(player)
+	if data == nil then
+		return false
+	end
+	local now = os.time()
+	local denial, left = ChargeShop.rescueDeny(data, Config, now)
+	if denial ~= nil then
+		if silent ~= true then
+			local text = if denial == "cooldown"
+				then `Cargas grátis de novo em {left} s. Enquanto isso: venda um slime no Comprador ou faça uma missão.`
+				elseif denial == "has_coins" then "Você tem moedas para comprar cargas Básicas."
+				else "Você ainda tem cargas."
+			Remotes.push(player, text)
+		end
+		return false
+	end
+	local amount = ChargeShop.rescue(data, Config, now)
+	local note = `Sem cargas e sem moedas: você ganhou {amount} Cargas Básicas grátis!`
+	local session = sessions[player]
+	if session ~= nil and not session.ended then
+		pushBattle(player, session, note)
+	end
+	Remotes.push(player, note)
+	return true
+end
+
 local function onWin(player: Player, session: Session)
 	local data = activeData(player)
 	if data == nil then
@@ -401,7 +456,25 @@ local function onWin(player: Player, session: Session)
 		Remotes.push(player, note)
 		return
 	end
-	local dropNote = rollDrop(player, data, session.encounter)
+	-- Rodada 13: moedas escalam com o nível do selvagem / a zona do chefe.
+	local zone = CoinRewards.zoneOf(Config, session.encounter.zoneId)
+	local wildLevel = wildLevelOf(session)
+	local dropNote = rollDrop(player, data, session.encounter, function(amount: number): number
+		if session.kind == "boss" then
+			return CoinRewards.boss(Config, amount, zone)
+		end
+		return CoinRewards.wildBonus(Config, wildLevel)
+	end)
+	if session.kind == "wild" then
+		local got = Economy.earn(
+			player,
+			data,
+			CoinRewards.wildWin(Config, wildLevel),
+			"vitoria_selvagem",
+			true
+		)
+		dropNote = `+{got} moedas (Nv {wildLevel}). {dropNote}`
+	end
 	Progress.record(
 		player,
 		"battle_win",
@@ -438,6 +511,8 @@ local function onWin(player: Player, session: Session)
 		player,
 		`Vitória! {definition.displayName} está atordoado: segure o clique nele com a pistola para aspirar. {dropNote}`
 	)
+	-- Rodada 13: sem carga nenhuma e sem moedas → Básicas grátis na hora (com espera).
+	rescueCharges(player, true)
 	pushBattle(player, session)
 end
 
@@ -469,7 +544,26 @@ local function runSession(player: Player, session: Session)
 				local name = if session.kind == "boss" or session.kind == "trainer"
 					then session.encounter.displayName
 					else Config.slimesById[session.slimeId].displayName
-				finishLost(player, session, `Seu time perdeu para {name}. Treine e volte!`)
+				-- Rodada 13: derrota contra selvagem paga um consolo (fugir não paga).
+				local consolation = ""
+				local data = activeData(player)
+				if session.kind == "wild" and data ~= nil then
+					local got = Economy.earn(
+						player,
+						data,
+						CoinRewards.wildLoss(Config, wildLevelOf(session)),
+						"derrota_selvagem",
+						true
+					)
+					if got > 0 then
+						consolation = ` Consolo: +{got} moedas.`
+					end
+				end
+				finishLost(
+					player,
+					session,
+					`Seu time perdeu para {name}. Treine e volte!{consolation}`
+				)
 				return
 			else
 				pushBattle(player, session)
@@ -784,7 +878,7 @@ local ASPIRE_DENIAL: { [string]: string } = {
 	not_stunned = "Primeiro vença a luta: aspire quando ele cair atordoado.",
 	woke = "Ele acordou! Tarde demais para aspirar.",
 	far = "Longe demais para aspirar: chegue mais perto.",
-	no_charge = "Você não tem essa carga. Escolha outra (teclas 1-4) ou compre na Loja.",
+	no_charge = "Você não tem essa carga. Escolha outra (teclas 1-4) ou compre com moedas: menu 💰 Cargas ou Vendedor de Cargas.",
 	bad_charge = "Carga desconhecida. Escolha outra (teclas 1-4).",
 	no_throws = "Sem arremessos nesta luta.",
 }
@@ -992,36 +1086,65 @@ local function finishCapture(player: Player, sessionId: any)
 	end
 end
 
-local function buyCharge(player: Player, chargeId: any)
+-- Rodada 13: mercado de cargas com moedas (x1, x10, x50 com desconto;
+-- shared/ChargeShop). `amount` ausente = 1 (cliente antigo).
+local function buyCharge(player: Player, chargeId: any, amount: any)
 	if not shopLimiter:allow(player, os.clock()) then
 		Remotes.push(player, "Calma! Espere um instante.")
-		return
-	end
-	if type(chargeId) ~= "string" then
 		return
 	end
 	local data = activeData(player)
 	if data == nil then
 		return
 	end
-	local charge = Config.chargesById[chargeId]
-	if charge == nil or charge.softCost <= 0 then
-		Remotes.push(player, "Essa carga não se compra com moedas.")
+	local quantity = if amount == nil then 1 else amount
+	local chargeLevel = if type(chargeId) == "string"
+		then PlayerLevel.chargeLevel(Config, chargeId)
+		else 1
+	local denial = ChargeShop.buyDeny(
+		data,
+		Config,
+		chargeId,
+		quantity,
+		PlayerLevel.of(data, Config),
+		chargeLevel
+	)
+	local charge = if type(chargeId) == "string" then Config.chargesById[chargeId] else nil
+	if denial == "bad_charge" or denial == "bad_amount" then
+		return
+	elseif denial == "not_coins" then
+		Remotes.push(player, "Essa carga é premium: vem em pacotes Robux, chefes e missões.")
+		return
+	elseif denial == "level" then
+		Remotes.push(
+			player,
+			`{charge.displayName} se compra com moedas a partir do nível {chargeLevel}.`
+		)
+		return
+	elseif denial == "coins" then
+		local price = ChargeShop.price(Config, chargeId, quantity) or 0
+		Remotes.push(
+			player,
+			`Moedas insuficientes: {quantity}x {charge.displayName} custa {price} (você tem {math.floor(
+				data.coins
+			)}).`
+		)
+		return
+	elseif denial ~= nil then
 		return
 	end
-	local chargeLevel = PlayerLevel.chargeLevel(Config, chargeId)
-	if PlayerLevel.of(data, Config) < chargeLevel then
-		Remotes.push(player, `{charge.displayName} libera no nível {chargeLevel}.`)
-		return
+	local price = ChargeShop.buy(data, Config, chargeId, quantity)
+	Economy.spent(player, data, price, chargeId, "Shop")
+	local note =
+		`Comprou {quantity}x {charge.displayName} por {price} moedas. Agora você tem {chargeCount(
+			data,
+			chargeId
+		)}.`
+	local session = sessions[player]
+	if session ~= nil and not session.ended then
+		pushBattle(player, session, note)
 	end
-	if data.coins < charge.softCost then
-		Remotes.push(player, "Moedas insuficientes.")
-		return
-	end
-	data.coins -= charge.softCost
-	Economy.spent(player, data, charge.softCost, chargeId, "Shop")
-	addCharge(data, chargeId, 1)
-	Remotes.push(player, `Carga carregada: {charge.displayName}.`)
+	Remotes.push(player, note)
 end
 
 -- Desiste da luta (botão "Fugir").
@@ -1099,9 +1222,16 @@ function BattleService.start()
 				finishCapture(player, a)
 			end
 		end)
-	Remotes.event("BuyCharge").OnServerEvent:Connect(function(player: Player, chargeId: any)
-		buyCharge(player, chargeId)
-	end)
+	Remotes.event("BuyCharge").OnServerEvent
+		:Connect(function(player: Player, chargeId: any, amount: any)
+			if chargeId == "gratis" then
+				if shopLimiter:allow(player, os.clock()) then
+					rescueCharges(player, false)
+				end
+				return
+			end
+			buyCharge(player, chargeId, amount)
+		end)
 	Remotes.event("FleeBattle").OnServerEvent:Connect(function(player: Player)
 		flee(player)
 	end)

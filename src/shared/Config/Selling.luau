@@ -10,18 +10,23 @@
 -- moedas, custo de mutação e de fusão). Alvo: ~30–50% desse custo. Vender serve
 -- para limpar o armazém, não para farmar moedas (tools/round8_tests confere).
 --
--- Custo de referência de 1 cópia 0★ capturada com Carga Básica (20 moedas) e o
--- selvagem derrotado: Comum 20/8% = 250 · Incomum 400 · Raro 667 · Épico 1.333 ·
--- Lendário (super raro) 6.349 · Mítico (super raro) 14.815.
+-- Rodada 13: a Carga Básica ficou mais barata (15; 12 no pacote x50) e o preço
+-- passou a subir com o NÍVEL DO JOGADOR (+1% por nível, até ×1,5 no nv 51;
+-- Config/Economy.sellLevel). Base = ~36% do custo com a carga avulsa.
+-- Custo de referência de 1 cópia 0★ com a Básica no pacote x50 (12 moedas):
+-- Comum 12/8% = 150 · Incomum 240 · Raro 400 · Épico 800 · Lendário (super
+-- raro) 3.810 · Mítico (super raro) 8.889. Regra (tools/round8 e round13): o
+-- preço máximo (IV 100, ×1,5 de nível) fica abaixo de 85% desse custo e o típico
+-- (IV 45, nível 1) acima de 25% do custo com a carga avulsa.
 
 local Selling = {
 	baseByRarity = {
-		Comum = 90,
-		Incomum = 150,
-		Raro = 240,
-		Epico = 480,
-		Lendario = 2300,
-		Mitico = 5500,
+		Comum = 65,
+		Incomum = 105,
+		Raro = 175,
+		Epico = 350,
+		Lendario = 1700,
+		Mitico = 4000,
 	},
 	-- Cada estrela dobra as cópias gastas; o preço acompanha (2^estrelas).
 	starBase = 2,
