@@ -56,6 +56,7 @@ local ZoneLocks = require(script.Parent:WaitForChild("ZoneLocks")) :: any
 local FullStorage = require(script.Parent:WaitForChild("FullStorage")) :: any
 local Locale = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Locale")) :: any
 local UiScale = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("UiScale")) :: any
+local HudLayoutClient = require(script.Parent:WaitForChild("HudLayoutClient")) :: any
 
 local Hud = {}
 
@@ -135,23 +136,13 @@ function Hud.mount(remotes: any)
 	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	gui.Parent = playerGui
 
-	-- Responsivo: escala pela altura da tela (celular deitado ~0,85; TV/console ~1,25).
+	-- Responsivo: escala e posições vêm de shared/HudLayout, pelo tamanho REAL da
+	-- área da interface (sem topbar e sem notch), aplicadas por HudLayoutClient
+	-- (Rodada 17). Antes a escala usava o ViewportSize inteiro.
 	local touchOnly = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
 	local scale = Instance.new("UIScale")
+	scale.Scale = UiScale.compute(1280, 760, UiScale.DESKTOP_MIN)
 	scale.Parent = gui
-	local function rescale()
-		local camera = Workspace.CurrentCamera
-		local viewport = if camera ~= nil then camera.ViewportSize else Vector2.new(1280, 760)
-		-- Toque: mínimo maior para os botões ficarem com ~40 px de altura.
-		local minimum = if touchOnly then UiScale.TOUCH_MIN else UiScale.DESKTOP_MIN
-		scale.Scale = UiScale.compute(viewport.X, viewport.Y, minimum)
-	end
-	rescale()
-	if Workspace.CurrentCamera ~= nil then
-		(Workspace.CurrentCamera :: Camera)
-			:GetPropertyChangedSignal("ViewportSize")
-			:Connect(rescale)
-	end
 	local touch = touchOnly
 
 	-- Topo: status.
@@ -307,6 +298,7 @@ function Hud.mount(remotes: any)
 		if key == nil or state == nil then
 			lastRenderedPanel = nil
 			panel.Visible = false
+			HudLayoutClient.setPanelOpen(false)
 			Sprint.setHidden(false)
 			PistolClient.setHidden(false)
 			return
@@ -318,6 +310,7 @@ function Hud.mount(remotes: any)
 		end
 		lastRenderedPanel = key
 		panel.Visible = true
+		HudLayoutClient.setPanelOpen(true)
 		Sprint.setHidden(true)
 		PistolClient.setHidden(true)
 		panelTitle.Text = Locale.t(entry.title)
@@ -1010,6 +1003,9 @@ function Hud.mount(remotes: any)
 			else "👥 Convidar"
 	end
 	player:GetAttributeChangedSignal("AmigosNoServidor"):Connect(relabelInvite)
+	-- Rodada 17: posições de tudo pelo tamanho da tela (celular em pé/deitado,
+	-- notch, tablet, PC), luta × painel × pistola sem sobreposição.
+	HudLayoutClient.mount(gui, scale, touch)
 	if remotes.anuncio ~= nil then
 		remotes.anuncio.OnClientEvent:Connect(AnnounceUi.show)
 	end

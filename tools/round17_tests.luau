@@ -320,4 +320,189 @@ return function(test, eq, _close, config)
 		-- Capacidade no nv 40 com o Armazém no máximo: 25 + 40 + 50 = 115 (igual ao teto antigo).
 		eq(25 + Storage.levelSlots(config, 40) + 10 * 5, 115, "teto final igual")
 	end)
+
+	-- Itens 2 e 3: layout responsivo (shared/HudLayout) ----------------------------
+	local HudLayout = require("../src/shared/HudLayout")
+	-- Aparelhos do Device Simulator (Studio, dezembro de 2026), em px lógicos.
+	local PHONES = {
+		{ "Galaxy A06", 800, 360 },
+		{ "Galaxy A16", 780, 360 },
+		{ "Galaxy S22 Ultra", 772, 360 },
+		{ "iPhone 7", 667, 375 },
+		{ "iPhone 6 Plus", 736, 414 },
+		{ "iPhone 13/14", 844, 390 },
+		{ "iPhone 16", 852, 393 },
+		{ "iPhone 17 Pro", 874, 402 },
+		{ "iPhone XR/11", 896, 414 },
+		{ "iPhone 13 Pro Max", 926, 428 },
+		{ "iPhone 16 Pro Max", 956, 440 },
+	}
+	local TABLETS = {
+		{ "iPad 6", 1024, 768 },
+		{ "Redmi Pad SE / Tab A8", 960, 600 },
+		{ "iPad 10 / Air 5", 1180, 820 },
+		{ "iPad Pro 11", 1210, 834 },
+		{ "Galaxy Tab S11", 1280, 800 },
+		{ "Galaxy Tab A9", 1340, 800 },
+		{ "iPad Pro 13", 1376, 1032 },
+	}
+	local DESKTOPS = {
+		{ "VGA", 640, 480 },
+		{ "Janela 1000x600", 1000, 600 },
+		{ "HD 720", 1280, 720 },
+		{ "Windows médio", 1366, 768 },
+		{ "MacBook", 1440, 900 },
+		{ "HD 1080", 1920, 1080 },
+	}
+	local TOPBAR = 58
+	-- Área da interface: sem o topbar; "notch" = área segura do iPhone (laterais
+	-- 47 px deitado; em cima/embaixo em pé).
+	local function areas(w: number, h: number, portrait: boolean): { { number } }
+		if portrait then
+			return { { h, w - TOPBAR }, { h, w - TOPBAR - 47 - 34 } }
+		end
+		return { { w, h - TOPBAR }, { w - 94, h - TOPBAR - 21 } }
+	end
+	local SITUATIONS = {
+		{
+			name = "explorando",
+			battle = false,
+			panel = false,
+			visible = { pistol = true, gunButton = true },
+		},
+		{
+			name = "luta",
+			battle = true,
+			panel = false,
+			visible = { pistol = true, gunButton = true, aspire = true, battle = true },
+		},
+		{
+			name = "luta + painel",
+			battle = true,
+			panel = true,
+			visible = { battle = true, panel = true },
+		},
+		{ name = "painel", battle = false, panel = true, visible = { panel = true } },
+	}
+
+	local function check(
+		label: string,
+		width: number,
+		height: number,
+		touch: boolean,
+		problems: { string }
+	)
+		for _, situation in SITUATIONS do
+			local layout = HudLayout.compute({
+				width = width,
+				height = height,
+				touch = touch,
+				battle = situation.battle,
+				panel = situation.panel,
+			})
+			local visible = table.clone(situation.visible)
+			if not touch then
+				visible.aspire = nil
+			end
+			for _, problem in HudLayout.problems(layout, visible) do
+				table.insert(
+					problems,
+					`{label} {math.floor(width)}x{math.floor(height)} [{situation.name}]: {problem}`
+				)
+			end
+			if situation.battle then
+				-- A luta precisa caber legível: largura >= 300 e escala >= 0,6.
+				if layout.battle.w < 300 then
+					table.insert(
+						problems,
+						`{label} [{situation.name}]: luta estreita ({math.floor(layout.battle.w)})`
+					)
+				end
+				if layout.battleFit * layout.scale < 0.45 then
+					table.insert(problems, `{label} [{situation.name}]: luta pequena demais`)
+				end
+			end
+			-- Grade do Menu (toque) dentro da tela (no Studio ela passava da borda em pé).
+			if touch and layout.menuGrid.x + layout.menuGrid.w > layout.W + 0.5 then
+				table.insert(problems, `{label} [{situation.name}]: grade do menu fora da tela`)
+			end
+			-- Toque: botões com pelo menos ~34 px na tela.
+			if touch and layout.scale * HudLayout.GUN_BUTTON.h < 34 then
+				table.insert(
+					problems,
+					`{label} [{situation.name}]: botão pequeno ({layout.scale})`
+				)
+			end
+		end
+	end
+
+	test(
+		"r17 layout: celulares e tablets (em pé e deitado, com e sem notch) sem sobreposição",
+		function()
+			local problems: { string } = {}
+			for _, list in { PHONES, TABLETS } do
+				for _, device in list do
+					for _, portrait in { false, true } do
+						for _, area in areas(device[2], device[3], portrait) do
+							check(
+								device[1] .. (if portrait then " em pé" else " deitado"),
+								area[1],
+								area[2],
+								true,
+								problems
+							)
+						end
+					end
+				end
+			end
+			if #problems > 0 then
+				error(
+					`{#problems} problemas:\n`
+						.. table.concat(problems, "\n", 1, math.min(#problems, 40))
+				)
+			end
+		end
+	)
+
+	test(
+		"r17 layout: PC (lista de jogadores, painel lateral × luta) sem sobreposição",
+		function()
+			local problems: { string } = {}
+			for _, device in DESKTOPS do
+				check(device[1], device[2], device[3] - TOPBAR, false, problems)
+			end
+			if #problems > 0 then
+				error(`{#problems} problemas:\n` .. table.concat(problems, "\n"))
+			end
+		end
+	)
+
+	test(
+		"r17 layout: P2 luta e painel lateral nunca se cobrem; celular pequeno entra no modo compacto",
+		function()
+			local pc = HudLayout.compute({
+				width = 1280,
+				height = 662,
+				touch = false,
+				battle = true,
+				panel = true,
+			})
+			assert(pc.battle.x + pc.battle.w <= pc.panel.x, "luta à esquerda do painel")
+			-- Bolsa aberta termina antes do menu do PC (medido no Studio a 1280×720:
+			-- passava 12 px por cima de "Missões").
+			for _, size in { { 1280, 662 }, { 1366, 710 }, { 1000, 542 }, { 640, 422 } } do
+				local l = HudLayout.compute({ width = size[1], height = size[2], touch = false })
+				assert(l.bag.y + l.bagOpenH <= l.pcMenu.y, `bolsa × menu em {size[1]}x{size[2]}`)
+			end
+			local a06 =
+				HudLayout.compute({ width = 705, height = 280, touch = true, battle = true })
+			eq(a06.compact, true, "A06 deitado em luta = compacto")
+			eq(a06.showExtras, false, "esconde Bolsa/Menu/Convidar na luta")
+			-- P1: Aspirar e Pistola fora do seletor de cargas (HUD da pistola).
+			eq(HudLayout.overlaps(a06.aspire, a06.pistol), false, "Aspirar fora do HUD")
+			eq(HudLayout.overlaps(a06.gunButton, a06.pistol), false, "Pistola fora do HUD")
+			local explore = HudLayout.compute({ width = 705, height = 280, touch = true })
+			eq(explore.showExtras, true, "fora da luta mostra tudo")
+		end
+	)
 end

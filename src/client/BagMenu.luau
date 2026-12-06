@@ -157,6 +157,8 @@ local function row(parent: Instance, slime: any, order: number, teamSize: number
 	ivButton.TextSize = 12
 end
 
+local maxHeight: number? = nil
+
 local function applyExpanded()
 	local main = frame
 	if main == nil then
@@ -164,12 +166,28 @@ local function applyExpanded()
 	end
 	(list :: ScrollingFrame).Visible = expanded;
 	(header :: TextLabel).Visible = expanded
-	main.Size = if expanded then UDim2.new(0, 330, 1, -340) else UDim2.fromOffset(96, 44)
+	-- Rodada 17: altura aberta vem do HudLayout (no PC ela passava por cima do
+	-- menu em telas de 720 px).
+	main.Size = if expanded
+		then (if maxHeight ~= nil
+			then UDim2.fromOffset(330, maxHeight)
+			else UDim2.new(0, 330, 1, -340))
+		else UDim2.fromOffset(96, 44)
 	main.BackgroundTransparency = if expanded then 0.1 else 1
 	(toggle :: TextButton).Text = if expanded then "<" else "Bolsa >"
 	(toggle :: TextButton).Size = if expanded
 		then UDim2.fromOffset(32, 28)
 		else UDim2.fromOffset(84, 36)
+end
+
+-- Altura máxima (virtual) da Bolsa aberta, calculada pelo HudLayout.
+function BagMenu.setMaxHeight(height: number?)
+	local rounded = if height ~= nil then math.floor(height) else nil
+	if rounded == maxHeight then
+		return
+	end
+	maxHeight = rounded
+	applyExpanded()
 end
 
 function BagMenu.mount(gui: ScreenGui, sharedConfig: any, actions: any)

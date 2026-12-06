@@ -505,9 +505,12 @@ function PistolClient.refresh()
 		hint.Text = text
 	end
 	if aspireButton ~= nil then
-		aspireButton.Visible = touchOnly and stunned()
+		aspireButton.Visible = touchOnly and stunned() and not panelOpen
 	end
 	if gunButton ~= nil then
+		-- Rodada 17: com um painel aberto o botão some (o painel cobre a coluna
+		-- da direita em pé e no PC; a tecla Q continua valendo).
+		gunButton.Visible = not panelOpen
 		gunButton.Text = if gunEquipped() then "🔫 Guardar (Q)" else "🔫 Pistola (Q)"
 		if touchOnly then
 			gunButton.Text = if gunEquipped() then "🔫 Guardar" else "🔫 Pistola"

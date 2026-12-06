@@ -161,19 +161,8 @@ function TutorialUi.mount(gui: ScreenGui, dicaVista: RemoteEvent?)
 	Ui.corner(label, 8)
 	Ui.textPadding(label, 8)
 	banner = label
-	-- O aviso (toast) fica logo acima; se ele quebrar em 2+ linhas, a faixa desce.
-	local toast = gui:FindFirstChild("Aviso")
-	if toast ~= nil and toast:IsA("GuiObject") then
-		local baseY = label.Position.Y.Offset
-		local function follow()
-			local bottom = toast.Position.Y.Offset + toast.Size.Y.Offset + 6
-			local y = if toast.Visible then math.max(baseY, bottom) else baseY
-			label.Position = UDim2.new(0.5, 0, 0, y)
-		end
-		toast:GetPropertyChangedSignal("Visible"):Connect(follow)
-		toast:GetPropertyChangedSignal("Size"):Connect(follow)
-		follow()
-	end
+	-- Rodada 17: o aviso, o tutorial e o evento ficam empilhados em "FaixasTopo"
+	-- (HudLayoutClient); o UIListLayout cuida da ordem e da altura.
 end
 
 -- Chamado a cada snapshot completo.
