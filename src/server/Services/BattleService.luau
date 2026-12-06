@@ -49,6 +49,12 @@ local function captureLuck(player: Player, slimeId: string): number
 end
 
 -- Trava de troca para slime recém-obtido (Config/Trading.lockSeconds).
+-- Rodada 10: capturas já feitas (para a 1ª captura garantida).
+local function capturesOf(data: any): number
+	local lifetime = data.lifetime
+	return if type(lifetime) == "table" then tonumber(lifetime.captures) or 0 else 0
+end
+
 local function tradeLock(): number
 	return os.time() + (Config.Trading.lockSeconds or 0)
 end
@@ -271,6 +277,12 @@ local function battlePayload(player: Player, session: Session, note: string?): a
 			superRare = session.superRare,
 			hpFraction = enemyHp,
 			stunned = stunned,
+			guaranteed = Capture.firstGuaranteed(
+				Config,
+				session.rarityId,
+				stunned,
+				capturesOf(data)
+			),
 		}, captureLuck(player, session.slimeId), gunLevelOf(data), pity, data.charges)
 		if rarity ~= nil then
 			payload.pityLeft = math.max(1, rarity.capturePity - pity)
@@ -738,6 +750,9 @@ local function attemptCapture(player: Player, chargeId: any)
 	end
 	local pityCount = pityOf(data, session.rarityId)
 	local shown = Capture.displayed(chance, pityCount, rarity.capturePity)
+	if Capture.firstGuaranteed(Config, session.rarityId, stunned, capturesOf(data)) then
+		shown = 1
+	end
 	data.charges[chargeId] = chargeCount(data, chargeId) - 1
 	local success, nextPity = Capture.attempt(shown, function()
 		return Random.new():NextNumber()

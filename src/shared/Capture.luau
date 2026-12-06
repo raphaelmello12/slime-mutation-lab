@@ -101,7 +101,28 @@ export type Target = {
 	superRare: boolean,
 	hpFraction: number,
 	stunned: boolean,
+	-- Rodada 10: 1ª captura garantida (Capture.firstGuaranteed).
+	guaranteed: boolean?,
 }
+
+-- Rodada 10 (parte 2): o jogador ainda não capturou nada, o selvagem está
+-- atordoado e é Comum/Incomum (Config/Tutorial.firstCapture) → 100%.
+function Capture.firstGuaranteed(
+	config: any,
+	rarityId: string,
+	stunned: boolean,
+	capturesSoFar: number
+): boolean
+	local rules = (config.Tutorial or {}).firstCapture
+	if type(rules) ~= "table" or rules.guaranteed ~= true then
+		return false
+	end
+	if capturesSoFar > 0 or not stunned then
+		return false
+	end
+	local rarity = config.raritiesById[rarityId]
+	return rarity ~= nil and rarity.order <= (tonumber(rules.maxRarityOrder) or 0)
+end
 
 -- Rodada 9 (auditoria, conformidade): chances de captura com uma carga, por
 -- raridade, para mostrar ANTES de comprar um pacote de cargas com Robux.
@@ -166,7 +187,9 @@ function Capture.rows(
 		table.insert(rows, {
 			chargeId = charge.id,
 			displayName = charge.displayName,
-			chance = Capture.displayed(chance, pityCount, rarity.capturePity),
+			chance = if target.guaranteed == true
+				then 1
+				else Capture.displayed(chance, pityCount, rarity.capturePity),
 			auraName = if aura ~= nil then aura.displayName else "",
 			owned = if type(count) == "number" then count else 0,
 		})

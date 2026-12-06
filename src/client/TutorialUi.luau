@@ -169,7 +169,7 @@ function TutorialUi.render(state: any)
 		end
 		if wasDone == false then
 			label.Text =
-				`A porta abriu! Siga a seta verde até a {tostring(tutorial.firstZoneName)} e aperte E num slime selvagem.`
+				`A porta abriu! Siga a seta verde até a {tostring(tutorial.firstZoneName)}, aperte E num slime selvagem, vença a luta e clique para aspirar: a 1ª captura é garantida!`
 			label.Visible = true
 			startGuide(tostring(tutorial.firstZoneId), tonumber(tutorial.guideSeconds) or 60)
 			task.delay(tonumber(tutorial.guideSeconds) or 60, function()

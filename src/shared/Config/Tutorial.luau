@@ -25,6 +25,16 @@ local Tutorial = {
 	guideSeconds = 90,
 	-- Folga (studs) fora do laboratório antes de puxar o jogador de volta.
 	leashMargin = 2,
+	-- Rodada 10 (parte 2): primeira captura em menos de 1 minuto. Sem isso, com
+	-- 1 arremesso por luta, 8% num Comum atordoado e pity de 30, a 1ª captura
+	-- levava em média ~12 lutas. Agora: jogador sem nenhuma captura acerta com
+	-- certeza o 1º tiro num Comum/Incomum ATORDOADO (vence a luta e aspira).
+	-- A UI da luta mostra 100%. Só vale uma vez (a contagem de capturas sobe).
+	firstCapture = {
+		guaranteed = true,
+		-- Ordem máxima da raridade (Config/Rarities: Comum 1, Incomum 2).
+		maxRarityOrder = 2,
+	},
 }
 
 return Tutorial

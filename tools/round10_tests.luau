@@ -803,4 +803,75 @@ return function(test, eq, close, config)
 		end
 		assert(effects.volume > 0 and effects.volume <= 1, "volume")
 	end)
+	test("r10 1ª captura: garantida no Comum/Incomum atordoado, só uma vez", function()
+		local Capture = require("../src/shared/Capture")
+		eq(Capture.firstGuaranteed(config, "Comum", true, 0), true, "Comum atordoado")
+		eq(Capture.firstGuaranteed(config, "Incomum", true, 0), true, "Incomum atordoado")
+		eq(Capture.firstGuaranteed(config, "Raro", true, 0), false, "Raro não")
+		eq(Capture.firstGuaranteed(config, "Comum", false, 0), false, "precisa atordoar")
+		eq(Capture.firstGuaranteed(config, "Comum", true, 1), false, "só a primeira")
+		local rows = Capture.rows(config, {
+			rarityId = "Comum",
+			superRare = false,
+			hpFraction = 0,
+			stunned = true,
+			guaranteed = true,
+		}, 1, 1, 0, {})
+		for _, row in rows do
+			eq(row.chance, 1, row.chargeId .. " mostra 100%")
+		end
+		local success = Capture.attempt(1, function()
+			return 0.999999
+		end, 0, 30)
+		eq(success, true, "100% sempre acerta")
+	end)
+
+	test("r10 1ª captura em menos de 60 s (andar + chocar + luta + aspirar)", function()
+		local Battle = require("../src/shared/Battle")
+		local WorldLayout = require("../src/shared/WorldLayout")
+		local lab = WorldLayout.lab
+		local function dist(a: { number }, b: { number }): number
+			return math.sqrt((a[1] - b[1]) ^ 2 + (a[3] - b[3]) ^ 2)
+		end
+		local speed = config.Hunting.walkSpeed or 16
+		local walkToIncubator = dist(lab.spawn, lab.incubator) / speed
+		local hatch = 0.4 + 6 * 0.3 + config.RarityStyle.byRarity.Comum.hatch.seconds
+		-- Da incubadora até a borda mais próxima da Clareira (selvagens nascem perto do jogador).
+		local clareira = WorldLayout.zones and WorldLayout.zones.clareira
+			or { center = { 0, 0, 190 }, half = { 116, 40, 110 } }
+		local edge = { clareira.center[1], 0, clareira.center[3] - clareira.half[3] }
+		local walkToWild = dist(lab.incubator, edge) / speed
+		local worst = 0
+		local encounter = config.encountersById.selvagem_clareira
+		for _, choice in config.Tutorial.choices do
+			for _, entry in encounter.slimePool do
+				local wildId = entry.slimeId or entry[1]
+				local starter =
+					{ uid = "s", slimeId = choice.slimeId, mutations = {}, stars = 0, auraId = "" }
+				local team = Battle.teamFromInventory({ starter }, config)
+				local sim = Battle.newSim(
+					team,
+					{ Battle.wildFighter(wildId, encounter.difficulty, config) },
+					7,
+					config
+				)
+				while Battle.outcome(sim) == "ongoing" and sim.rounds < 200 do
+					Battle.stepRound(sim)
+				end
+				if Battle.outcome(sim) == "player" then
+					worst = math.max(worst, sim.rounds * config.Hunting.battleRoundSeconds)
+				end
+			end
+		end
+		local capture = 1.5
+		local total = walkToIncubator + hatch + walkToWild + worst + capture
+		if total >= 60 then
+			error(
+				`1ª captura levaria {math.floor(total)} s (luta {worst} s, caminhada {math.floor(
+					walkToWild
+				)} s)`
+			)
+		end
+		print(`     1ª captura estimada: {math.floor(total + 0.5)} s (luta mais longa {worst} s)`)
+	end)
 end
