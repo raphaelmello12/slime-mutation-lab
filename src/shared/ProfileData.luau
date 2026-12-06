@@ -131,6 +131,26 @@ function ProfileData.sanitize(data: any, config: any, teamSize: number): { strin
 		end
 	end
 	data.inventory = kept
+	-- Rodada 12: Depósito (slimes que não cabem no laboratório). Mesmas regras.
+	local depot: { any } = {}
+	for _, slime in (if type(data.depot) == "table" then data.depot else {}) do
+		local valid = type(slime) == "table"
+			and type(slime.uid) == "string"
+			and slime.uid ~= ""
+			and seen[slime.uid] == nil
+			and type(slime.slimeId) == "string"
+			and config.slimesById[slime.slimeId] ~= nil
+		if valid then
+			seen[slime.uid] = true
+			cleanSlime(slime, config)
+			slime.inFlask = false
+			table.insert(depot, slime)
+		elseif type(slime) == "table" then
+			table.insert(data.quarantine, slime)
+			table.insert(notes, "slime do depósito em quarentena")
+		end
+	end
+	data.depot = depot
 
 	if type(data.charges) ~= "table" then
 		data.charges = {}

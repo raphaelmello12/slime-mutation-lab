@@ -2,8 +2,84 @@
 
 -- Rodada 10 (5c): painel "Melhorias" — melhorias do laboratório (permanentes,
 -- custo crescente) e Tônico de Sorte (consumível de moedas).
+-- Rodada 12: cartão "Espaço para slimes" no topo (destino do botão "Aumentar
+-- espaço") e as melhorias da pistola (Alcance e Aspiração rápida), com moedas.
 
 local Ui = require(script.Parent:WaitForChild("Ui")) :: any
+
+local GUN_EFFECT: { [string]: (any) -> string } = {
+	range = function(gun: any): string
+		return `Alcance atual: {math.floor((tonumber(gun.range) or 0) + 0.5)} studs`
+	end,
+	aspire = function(gun: any): string
+		return `Tempo para aspirar: {string.format("%.1f", tonumber(gun.aspireSeconds) or 0)} s`
+	end,
+}
+
+local function storageCard(body: Instance, state: any)
+	local info = state.storage
+	if type(info) ~= "table" then
+		return
+	end
+	local card = Ui.card(body, "Espaco", -2)
+	Ui.label(
+		card,
+		`🧪 Espaço para slimes: {info.used or 0}/{info.max or 0}`,
+		16,
+		Ui.COLORS.accent
+	).Font =
+		Enum.Font.GothamBold
+	local nextText = if info.nextLevelSlot ~= nil
+		then ` Próxima vaga grátis no nível {tostring(info.nextLevelSlot)}.`
+		else ""
+	Ui.paragraph(
+		card,
+		`Subir de nível dá vagas grátis (+{tostring(info.levelSlots or 0)} até agora).{nextText} `
+			.. `A melhoria "Armazém Ampliado" abaixo dá mais vagas com moedas. `
+			.. `Com o laboratório cheio, a captura vai para o Depósito ({info.depotUsed or 0}/{info.depotMax or 0}).`,
+		13,
+		Ui.COLORS.muted
+	)
+end
+
+local function gunCards(body: Instance, state: any, actions: any, coins: number)
+	local gun = state.gun
+	if type(gun) ~= "table" then
+		return
+	end
+	for index, row in gun.tracks or {} do
+		local card = Ui.card(body, `Pistola_{row.id}`, 100 + index)
+		Ui.label(
+			card,
+			`🔫 Pistola: {row.displayName}  ·  nível {tostring(row.level)}/{tostring(
+				row.maxLevel
+			)}`,
+			15,
+			Ui.COLORS.accent
+		).Font =
+			Enum.Font.GothamBold
+		local effect = GUN_EFFECT[row.id]
+		if effect ~= nil then
+			Ui.label(card, effect(gun), 13)
+		end
+		local buttonRow = Ui.row(card, 10, 38)
+		local cost = tonumber(row.cost) or 0
+		local text, kind = `Melhorar por {Ui.formatCoins(cost)}`, "primary"
+		if row.deny == "max" or cost <= 0 then
+			text, kind = "Nível máximo", "disabled"
+		elseif row.deny == "level" then
+			text, kind =
+				`Próximo nível no nível de jogador {tostring(row.levelNeeded)}`, "disabled"
+		elseif coins < cost then
+			kind = "disabled"
+		end
+		Ui.button(buttonRow, text, kind, UDim2.fromScale(1, 1), function()
+			if kind ~= "disabled" then
+				actions.upgradeGun(row.id)
+			end
+		end)
+	end
+end
 
 local UpgradePanel = {}
 
@@ -15,6 +91,8 @@ function UpgradePanel.render(body: Instance, state: any, actions: any)
 	end
 	local coins = tonumber(state.coins) or 0
 	local level = tonumber((state.level or {}).level) or 1
+	storageCard(body, state)
+	gunCards(body, state, actions, coins)
 
 	local tonic = view.tonic
 	if type(tonic) == "table" then

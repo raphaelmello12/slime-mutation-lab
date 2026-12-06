@@ -74,6 +74,13 @@ local TEMPLATE = {
 	-- Rodada 7: estado dos eventos sazonais por id (Flocos, calendário, missões,
 	-- enfeites). Ver shared/Seasonal.state.
 	events = {},
+	-- Rodada 12: Depósito (o que não cabe no laboratório), vagas já dadas pelo
+	-- nível (shared/Storage), dicas já vistas e melhorias da pistola (alcance,
+	-- velocidade de aspiração).
+	depot = {},
+	levelSlots = 0,
+	hintsSeen = {},
+	gunUpgrades = {},
 }
 
 local DataService = {}

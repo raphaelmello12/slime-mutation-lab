@@ -33,7 +33,7 @@ local DENIAL: { [string]: string } = {
 	unknown = "Ovo desconhecido.",
 	bad_count = "Abra 1, 3 ou 8 de uma vez.",
 	no_eggs = "Você não tem ovos suficientes desse tipo.",
-	inventory_full = "O laboratório está cheio. Libere ou venda slimes antes de chocar.",
+	inventory_full = "Laboratório cheio: venda, solte ou guarde slimes no Depósito antes de chocar.",
 	max = "O inventário de ovos já está no máximo.",
 	not_enough_coins = "Moedas insuficientes.",
 }
@@ -74,6 +74,16 @@ local function open(player: Player, data: any, key: any, count: any)
 	end
 	local denial = EggRules.openDeny(data, Config, key, count)
 	if denial ~= nil then
+		if denial == "inventory_full" then
+			-- Rodada 12: aviso com atalhos (vender, soltar, Depósito, mais espaço).
+			Remotes.event("InventarioCheio"):FireClient(player, {
+				source = "egg",
+				used = #data.inventory,
+				max = data.maxSlots,
+				depotUsed = if type(data.depot) == "table" then #data.depot else 0,
+				depotMax = Config.Storage.depotSlots,
+			})
+		end
 		Remotes.push(player, DENIAL[denial] or "Não foi possível chocar.")
 		return
 	end

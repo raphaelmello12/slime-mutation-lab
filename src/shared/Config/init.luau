@@ -55,4 +55,6 @@ return Index.build({
 	Engagement = require(script.Engagement),
 	LabUpgrades = require(script.LabUpgrades),
 	Shop = require(script.Shop),
+	-- Rodada 12.
+	Storage = require(script.Storage),
 })

@@ -102,6 +102,16 @@ local function hatch(player: Player, eggId: any)
 		},
 	})
 	if denial ~= nil then
+		if denial == "inventory_full" then
+			-- Rodada 12: aviso com atalhos (vender, soltar, Depósito, mais espaço).
+			Remotes.event("InventarioCheio"):FireClient(player, {
+				source = "egg",
+				used = #data.inventory,
+				max = data.maxSlots,
+				depotUsed = if type(data.depot) == "table" then #data.depot else 0,
+				depotMax = Config.Storage.depotSlots,
+			})
+		end
 		Remotes.push(player, DENIAL_MESSAGE[denial] or "Não foi possível chocar.")
 		return
 	end

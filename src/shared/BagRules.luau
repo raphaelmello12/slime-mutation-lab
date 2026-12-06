@@ -17,6 +17,7 @@ end
 local Power = loadSibling("Power")
 local Potential = loadSibling("Potential")
 local PlayerLevel = loadSibling("PlayerLevel")
+local Storage = loadSibling("Storage")
 
 local BagRules = {}
 
@@ -123,12 +124,17 @@ function BagRules.releaseDeny(data: any, uids: any, fighters: { string }, maxCou
 		return "too_many"
 	end
 	local seen: { [string]: boolean } = {}
+	local fromLab = 0
 	for _, uid in uids do
 		if type(uid) ~= "string" or seen[uid] then
 			return "duplicate"
 		end
 		seen[uid] = true
-		local slime = find(data, uid)
+		-- Rodada 12: também solta do Depósito.
+		local slime, where = Storage.findAnywhere(data, uid)
+		if where == "inventory" then
+			fromLab += 1
+		end
 		if slime == nil then
 			return "missing"
 		end
@@ -142,47 +148,14 @@ function BagRules.releaseDeny(data: any, uids: any, fighters: { string }, maxCou
 			return "team"
 		end
 	end
-	if #data.inventory - #uids < 1 then
+	if #data.inventory - fromLab < 1 then
 		return "last_slime"
 	end
 	return nil
 end
 
 function BagRules.releaseMany(data: any, uids: { string }): number
-	local removing: { [string]: boolean } = {}
-	for _, uid in uids do
-		removing[uid] = true
-	end
-	local kept = {}
-	for _, slime in data.inventory do
-		if not removing[slime.uid] then
-			table.insert(kept, slime)
-		end
-	end
-	local removed = #data.inventory - #kept
-	data.inventory = kept
-	if type(data.shelf) == "table" then
-		for slot, placed in data.shelf do
-			if removing[placed] then
-				data.shelf[slot] = ""
-			end
-		end
-	end
-	if type(data.team) == "table" then
-		local team = {}
-		for _, uid in data.team do
-			if not removing[uid] then
-				table.insert(team, uid)
-			end
-		end
-		data.team = team
-	end
-	if type(data.equipped) == "table" then
-		for uid in removing do
-			data.equipped[uid] = nil
-		end
-	end
-	return removed
+	return Storage.removeMany(data, uids)
 end
 
 return BagRules

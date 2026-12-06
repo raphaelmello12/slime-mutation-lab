@@ -39,6 +39,12 @@ local function findSlime(data: any, uid: string): any?
 			return slime
 		end
 	end
+	-- Rodada 12: slime no Depósito mantém os cosméticos equipados.
+	for _, slime in (if type(data.depot) == "table" then data.depot else {}) do
+		if slime.uid == uid then
+			return slime
+		end
+	end
 	return nil
 end
 

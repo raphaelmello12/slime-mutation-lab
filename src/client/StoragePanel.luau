@@ -6,6 +6,9 @@
 -- estrelas, IV, elemento), "Equipar Melhores" e "Modo Excluir" (seleção
 -- múltipla com confirmação; nunca exclui favoritos, cadeados nem acompanhantes).
 -- Embaixo: acompanhantes x/N e armazém x/N.
+-- Rodada 12: abas Laboratório / Depósito, contador colorido (amarelo perto do
+-- limite, vermelho cheio) e seleção múltipla para Guardar no Depósito, Trazer,
+-- Vender ou Soltar (nunca favoritos, cadeados nem o time).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -27,7 +30,10 @@ local sortKey = "raridade"
 local rarityFilter: string? = nil
 local elementFilter: string? = nil
 local page = 1
+-- Rodada 12: "excluir" (soltar) | "guardar" | "trazer" | "vender" | nil.
+local selectMode: string? = nil
 local deleteMode = false
+local tab = "lab"
 local selected: { [string]: boolean } = {}
 local focus: string? = nil
 
@@ -88,21 +94,135 @@ local function sortRows(rows: { any })
 	end)
 end
 
+local MODE_TEXT: { [string]: { verb: string, kind: string } } = {
+	excluir = { verb = "Soltar", kind = "danger" },
+	guardar = { verb = "Guardar", kind = "primary" },
+	trazer = { verb = "Trazer", kind = "primary" },
+	vender = { verb = "Vender", kind = "premium" },
+}
+
 local function protectedReason(slime: any): string?
+	if selectMode == "trazer" then
+		return nil
+	end
+	if selectMode == "vender" and slime.sellDeny ~= nil and slime.sellDeny ~= "" then
+		if slime.sellDeny == "trade_lock" then
+			return "Slime comprado com Robux só pode ser vendido 24 h depois da compra."
+		end
+		return "Esse slime não pode ser vendido (favorito, cadeado ou time)."
+	end
+	if selectMode == "guardar" then
+		if slime.fighting == true or slime.inTeam == true then
+			return "Tire do time antes de guardar no Depósito."
+		end
+		return nil
+	end
 	if slime.favorite == true then
-		return "Favoritos nunca são excluídos."
+		return "Favoritos nunca são soltos nem vendidos."
 	end
 	if slime.locked == true then
-		return "Slimes com cadeado nunca são excluídos."
+		return "Slimes com cadeado nunca são soltos nem vendidos."
 	end
 	if slime.fighting == true or slime.inTeam == true then
-		return "Acompanhantes equipados não podem ser excluídos."
+		return "Acompanhantes equipados não podem ser soltos nem vendidos."
 	end
 	return nil
 end
 
-local function toolbar(body: Instance, actions: any)
+-- Abre o Armazém já num modo (atalhos do aviso de laboratório cheio).
+function StoragePanel.setMode(mode: string?)
+	selectMode = if mode ~= nil and MODE_TEXT[mode] ~= nil then mode else nil
+	deleteMode = selectMode ~= nil
+	if selectMode == "guardar" then
+		tab = "lab"
+	elseif selectMode == "trazer" then
+		tab = "deposito"
+	end
+	focus = nil
+	table.clear(selected)
+end
+
+local function fillColor(fill: any): Color3
+	if fill == "full" then
+		return Color3.fromRGB(255, 90, 90)
+	elseif fill == "near" then
+		return Color3.fromRGB(255, 216, 77)
+	end
+	return Ui.COLORS.accent
+end
+
+local function runSelection(actions: any, uids: { string }, rows: { any })
+	local count = #uids
+	local mode = selectMode
+	local function done()
+		StoragePanel.setMode(nil)
+	end
+	if mode == "excluir" then
+		actions.confirm(
+			`Soltar {count} slime(s)?`,
+			"Eles serão liberados para sempre (sem moedas). Para receber moedas, venda no Comprador do laboratório.",
+			"Soltar",
+			function()
+				actions.bagAction("release", uids)
+				done()
+			end
+		)
+	elseif mode == "guardar" then
+		actions.bagAction("deposit", uids)
+		done()
+	elseif mode == "trazer" then
+		actions.bagAction("withdraw", uids)
+		done()
+	elseif mode == "vender" then
+		local total = 0
+		local warn = false
+		for _, slime in rows do
+			total += slime.sellPrice or 0
+			warn = warn or slime.sellWarn == true
+		end
+		actions.confirm(
+			`Vender {count} slime(s) por {Ui.formatCoins(total)} moedas?`,
+			if warn
+				then "Há slimes valiosos (Épico ou melhor, com aura ou IV alto). A venda não pode ser desfeita."
+				else "A venda não pode ser desfeita.",
+			"Vender",
+			function()
+				actions.sell(uids, { confirmLast = true, confirmWarn = true })
+				done()
+			end
+		)
+	end
+end
+
+local function toolbar(body: Instance, state: any, actions: any, listed: { any })
 	local bar = Ui.card(body, "Barra", 1)
+	local info = state.storage or {}
+	local tabs = Ui.row(bar, 0, 34)
+	local half0 = UDim2.new(0.5, -3, 1, 0)
+	local full = if info.state == "full" then " CHEIO" else ""
+	local labTab = Ui.button(
+		tabs,
+		`🧪 Laboratório {info.used or state.usedSlots or 0}/{info.max or state.maxSlots or 0}{full}`,
+		if tab == "lab" then "primary" else "normal",
+		half0,
+		function()
+			tab = "lab"
+			StoragePanel.setMode(nil)
+			actions.refreshPanel()
+		end
+	)
+	labTab.TextColor3 = fillColor(info.state)
+	Ui.button(
+		tabs,
+		`📦 Depósito {info.depotUsed or 0}/{info.depotMax or 0}`,
+		if tab == "deposito" then "primary" else "normal",
+		half0,
+		function()
+			tab = "deposito"
+			StoragePanel.setMode(nil)
+			actions.refreshPanel()
+		end
+	)
 	local searchRow = Ui.row(bar, 1, 32)
 	local box = Instance.new("TextBox")
 	box.Size = UDim2.fromScale(1, 1)
@@ -153,62 +273,103 @@ local function toolbar(body: Instance, actions: any)
 		12
 
 	local main = Ui.row(bar, 3, 34)
-	local half = UDim2.new(0.5, -3, 1, 0)
-	local equip = Ui.button(main, "Equipar Melhores", "primary", half, function()
-		actions.bagAction("equipBest")
-	end)
-	equip.BackgroundColor3 = Color3.fromRGB(46, 160, 80)
-	local delete = Ui.button(
-		main,
-		if deleteMode then "Sair do Modo Excluir" else "Modo Excluir",
-		"danger",
-		half,
-		function()
-			deleteMode = not deleteMode
-			table.clear(selected)
-			actions.refreshPanel()
-		end
-	)
-	delete.BackgroundColor3 = if deleteMode then Color3.fromRGB(150, 40, 40) else Ui.COLORS.danger
+	local quarter = UDim2.new(0.25, -5, 1, 0)
+	local function modeButton(mode: string, text: string)
+		local active = selectMode == mode
+		local button = Ui.button(
+			main,
+			if active then "Cancelar" else text,
+			if active then "danger" else "normal",
+			quarter,
+			function()
+				StoragePanel.setMode(if active then nil else mode)
+				actions.refreshPanel()
+			end
+		)
+		button.TextSize = 12
+	end
+	if tab == "lab" then
+		local equip = Ui.button(main, "Equipar Melhores", "primary", quarter, function()
+			actions.bagAction("equipBest")
+		end)
+		equip.TextSize = 12
+		equip.BackgroundColor3 = Color3.fromRGB(46, 160, 80)
+		modeButton("guardar", "📦 Guardar")
+	else
+		modeButton("trazer", "🧪 Trazer")
+		local more = Ui.button(main, "➕ Espaço", "premium", quarter, function()
+			actions.openPanel("melhorias")
+		end)
+		more.TextSize = 12
+	end
+	modeButton("vender", "💰 Vender")
+	modeButton("excluir", "🗑 Soltar")
 
-	if deleteMode then
+	local mode = selectMode
+	if mode ~= nil then
 		local count = 0
-		for _ in selected do
-			count += 1
+		local uids = {}
+		local rows = {}
+		for _, slime in listed do
+			if selected[slime.uid] then
+				count += 1
+				table.insert(uids, slime.uid)
+				table.insert(rows, slime)
+			end
 		end
+		local text = MODE_TEXT[mode]
 		local confirmRow = Ui.row(bar, 4, 32)
 		Ui.label(
 			confirmRow,
-			`{count} selecionado(s). Favoritos, cadeados e acompanhantes ficam de fora.`,
+			`{count} selecionado(s). Toque nos cartões. Favoritos, cadeados e o time ficam de fora.`,
 			12,
 			Ui.COLORS.warn
 		).Size =
 			UDim2.fromScale(0.62, 1)
 		Ui.button(
 			confirmRow,
-			`Excluir {count}`,
-			if count > 0 then "danger" else "disabled",
+			`{text.verb} {count}`,
+			if count > 0 then text.kind else "disabled",
 			UDim2.fromScale(0.38, 1),
 			function()
-				if count == 0 then
-					return
+				if count > 0 then
+					runSelection(actions, uids, rows)
+					actions.refreshPanel()
 				end
-				local uids = {}
-				for uid in selected do
-					table.insert(uids, uid)
-				end
-				actions.confirm(
-					`Excluir {count} slime(s)?`,
-					"Eles serão liberados para sempre (sem moedas). Para receber moedas, venda no Comprador do laboratório.",
-					"Excluir",
-					function()
-						actions.bagAction("release", uids)
-						table.clear(selected)
-						deleteMode = false
-					end
-				)
 			end
 		)
+		if mode == "vender" or mode == "excluir" then
+			-- Atalhos: todos os Comuns / abaixo de X estrelas (só o que pode).
+			local quick = Ui.row(bar, 5, 30)
+			local thirdQuick = UDim2.new(1 / 3, -4, 1, 0)
+			local function pick(test: (any) -> boolean)
+				table.clear(selected)
+				for _, slime in listed do
+					if protectedReason(slime) == nil and test(slime) then
+						selected[slime.uid] = true
+					end
+				end
+				actions.refreshPanel()
+			end
+			Ui.button(quick, "Todos os Comuns", "normal", thirdQuick, function()
+				pick(function(slime)
+					return slime.rarityId == "Comum"
+				end)
+			end).TextSize =
+				12
+			Ui.button(quick, "Abaixo de 1★", "normal", thirdQuick, function()
+				pick(function(slime)
+					return (slime.stars or 0) < 1
+				end)
+			end).TextSize =
+				12
+			Ui.button(quick, "Abaixo de 2★", "normal", thirdQuick, function()
+				pick(function(slime)
+					return (slime.stars or 0) < 2
+				end)
+			end).TextSize =
+				12
+		end
 	end
 end
 
@@ -267,23 +428,24 @@ local function detail(body: Instance, slime: any, state: any, actions: any)
 end
 
 function StoragePanel.render(body: Instance, state: any, actions: any)
-	toolbar(body, actions)
+	local source = if tab == "deposito" then state.depot or {} else state.inventory or {}
 	local rows = {}
 	local byUid: { [string]: any } = {}
-	for _, slime in state.inventory or {} do
+	for _, slime in source do
 		byUid[slime.uid] = slime
 		if matches(slime) then
 			table.insert(rows, slime)
 		end
 	end
 	sortRows(rows)
+	toolbar(body, state, actions, rows)
 	-- Limpa seleção de slimes que não existem mais.
 	for uid in selected do
 		if byUid[uid] == nil then
 			selected[uid] = nil
 		end
 	end
-	if focus ~= nil and byUid[focus] ~= nil and not deleteMode then
+	if focus ~= nil and byUid[focus] ~= nil and not deleteMode and tab == "lab" then
 		detail(body, byUid[focus], state, actions)
 	end
 	local pages = math.max(1, math.ceil(#rows / PAGE))
@@ -306,7 +468,9 @@ function StoragePanel.render(body: Instance, state: any, actions: any)
 			rarityId = tostring(slime.rarityId),
 			size = 98,
 			title = tostring(slime.label),
-			subtitle = `{slime.starsText or ""} {marks}`,
+			subtitle = if selectMode == "vender" and slime.sellDeny == ""
+				then `{Ui.formatCoins(slime.sellPrice or 0)} {marks}`
+				else `{slime.starsText or ""} {marks}`,
 			visual = slime.visual,
 			order = index,
 			onClick = function()
@@ -317,8 +481,10 @@ function StoragePanel.render(body: Instance, state: any, actions: any)
 						return
 					end
 					selected[uid] = if selected[uid] then nil else true
-				else
+				elseif tab == "lab" then
 					focus = if focus == uid then nil else uid
+				else
+					actions.toast("No Depósito: use Trazer, Vender ou Soltar.")
 				end
 				actions.refreshPanel()
 			end,
@@ -352,11 +518,15 @@ function StoragePanel.render(body: Instance, state: any, actions: any)
 			inTeam += 1
 		end
 	end
+	local info = state.storage or {}
+	local nextSlot = if info.nextLevelSlot ~= nil
+		then `   ·   +1 vaga no nível {info.nextLevelSlot}`
+		else ""
 	local footer = Ui.label(
 		body,
-		`Acompanhantes {inTeam}/{state.teamSize or 3}   ·   Armazém {state.usedSlots or 0}/{state.maxSlots or 0}   ·   {#rows} na busca`,
+		`Acompanhantes {inTeam}/{state.teamSize or 3}   ·   Slimes {info.used or state.usedSlots or 0}/{info.max or state.maxSlots or 0}   ·   {#rows} na busca{nextSlot}`,
 		14,
-		Ui.COLORS.accent
+		fillColor(info.state)
 	)
 	footer.Font = Enum.Font.GothamBold
 	footer.TextXAlignment = Enum.TextXAlignment.Center

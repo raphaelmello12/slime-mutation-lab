@@ -5,6 +5,9 @@
 --   "flag"      (uid, "favorite" | "locked")
 --   "equipBest" ()
 --   "release"   ({uids})   Modo Excluir (nunca favoritos, cadeados, acompanhantes)
+--   Rodada 12 (Depósito, shared/Storage):
+--   "deposit"   ({uids})   laboratório → Depósito (nunca acompanhantes do time)
+--   "withdraw"  ({uids})   Depósito → laboratório (precisa de vaga)
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -12,11 +15,14 @@ local DataService = require(script.Parent.DataService)
 local RateLimiter = require(script.Parent.RateLimiter)
 local Fighters = require(script.Parent.Fighters)
 local Remotes = require(script.Parent.Parent.Remotes)
+local TradeService = require(script.Parent.TradeService)
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config")) :: any
 local BagRules = require(Shared:WaitForChild("BagRules")) :: any
 local Passes = require(Shared:WaitForChild("Passes")) :: any
+local Storage = require(Shared:WaitForChild("Storage")) :: any
+local Breeding = require(Shared:WaitForChild("Breeding")) :: any
 
 local BagService = {}
 
@@ -33,6 +39,12 @@ local DENIAL: { [string]: string } = {
 	last_slime = "Você precisa ficar com pelo menos 1 slime.",
 	duplicate = "Pedido inválido.",
 	bad_flag = "Pedido inválido.",
+	-- Rodada 12 (Depósito).
+	bad = "Pedido inválido.",
+	depot_full = "O Depósito está cheio. Venda ou solte slimes de lá.",
+	full = "O laboratório está cheio. Libere uma vaga antes de trazer do Depósito.",
+	trading = "Esse slime está numa oferta de troca aberta.",
+	incubating = "Esse slime está na incubadora.",
 }
 
 local function onAction(player: Player, action: any, a: any, b: any)
@@ -64,6 +76,37 @@ local function onAction(player: Player, action: any, a: any, b: any)
 		end
 		local removed = BagRules.releaseMany(data, list)
 		Remotes.push(player, `{removed} slime(s) liberado(s).`)
+	elseif action == "deposit" then
+		local list = BagRules.cleanList(a, 100)
+		local denial = Storage.depositDeny(data, Config, list, Fighters.uids(data), function(uid)
+			if Breeding.isIncubating(data, uid) then
+				return "incubating"
+			end
+			if TradeService.isOffered(player, uid) then
+				return "trading"
+			end
+			return nil
+		end)
+		if denial ~= nil then
+			Remotes.push(
+				player,
+				if denial == "team"
+					then "Esse slime está lutando no seu time (acompanhante). Tire do time antes de guardar no Depósito."
+					else DENIAL[denial] or "Não foi possível guardar."
+			)
+			return
+		end
+		local moved = Storage.deposit(data, list :: { string })
+		Remotes.push(player, `{moved} slime(s) guardado(s) no Depósito.`)
+	elseif action == "withdraw" then
+		local list = BagRules.cleanList(a, 100)
+		local denial = Storage.withdrawDeny(data, list)
+		if denial ~= nil then
+			Remotes.push(player, DENIAL[denial] or "Não foi possível trazer.")
+			return
+		end
+		local moved = Storage.withdraw(data, list :: { string })
+		Remotes.push(player, `{moved} slime(s) de volta ao laboratório.`)
 	end
 end
 

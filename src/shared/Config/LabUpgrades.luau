@@ -51,10 +51,12 @@ local LabUpgrades = {
 			description = "+5 espaços de slime por nível.",
 			effectPerLevel = 5,
 			maxLevel = 10,
-			baseCost = 5000,
-			growth = 1.7,
-			minLevel = 8,
-			levelStep = 6,
+			-- Rodada 12: libera cedo (nv 3), porque o limite de slimes aparece
+			-- logo nos primeiros dias (playtest). Custo ajustado no simulate_economy.
+			baseCost = 1500,
+			growth = 1.8,
+			minLevel = 3,
+			levelStep = 5,
 		},
 	},
 	tonic = {

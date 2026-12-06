@@ -508,7 +508,7 @@ return function(test: any, eq: any, close: any, config: any)
 			slime("b", "slime_fogo_01"),
 			slime("fav", "slime_fogo_01", { favorite = true }),
 			slime("lock", "slime_fogo_01", { locked = true }),
-			slime("new", "slime_fogo_01", { tradeLockedUntil = now + 10 }),
+			slime("new", "slime_fogo_01", { tradeLockedUntil = now + 10, paid = true }),
 			slime("ep", "slime_fogo_04"),
 			slime("only", "slime_agua_01"),
 		})
@@ -516,7 +516,11 @@ return function(test: any, eq: any, close: any, config: any)
 		eq(SellRules.quote(data, config, { "fav" }, now).denial, "favorite", "favorito")
 		eq(SellRules.quote(data, config, { "lock" }, now).denial, "locked", "bloqueado")
 		eq(SellRules.quote(data, config, { "b" }, now).denial, "team", "acompanhante")
-		eq(SellRules.quote(data, config, { "new" }, now).denial, "trade_lock", "trava 24 h")
+		eq(
+			SellRules.quote(data, config, { "new" }, now).denial,
+			"trade_lock",
+			"trava 24 h (só pago, rodada 12)"
+		)
 		eq(
 			(SellRules.sell(data, config, { "only" }, now, {})),
 			"confirm_last",

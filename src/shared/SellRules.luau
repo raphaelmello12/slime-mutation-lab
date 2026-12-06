@@ -3,9 +3,13 @@
 -- Rodada 8 (parte 0.8): vender slimes ao NPC Comprador. Puro (Lune).
 -- Números em Config/Selling.
 --
--- Nunca vende: favorito, bloqueado, acompanhante equipado (time de luta), slime
--- na trava de 24 h (recém-chocado, capturado, fundido ou recebido em troca) e,
+-- Nunca vende: favorito, bloqueado, acompanhante equipado (time de luta) e,
 -- sem confirmação explícita, o último exemplar de uma espécie.
+-- Rodada 12 (playtest): a trava de 24 h da TROCA bloqueava a venda de todo
+-- slime recém-capturado ou chocado; com o laboratório cheio de capturas novas,
+-- nada podia ser vendido. Agora a trava só vale para slime comprado com Robux
+-- (`paid`/`paidRandom`), para Robux não virar moedas na hora. Vende também do
+-- Depósito (data.depot).
 
 local function loadSibling(name: string): any
 	local ok, className = pcall(function()
@@ -18,6 +22,7 @@ local function loadSibling(name: string): any
 end
 
 local Potential = loadSibling("Potential")
+local Storage = loadSibling("Storage")
 
 local SellRules = {}
 
@@ -85,11 +90,29 @@ function SellRules.slimeDeny(data: any, slime: any?, now: number, fighters: { st
 	if inTeam(data, slime.uid) or (fighters ~= nil and table.find(fighters, slime.uid) ~= nil) then
 		return "team"
 	end
-	if type(slime.tradeLockedUntil) == "number" and slime.tradeLockedUntil > now then
+	if
+		(slime.paid == true or slime.paidRandom == true)
+		and type(slime.tradeLockedUntil) == "number"
+		and slime.tradeLockedUntil > now
+	then
 		return "trade_lock"
 	end
 	return nil
 end
+
+-- Todos os slimes do jogador (laboratório e Depósito).
+local function allSlimes(data: any): { any }
+	local rows = {}
+	for _, key in { "inventory", "depot" } do
+		if type(data[key]) == "table" then
+			for _, slime in data[key] do
+				table.insert(rows, slime)
+			end
+		end
+	end
+	return rows
+end
+SellRules.allSlimes = allSlimes
 
 -- Espécies cujo ÚLTIMO exemplar sairia com essa venda.
 function SellRules.lastOfSpecies(data: any, uids: { string }): { string }
@@ -99,7 +122,7 @@ function SellRules.lastOfSpecies(data: any, uids: { string }): { string }
 	end
 	local remaining: { [string]: number } = {}
 	local touched: { [string]: boolean } = {}
-	for _, slime in data.inventory do
+	for _, slime in allSlimes(data) do
 		if selling[slime.uid] then
 			touched[slime.slimeId] = true
 		else
@@ -129,7 +152,7 @@ function SellRules.filter(
 	if type(filter) ~= "table" then
 		return list
 	end
-	for _, slime in data.inventory do
+	for _, slime in allSlimes(data) do
 		local def = config.slimesById[slime.slimeId]
 		local ok = def ~= nil and SellRules.slimeDeny(data, slime, now, fighters) == nil
 		if ok and type(filter.rarityIds) == "table" then
@@ -167,9 +190,15 @@ function SellRules.quote(data: any, config: any, uids: any, now: number, fighter
 		return { denial = "too_many" }
 	end
 	local byUid: { [string]: any } = {}
+	local inLab: { [string]: boolean } = {}
 	for _, slime in data.inventory do
 		byUid[slime.uid] = slime
+		inLab[slime.uid] = true
 	end
+	for _, slime in (if type(data.depot) == "table" then data.depot else {}) do
+		byUid[slime.uid] = slime
+	end
+	local fromLab = 0
 	local seen: { [string]: boolean } = {}
 	local total, warn = 0, false
 	for _, uid in uids do
@@ -184,8 +213,11 @@ function SellRules.quote(data: any, config: any, uids: any, now: number, fighter
 		end
 		total += SellRules.price(config, slime)
 		warn = warn or SellRules.needsWarning(config, slime)
+		if inLab[uid] then
+			fromLab += 1
+		end
 	end
-	if #data.inventory - #uids < 1 then
+	if #data.inventory - fromLab < 1 then
 		return { denial = "last_slime" }
 	end
 	return {
@@ -216,29 +248,7 @@ function SellRules.sell(
 	if quote.warn and options.confirmWarn ~= true then
 		return "confirm_warn", 0
 	end
-	local selling: { [string]: boolean } = {}
-	for _, uid in uids do
-		selling[uid] = true
-	end
-	local kept = {}
-	for _, slime in data.inventory do
-		if not selling[slime.uid] then
-			table.insert(kept, slime)
-		end
-	end
-	data.inventory = kept
-	if type(data.shelf) == "table" then
-		for slot, placed in data.shelf do
-			if selling[placed] then
-				data.shelf[slot] = ""
-			end
-		end
-	end
-	if type(data.equipped) == "table" then
-		for uid in selling do
-			data.equipped[uid] = nil
-		end
-	end
+	Storage.removeMany(data, uids)
 	data.coins = (data.coins or 0) + quote.total
 	return nil, quote.total
 end

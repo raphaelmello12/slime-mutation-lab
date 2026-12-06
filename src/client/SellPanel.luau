@@ -6,6 +6,9 @@
 -- aqui. Confirmação sempre; confirmação extra para Épico+, aura, IV alto ou o
 -- último exemplar de uma espécie. Nunca vende favoritos, cadeados, acompanhantes
 -- nem slimes com a trava de 24 h (recém-chocados, capturados ou trocados).
+-- Rodada 12: a trava de 24 h só vale para slime comprado com Robux (era ela que
+-- impedia vender com o laboratório cheio); entram também os slimes do Depósito;
+-- atalhos "Todos os Comuns" e "Abaixo de 1★/2★".
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -37,10 +40,19 @@ local function nextOf(list: { any }, value: any): any
 	return list[(index % #list) + 1]
 end
 
+-- Laboratório + Depósito.
+local function allRows(state: any): { any }
+	local list = table.clone(state.inventory or {})
+	for _, slime in state.depot or {} do
+		table.insert(list, slime)
+	end
+	return list
+end
+
 local function candidates(state: any): { any }
 	local rows = {}
 	local limit = RarityStyle.order(Config, maxRarity)
-	for _, slime in state.inventory or {} do
+	for _, slime in allRows(state) do
 		if slime.sellDeny == "" then
 			if useManual then
 				if manual[slime.uid] then
@@ -62,7 +74,7 @@ end
 -- Espécies que ficariam sem nenhum exemplar.
 local function lastSpecies(state: any, rows: { any }): { string }
 	local owned: { [string]: number } = {}
-	for _, slime in state.inventory or {} do
+	for _, slime in allRows(state) do
 		owned[slime.slimeId] = (owned[slime.slimeId] or 0) + 1
 	end
 	local selling: { [string]: number } = {}
@@ -126,7 +138,7 @@ function SellPanel.render(body: Instance, state: any, actions: any)
 		info,
 		"Preço = base da raridade × estrelas × IV médio (+aura, +mutante). Vender serve para limpar o armazém: "
 			.. "paga menos do que custa conseguir o slime. Favoritos (★), cadeados (🔒), acompanhantes (⚔) e "
-			.. "slimes com trava de 24 h (⏳) nunca são vendidos.",
+			.. "slimes comprados com Robux nas últimas 24 h (⏳) nunca são vendidos. Slimes do Depósito também aparecem aqui.",
 		12,
 		Ui.COLORS.muted
 	).LayoutOrder =
@@ -141,8 +153,32 @@ function SellPanel.render(body: Instance, state: any, actions: any)
 		useManual = true
 		actions.refreshPanel()
 	end)
+	local presets = Ui.row(info, 3, 30)
+	local third = UDim2.new(1 / 3, -4, 1, 0)
+	local rarityIds = RarityStyle.ids(Config)
+	local function preset(rarity: string, stars: number)
+		useManual = false
+		table.clear(manual)
+		maxRarity = rarity
+		maxStars = stars
+		maxIv = IV_STEPS[#IV_STEPS]
+		noAura = true
+		actions.refreshPanel()
+	end
+	Ui.button(presets, "Todos os Comuns", "normal", third, function()
+		preset(rarityIds[1], 5)
+	end).TextSize =
+		12
+	Ui.button(presets, "Abaixo de 1★ (até Raro)", "normal", third, function()
+		preset(rarityIds[math.min(3, #rarityIds)], 0)
+	end).TextSize =
+		12
+	Ui.button(presets, "Abaixo de 2★ (até Raro)", "normal", third, function()
+		preset(rarityIds[math.min(3, #rarityIds)], 1)
+	end).TextSize =
+		12
 	if not useManual then
-		local filters = Ui.row(info, 3, 30)
+		local filters = Ui.row(info, 4, 30)
 		local quarter = UDim2.new(0.25, -4, 1, 0)
 		Ui.button(
 			filters,
@@ -188,7 +224,7 @@ function SellPanel.render(body: Instance, state: any, actions: any)
 	for _, slime in rows do
 		total += slime.sellPrice or 0
 	end
-	local sellRow = Ui.row(info, 4, 36)
+	local sellRow = Ui.row(info, 5, 36)
 	local limit = (state.selling or {}).maxBulk or 200
 	local tooMany = #rows > limit
 	Ui.button(
@@ -211,7 +247,7 @@ function SellPanel.render(body: Instance, state: any, actions: any)
 	for _, slime in rows do
 		inSale[slime.uid] = true
 	end
-	local list = table.clone(state.inventory or {})
+	local list = allRows(state)
 	table.sort(list, function(a, b)
 		if (a.rarityOrder or 0) ~= (b.rarityOrder or 0) then
 			return (a.rarityOrder or 0) < (b.rarityOrder or 0)
