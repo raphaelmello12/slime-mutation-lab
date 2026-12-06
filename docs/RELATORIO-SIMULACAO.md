@@ -1,4 +1,52 @@
-# Relatório de simulação (rodadas 14 e 15)
+# Relatório de simulação (rodadas 14, 15 e 17)
+
+## Rodada 17: garantido por tempo, laboratório e pity por ovo
+
+Saídas:
+- `docs/sim/raros-ritmos-r17.md`: `lune run tools/simulate_legendary 200 9 ritmos`, antes e depois;
+- `docs/sim/jornada-r17.md`: `lune run tools/simulate_journey 6 400`;
+- `docs/sim/economia-r17.md`: `lune run tools/simulate_economy`.
+
+Regras e motivos: `docs/economia.md` seção 10.
+
+### Raros por ritmo de derrotas (1, 10 e 30 jogadores; Carga Básica)
+
+| Derrotas/h | 1º Lendário: antes → agora | 1º Mítico: antes → agora | Lendários/h por jogador | Míticos/h por jogador | % pelo tempo (Lendário) |
+|---|---|---|---|---|---|
+| 40 | 1,8 h → **57 min** | 7,7 h → **3,6 h** | 0,67 → 1,17 | 0,15 → 0,30 | 79% |
+| 60 | 1,2 h → **56 min** | 5,2 h → **3,6 h** | 0,98 → 1,25 | 0,23 → 0,31 | 72% |
+| 80 | 53 min → 53 min | 3,9 h → 3,5 h | 1,29 → 1,33 | 0,30 → 0,33 | 57% |
+| 95 | 45 min → 45 min | 3,3 h → 3,3 h | 1,52 → 1,52 | 0,36 → 0,36 | 0% |
+
+- Com 1, 10 ou 30 jogadores o valor por jogador é o mesmo: o garantido é individual. Com 30 jogadores a 95/h, o bioma mais cheio tem ~3 raros vivos (igual à rodada 15).
+- Tentativas por raro não mudaram: ~24 por Lendário e ~43–46 por Mítico (Carga Básica).
+- **Alvo atingido:** ~60 min para o Lendário e ~4 h para o Mítico, mesmo no ritmo lento. O ritmo rápido não ganha nada a mais.
+
+### Jornada (6 rodadas, 400 dias, mediana)
+
+| Marco | casual | regular | hardcore | afk | pagante |
+|---|---|---|---|---|---|
+| Laboratório cheio (1ª vez): antes | — | dia 18–20 | — | — | — |
+| Laboratório cheio (1ª vez): agora | não enche | **dia 95** | dia 13 | dia 223 | dia 102 |
+| Capturas perdidas (lab + Depósito cheios) | 0 | 0 | 0 | 0 | 0 |
+
+Regular, moedas por hora ativa (sem inflar):
+
+| | nv 20-50 | nv 50-100 |
+|---|---|---|
+| Rodada 13 | 74.201 | 179.937 |
+| Rodada 15 | 81.036 | 153.402 |
+| **Rodada 17** | **80.979** | **152.118** |
+
+- O hardcore teve 4 lutas sem carga (18 min no total), por causa do gasto do robô. A carga grátis cobriu.
+- O "lab cheio pela 1ª vez" varia muito entre rodadas: com 3 rodadas, o mesmo config deu do dia 31 ao 93. Por isso medi com 12 rodadas: dia 20 antes, dia 90 agora. A rodada final, com 6, deu dia 95.
+
+### Pity de choca por ovo
+
+A simulação de 200.000 chocas do Ovo das Ruínas (roda dentro de `run_tests`) continua dentro da tolerância em raridade, mutação e espécie. O que muda é só o atalho dos ovos baratos, que deixou de existir. Os testes de exploit estão em `tools/round17_tests.luau`.
+
+---
+
 
 ## Rodada 15: números novos (A2, A3, B1)
 

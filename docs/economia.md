@@ -295,3 +295,98 @@ O raro agora é modelado como na rodada 14:
 
 Saída em `docs/sim/economia-r15.md`: ~22–23 tentativas por Lendário e ~41–42 por Mítico nos 4 perfis. Os modos `antes` e `r12` mantêm o modelo antigo para comparação.
 
+
+## 10. Rodada 17: pity por ovo, garantido por tempo e laboratório
+
+### 10.1 Pity de choca por ovo (P6)
+
+**Antes:** um contador por raridade para TODOS os ovos de moedas. 249 Ovos da Clareira (que nunca sorteiam Lendário) e o 1º Ovo da Caverna saía Lendário garantido.
+
+**Agora:** `hatchPityByEgg[ovo][raridade]`. Cada ovo só conta as raridades que ele pode sortear (`HatchRoll.floorsFor`). A tela de ovos mostra "Garantido: Lendário+ em N" em cada ovo.
+
+| Piso | Chocas sem essa raridade (ou melhor) | Ovos que contam |
+|---|---|---|
+| Épico+ | 40 | só os que sorteiam Épico |
+| Lendário+ | 250 | só os que sorteiam Lendário |
+| Mítico | 2.500 | só os que sorteiam Mítico |
+
+**Migração v7 (justa):**
+- cada contador antigo vai **inteiro** para **um** ovo só, o **mais barato** que pode sortear aquela raridade:
+  - Épico e Lendário vão para o Ovo do Abismo (500);
+  - Mítico vai para o Ovo das Ruínas (600);
+- teto `hatchPity − 1`: a próxima choca daquele ovo pode garantir, como antes;
+- usa `max()`: se o perfil já tinha contador novo, nada diminui;
+- o contador antigo é zerado. Por isso migrar 2 vezes não duplica.
+
+**Por que assim:**
+- o progresso não vira N ovos garantidos de uma vez (duplicar seria um exploit);
+- ninguém perde: quem estava a 1 choca do Lendário continua a 1 choca, no ovo mais barato que dá Lendário;
+- ninguém ganha acesso a um ovo melhor do que o que já podia usar.
+
+Os ovos de chefe/premium (`EggTiers`) continuam com o `eggPity` compartilhado. Lá é de propósito: é o mesmo sorteio e as mesmas chances.
+
+**Exploits testados** (`tools/round17_tests.luau`):
+- 249 Ovos da Clareira não garantem Lendário na Caverna;
+- o Abismo não enche a garantia da Caverna nem das Ruínas;
+- a garantia do próprio ovo continua valendo;
+- migrar não duplica o progresso e respeita o teto `pity − 1`;
+- valores estragados (NaN, negativo, texto) e ovos desconhecidos são limpos pelo `sanitize`.
+
+### 10.2 Garantido por tempo de caça ativa
+
+Regra (`Config/Hunting.wildRare.activeTime`): o raro garantido nasce no que vier primeiro:
+- o contador de derrotas (75 Lendário / 300 Mítico, como antes);
+- ou **55 min** (Lendário) / **3,5 h** (Mítico) de caça ativa, com **pelo menos 25 / 100 derrotas**.
+
+**Anti-AFK e anti-macro:**
+- o tempo só anda entre uma derrota e a próxima;
+- cada intervalo vale no máximo **150 s** (`creditCapSeconds`);
+- uma pausa maior que **300 s** (`breakSeconds`) não vale nada;
+- a 1ª derrota de uma sessão vale 0;
+- o mínimo de derrotas impede ganhar o garantido só esperando;
+- a farm AFK não derrota selvagens, então não conta.
+
+Escolhi 55 min (e não 60) porque, com 60, o jogador de 40 derrotas/h via o 1º Lendário em ~62 min de caça. Com 50, a jornada dava +22% de Lendários para o ritmo médio (77/h). 55 fica dentro do alvo "~60 min" sem inflar.
+
+Raros por hora (`docs/sim/raros-ritmos-r17.md`, 1/10/30 jogadores dão o mesmo valor por jogador):
+
+| Derrotas/h | 1º Lendário: antes → agora | 1º Mítico: antes → agora | Lendários/h: antes → agora | Míticos/h: antes → agora | % garantido por tempo |
+|---|---|---|---|---|---|
+| 40 | 1,8 h → 57 min | 7,7 h → 3,6 h | 0,67 → 1,17 | 0,15 → 0,30 | 79% |
+| 60 | 1,2 h → 56 min | 5,2 h → 3,6 h | 0,98 → 1,25 | 0,23 → 0,31 | 72% |
+| 80 | 53 min → 53 min | 3,9 h → 3,5 h | 1,29 → 1,33 | 0,30 → 0,33 | 57% |
+| 95 | 45 min → 45 min | 3,3 h → 3,3 h | 1,52 → 1,52 | 0,36 → 0,36 | 0% |
+
+**Leitura:** quem caça devagar deixa de esperar 2 h pelo 1º Lendário. Quem caça rápido não ganha nada a mais, porque o contador chega antes. O teto continua ~1,5 Lendário/h.
+
+### 10.3 Laboratório enchendo cedo demais
+
+| | Antes (r16) | Agora (r17) |
+|---|---|---|
+| Vagas por nível (`Storage.levelSlots`) | +1 a cada 2 níveis (até +40) | +1 por nível (até +40) |
+| Expansão "armazém" | 1.500 × 1,8ⁿ, 1 nível a cada 5 | 1.000 × 1,7ⁿ, 1 nível a cada 4 |
+| 10ª expansão | nv 48, ~300 mil | nv 39, 120 mil |
+| Lab cheio pela 1ª vez (regular, 1,5 h/dia) | dia 18–20 | **dia 95** |
+| hardcore / afk / pagante | — | dia 13 / 223 / 102 |
+| casual | — | não enche em 400 dias |
+
+O hardcore ainda enche cedo (dia 13): ele captura ~4× mais que o regular. O lembrete abaixo cobre esse caso.
+
+**Moedas/h do regular** (`docs/sim/jornada-r17.md`; a economia não inflou):
+
+| | nv 20-50 | nv 50-100 |
+|---|---|---|
+| Rodada 13 | 74.201 | 179.937 |
+| Rodada 15 | 81.036 | 153.402 |
+| **Rodada 17** | **80.979** | **152.118** |
+
+`tools/simulate_economy` antes/depois: todas as faixas ficaram dentro de ±3%.
+
+**Lembrete:** com o laboratório quase cheio (`FullStorage.watch`), aparece 1 aviso por sessão "Laboratório quase cheio". Ele tem estes botões:
+- **Vender ao NPC**;
+- **Soltar**;
+- **Guardar no Depósito**;
+- **Aumentar espaço**;
+- **⭐ Fundir repetidos** (novo: abre a Fusão).
+
+A simulação também passou a vender os 5 slimes mais baratos sem estrela quando o Depósito enche. Antes o robô perdia capturas. Agora são 0 capturas perdidas em todos os perfis.

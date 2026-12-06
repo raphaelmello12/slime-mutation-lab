@@ -1,4 +1,36 @@
-# Relatório de bugs (rodada 15)
+# Relatório de bugs (rodadas 15 e 17)
+
+## Atualização da rodada 17
+
+**O que foi testado de verdade no Studio pelo MCP (antes estava "CR"):**
+
+| Item | Como foi testado | Resultado |
+|---|---|---|
+| BUG-01 pistola × interface | PC 1280×720, pistola equipada. Segurei o clique no texto do painel da luta com o selvagem atordoado. Cliquei na Bolsa com um selvagem logo atrás (câmera girada até ele ficar sob a Bolsa). | Nada disparou. Controle positivo: segurar no selvagem no mundo aspirou e capturou; clicar em área livre mandou "lutar" (o servidor respondeu "longe demais"). **CS.** |
+| BUG-07/08 anti-azar e reserva | `rareHunt.Lendario = 74`, 1 vitória: "Lendário garantido (anti-azar) nasceu perto de você, reservado por 75 s". Contador foi a 0. Depois o dono saiu (Kick). | A reserva sumiu em **1,1 s**. **BUG-08: CS.** A volta do contador (BUG-07) não dá para ler depois da saída (o perfil é liberado). Segue coberta pelos testes `bug07` e "sair sem capturar devolve os segundos". |
+| BUG-11 rede ruim | Network Simulator: 150/180 ms de atraso, **350 ms de jitter**, 0,5% de perda (ping medido 420–550 ms). Botão Aspirar (celular A06). | Segurar até o fim **capturou**. Soltar no meio: "Você soltou: a carga não foi gasta" (49 cargas continuaram 49). **CS.** Rede voltou a 0 no fim. |
+| Placa do prêmio "preta" | Ver P9 abaixo. | Causa achada, corrigida. |
+
+**Não deu para testar pelo MCP:** 2 contas de verdade ao mesmo tempo (o MCP só abre 1 cliente; não há Team Test). A outra conta lutando com o raro logo depois que o dono sai continua no teste à mão.
+
+**Pendentes da rodada 15:**
+- **P1, P2, P3: corrigidos** com layout responsivo (`shared/HudLayout` + `client/HudLayoutClient`). Testes de todos os aparelhos e medição no Studio estão em `NOTES-RODADA-17.md`.
+- **P5: corrigido** (`TradeService.touch` no apelido e no treino).
+- **P6: corrigido** (pity por ovo, `docs/economia.md` seção 10).
+- **P8: corrigido** (o total de moedas do Mercado anda a cada moeda).
+- **P4:** continua risco aceito.
+- **P7:** continua para depois do playtest.
+
+**Achados novos na rodada 17 (corrigidos):**
+
+| # | Gravidade | Problema | Correção |
+|---|---|---|---|
+| P9 | baixa | A "placa preta" do prêmio semanal **não era a placa**. A camada 3D inteira sai preta nas capturas do MCP: também sem a placa, e com Lighting de dia (ClockTime 14,5) e nada cobrindo a tela. Só a camada 2D aparece. A placa tem LightInfluence 0, Brightness 1, texto dourado em fundo escuro (conferida em 2D). **Bug real achado no caminho:** a placa do prêmio (28 px) ficava 0,9 stud acima da do título (26 px). Placas em pixels encavalam a partir de ~10 studs de distância. | Prêmio na mesma altura do título, subindo pela própria altura (`SizeOffset = (0, 1.15)`). `LightInfluence = 0` explícito nas duas. |
+| P10 | média | Celular deitado: o tutorial/aviso cobria o botão "🔫 Pistola". | Faixas do topo entram no teste de sobreposição. Ficam entre a coluna da esquerda e a da pistola; o botão vai para baixo, à esquerda do pulo. |
+| P11 | baixa | PC 720p: a Bolsa aberta passava 12 px por cima do menu ("Missões"). | Altura da Bolsa aberta vem do layout. |
+| P12 | média | Lista de jogadores do Roblox cobria o canto direito do painel (PC e celular). | Some enquanto um painel está aberto e volta ao fechar. O botão Fechar continua à esquerda. |
+
+---
 
 Branch `feat/mvp-zona1`. Este relatório cobre a bateria de testes da rodada 15. Ela usou quatro métodos:
 - auditoria do código inteiro, em 4 frentes: remotes e segurança, concorrência e duplicação, dados e limites, cliente e desempenho;
@@ -62,7 +94,7 @@ Legenda do status:
 
 | # | Bug | Como reproduzir | Causa | Status |
 |---|---|---|---|---|
-| BUG-01 | **Clicar na interface com a pistola equipada disparava a pistola.** Começava uma luta ou uma aspiração ao clicar no painel da luta, na Bolsa, no HUD ou na barra de cima. | PC: equipe a pistola, deixe um selvagem atordoado e clique no texto do painel da luta. A aspiração começa. Com um slime perto do cursor (mira com ajuda de 80 px), clicar no painel começa uma luta. | `PistolClient.onPress` é ligado ao `Tool.Activated`, que dispara em Frames e Labels com `Active = false`. Ninguém checava o que estava sob o ponteiro. | **CT + CR.** `GunRules.pointerBlocked` (puro, testado) e `PistolClient.pointerOverUi` (usa `GetGuiObjectsAtPosition`). Painel com fundo, botão ou caixa de texto bloqueia o tiro. A barra da aspiração e molduras transparentes não bloqueiam. Teste `bug01`. **Confirmar à mão** (item 1). |
+| BUG-01 | **Clicar na interface com a pistola equipada disparava a pistola.** Começava uma luta ou uma aspiração ao clicar no painel da luta, na Bolsa, no HUD ou na barra de cima. | PC: equipe a pistola, deixe um selvagem atordoado e clique no texto do painel da luta. A aspiração começa. Com um slime perto do cursor (mira com ajuda de 80 px), clicar no painel começa uma luta. | `PistolClient.onPress` é ligado ao `Tool.Activated`, que dispara em Frames e Labels com `Active = false`. Ninguém checava o que estava sob o ponteiro. | **CT + CR.** `GunRules.pointerBlocked` (puro, testado) e `PistolClient.pointerOverUi` (usa `GetGuiObjectsAtPosition`). Painel com fundo, botão ou caixa de texto bloqueia o tiro. A barra da aspiração e molduras transparentes não bloqueiam. Teste `bug01`. **Rodada 17: CS** (PC; ver topo). |
 
 ### Gravidade média
 
@@ -72,7 +104,7 @@ Legenda do status:
 | BUG-03 | **Spam de remotes pesava o servidor.** Cada `Remotes.push` monta o estado completo do jogador (inventário, Slimedex, evento, farm), inclusive quando o limite de pedidos recusa ("Calma!"). | Cliente modificado: `while true do AttemptCapture:FireServer() end`. Também `UpgradeShelf`, ou `Pistola("lutar")` com um slime longe. | `push` sem limite; vários remotes chamam `push` antes ou depois do limitador. | **CT + CS.** `Services/PushGate` faz no máximo 1 envio de estado a cada 0,15 s por jogador, com a última mensagem. No Studio, **4.000 pedidos em 0,17 s geraram 2 envios** (antes, 4.000). Teste `bug03`. |
 | BUG-04 | **Drop de slime de Natal (Estrelúcia) sumia** com o Laboratório e o Depósito cheios, e o texto ainda dizia "continua na fila da pity". | Encha o Laboratório (25) e o Depósito (60), vença o chefe de Natal e saia a Estrelúcia. | Só drops com `pityGroup` voltam na fila, e a Estrelúcia não tem. | **CT.** `Drops.whenFull`: com pity, volta na fila. Sem pity, vira o preço de venda do slime, com a mensagem "virou X moedas. Libere espaço". Teste `bug04`. |
 | BUG-07 | **O garantido do anti-azar se perdia quando o dono saía** sem capturar (queda, saída ou servidor fechando). O contador zerava no nascimento e era salvo assim. | Chegue a 75 derrotas, faça nascer o Lendário garantido e saia do jogo. Ao voltar, o contador está em 0. | O contador é consumido no nascimento, e o raro só existe na memória do servidor. | **CT + CR.** O raro guarda o contador de antes (`counterBefore`). No `PlayerRemoving`, antes do último save (novo `DataService.onBeforeRelease`), o contador volta (`RareHunt.restore`). Teste `bug07`. **Confirmar à mão** (item 4). |
-| BUG-11 | **Aspiração falhava calada com atraso de rede:** a barra enchia e nada acontecia. | Network Simulator com jitter acima de 300 ms. | O "concluir" do cliente chega antes do tempo medido no servidor, e o servidor respondia `too_soon` sem fazer nada. | **CR.** O servidor conclui sozinho quando o tempo fecha, se o jogador ainda estiver segurando. Soltar cancela como antes. **Confirmar à mão** (item 5). |
+| BUG-11 | **Aspiração falhava calada com atraso de rede:** a barra enchia e nada acontecia. | Network Simulator com jitter acima de 300 ms. | O "concluir" do cliente chega antes do tempo medido no servidor, e o servidor respondia `too_soon` sem fazer nada. | **CR → CS (r17):** o servidor conclui sozinho quando o tempo fecha, se o jogador ainda estiver segurando. Soltar cancela como antes. Testado com 350 ms de jitter. |
 | BUG-12 | **Vazamento de memória com "gráficos leves" ligado.** Todo efeito criado no mundo (habilidades, auras, acompanhantes) ficava preso na memória depois de destruído. | Ligue "gráficos leves" e jogue 30 min. A memória sobe (Developer Console). | Tabela `savedEffects` com chaves fortes. | **CR.** Agora tem chaves fracas (`__mode = "k"`). |
 | BUG-13 | **Texto digitado sumia** (moedas da troca, busca do Depósito) quando o painel era redesenhado. | Na troca, digite moedas enquanto a outra conta muda a oferta. | Todo envio de estado redesenhava o painel inteiro e destruía a caixa de texto. | **CR.** O painel não é redesenhado enquanto uma caixa dele tem foco; redesenha quando ela perde o foco. **Confirmar à mão** (item 6). |
 | BUG-18 | **Acompanhantes atualizados todo frame para todos os jogadores**, a qualquer distância. Com 30 jogadores, ~90 modelos e a lista de exclusão do raio refeita a cada frame. Pesa no celular. | Servidor cheio no celular: o FPS cai. | Heartbeat sem corte por distância. | **CR.** Acompanhantes a mais de 160 studs da câmera andam a 10 Hz, e a lista de exclusão é refeita 1×/s. |
@@ -84,7 +116,7 @@ Legenda do status:
 |---|---|---|---|---|
 | BUG-05 | **Valores estragados no save quebravam o jogo:** `maxSlots` em texto quebrava a incubadora e a troca; `maxSlots` NaN tirava o limite do laboratório; `levelSlots` NaN travava as vagas por nível; pity NaN nunca garantia; contador que não é tabela derrubava toda captura; moedas infinitas ou em texto zeravam o saldo. | Save editado ou bug futuro (nenhum código atual grava esses valores). | `ProfileData.sanitize` não checava esses campos. | **CT.** O `sanitize` conserta `xp`, `maxSlots`, `levelSlots`, moedas (texto vale, infinito vira 2^53−1) e os contadores `capturePity`, `dropPity`, `hatchPity` e `rareHunt`. Teste `bug05`. |
 | BUG-06 | **Versão do save em texto ("5") rodava todas as migrações de novo.** O passo v5 apaga os tempos de espera dos pais. | Save com `dataVersion = "5"`. | `versionOf` não convertia texto. | **CT.** `tonumber`. Teste `bug06`. |
-| BUG-08 | **Raro reservado ficava travado depois que o dono saía:** outros esperavam até 75 s. | Team Test: A faz nascer o raro e sai; B tenta lutar. | Nada limpava a reserva na saída. | **CR.** O mesmo gancho do BUG-07 solta a reserva na hora. |
+| BUG-08 | **Raro reservado ficava travado depois que o dono saía:** outros esperavam até 75 s. | Team Test: A faz nascer o raro e sai; B tenta lutar. | Nada limpava a reserva na saída. | **CR → CS (r17):** o mesmo gancho do BUG-07 solta a reserva na hora (1,1 s no Studio). |
 | BUG-09 | **Recibo creditado num perfil encerrado** depois da espera de até 10 s pela política (produto aleatório pago). Só a mensagem "Compra recebida" saía errada; o Roblox reenviava o recibo. | Comprar um item aleatório pago e sair durante a espera. | Faltava checar de novo o perfil depois de `PolicyGate.waitKnown`. | **CR.** Se o perfil não está ativo, responde `NotProcessedYet`. |
 | BUG-10 | **Thread da farm presa para sempre** se o jogador saía antes do personagem nascer, e ela gravava em perfil encerrado. | Reconectar com a farm ligada e sair durante o carregamento. | `CharacterAdded:Wait()` sem prazo. | **CR.** Prazo de 20 s e checagem do perfil antes de religar. |
 | BUG-14 | **A busca do Depósito ignorava acentos de forma errada:** "LENDÁRIO" em maiúsculas não achava, nem "lendario" sem acento. | Digite "LENDÁRIO" na busca. | `string.lower` não converte letras acentuadas. | **CT.** `Locale.searchKey` tira acento e maiúscula dos dois lados. Teste `bug14`. |
@@ -147,14 +179,14 @@ Legenda do status:
 
 | # | Gravidade | Problema | Por que ficou | Onde mexer |
 |---|---|---|---|---|
-| P1 | média-alta | **Celular:** o botão "🔫 Pistola" (`PistolClient`, ~linha 685) e o "Aspirar" caem em cima da coluna direita do seletor de cargas (Boa e Mestra). Conta feita para tela de 844×390. | É layout; precisa de olho no Device Simulator antes de mexer. | Posicionar os dois botões em relação ao HUD da pistola, ou usar `UIListLayout`. |
-| P2 | média | **Painel lateral (460 px) e painel da luta (700 px) se sobrepõem** em telas até ~1350 px de largura virtual. Acontece ao abrir o Mercado de Cargas na luta. | Idem. | Encurtar o painel lateral com a luta aberta (`Hud.luau`) e dar `ZIndex` explícito. |
-| P3 | baixa | **Faixa do tutorial/dica e faixa do evento mundial no mesmo lugar** (y≈100). | Idem. | Empilhar as faixas do topo num frame com `UIListLayout`. |
+| ~~P1~~ (r17: corrigido) | média-alta | **Celular:** o botão "🔫 Pistola" (`PistolClient`, ~linha 685) e o "Aspirar" caem em cima da coluna direita do seletor de cargas (Boa e Mestra). Conta feita para tela de 844×390. | É layout; precisa de olho no Device Simulator antes de mexer. | Posicionar os dois botões em relação ao HUD da pistola, ou usar `UIListLayout`. |
+| ~~P2~~ (r17: corrigido) | média | **Painel lateral (460 px) e painel da luta (700 px) se sobrepõem** em telas até ~1350 px de largura virtual. Acontece ao abrir o Mercado de Cargas na luta. | Idem. | Encurtar o painel lateral com a luta aberta (`Hud.luau`) e dar `ZIndex` explícito. |
+| ~~P3~~ (r17: corrigido) | baixa | **Faixa do tutorial/dica e faixa do evento mundial no mesmo lugar** (y≈100). | Idem. | Empilhar as faixas do topo num frame com `UIListLayout`. |
 | P4 | baixa | **A troca grava os dois perfis em 2 saves separados.** Se o servidor cair entre os dois, um slime pode ficar dos dois lados ou sumir. | O ProfileStore não tem transação entre dois perfis. Saídas normais e o fechamento do servidor são seguros. | Risco aceito. O `tradeLog` dos dois lados e o log global permitem reconciliar. |
-| P5 | baixa | **Painel de troca não atualiza** quando um slime oferecido muda de apelido ou ganha IV no treino. | Só afeta o que o outro vê. Fusão e reroll já travam o slime. | `TradeService.touch` chamado pelo Nickname e pelo Treino. |
-| P6 | média (design) | **A pity de choca é uma só para todos os ovos.** Ovos que não sorteiam Lendário (Clareira) também enchem a pity do Lendário: 249 ovos da Clareira e o 1º da Caverna sai Lendário garantido. | A regra escrita diz "chocas sem essa raridade"; não fica claro se isso é intencional. | Se não for intencional, contar só os ovos que podem sortear aquela raridade (`HatchRoll.advancePity`). |
+| ~~P5~~ (r17: corrigido) | baixa | **Painel de troca não atualiza** quando um slime oferecido muda de apelido ou ganha IV no treino. | Só afeta o que o outro vê. Fusão e reroll já travam o slime. | `TradeService.touch` chamado pelo Nickname e pelo Treino. |
+| ~~P6~~ (r17: corrigido) | média (design) | **A pity de choca é uma só para todos os ovos.** Ovos que não sorteiam Lendário (Clareira) também enchem a pity do Lendário: 249 ovos da Clareira e o 1º da Caverna sai Lendário garantido. | A regra escrita diz "chocas sem essa raridade"; não fica claro se isso é intencional. | Se não for intencional, contar só os ovos que podem sortear aquela raridade (`HatchRoll.advancePity`). |
 | P7 | baixa | **Selvagens se movem com tween no servidor** (até 240): replicação contínua. | Funciona; a otimização é grande. | Depois do playtest: mandar o alvo e a duração por atributo e fazer o tween no cliente. |
-| P8 | baixa | O total "Você tem X moedas" no topo do Mercado só atualiza quando muda o que cabe no bolso. | Cosmético. | `ChargeShopPanel`. |
+| ~~P8~~ (r17: corrigido) | baixa | O total "Você tem X moedas" no topo do Mercado só atualiza quando muda o que cabe no bolso. | Cosmético. | `ChargeShopPanel`. |
 
 ## 4. Recomendações de design (nada disto foi mudado)
 
