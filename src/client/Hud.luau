@@ -195,7 +195,7 @@ function Hud.mount(remotes: any)
 	if touch then
 		-- Grade aberta logo abaixo do status (não sobe nele) e acima dos avisos.
 		menu.AnchorPoint = Vector2.new(0, 0)
-		menu.Position = UDim2.new(0, 104, 0, 72)
+		menu.Position = UDim2.fromOffset(104, 72)
 		menu.ZIndex = 5
 		menu.Visible = false
 		local toggle = Ui.button(gui, "📋 Menu", "normal", UDim2.fromOffset(84, 44), function()
