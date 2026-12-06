@@ -434,6 +434,8 @@ round8(test, eq, close, config)
 -- Rodada 9: auditoria, terrenos de caça grandes e testes pesados.
 local round9 = require("./round9_tests")
 round9(test, eq, close, config)
+local round9b = require("./round9b_tests")
+round9b(test, eq, close, config)
 
 test("simulação de 200000 chocas", function()
 	local report = Odds.simulate(200000, 2)
