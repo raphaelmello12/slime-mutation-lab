@@ -22,6 +22,7 @@ end
 
 local Potential = loadSibling("Potential")
 local PlayerLevel = loadSibling("PlayerLevel")
+local Rankings = loadSibling("Rankings")
 
 local Migrations = {}
 
@@ -142,6 +143,27 @@ local STEPS: { Step } = {
 				if type(data[key]) ~= "table" then
 					data[key] = {}
 				end
+			end
+		end,
+	},
+	{
+		-- Rodada 16: rankings semanais e novos globais. Contadores da semana
+		-- começam em 0 na semana atual; o prêmio semanal começa sem nada
+		-- conferido; Lendários+Míticos capturados da vida inteira começam pela
+		-- estimativa dos raros que o jogador tem (Rankings.estimateRareCaptures).
+		version = 6,
+		note = "rankings semanais",
+		apply = function(data: any, config: any, now: number)
+			if type(data.weekly) ~= "table" then
+				data.weekly = nil
+			end
+			Rankings.cleanWeekly(data, now)
+			Rankings.cleanPrize(data, config)
+			if type(data.lifetime) ~= "table" then
+				data.lifetime = {}
+			end
+			if tonumber(data.lifetime.rareCaptures) == nil then
+				data.lifetime.rareCaptures = Rankings.estimateRareCaptures(data, config)
 			end
 		end,
 	},

@@ -212,7 +212,8 @@ local function onPlayerAdded(player: Player)
 				`[Slime Mutation Lab] Save de {player.UserId} migrado: {table.concat(migrated, ", ")}`
 			)
 		end
-		local notes = ProfileData.sanitize(working, Config, Passes.teamSize(working, Config))
+		local notes =
+			ProfileData.sanitize(working, Config, Passes.teamSize(working, Config), os.time())
 		if #notes > 0 then
 			warn(
 				`[Slime Mutation Lab] Perfil de {player.UserId} corrigido: {table.concat(

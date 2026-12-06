@@ -287,6 +287,7 @@ function ValidateConfig.collect(config: any): { string }
 	ValidateConfig.round5(config, problems)
 	ValidateConfig.round6(config, problems)
 	ValidateConfig.round7(config, problems)
+	ValidateConfig.round16(config, problems)
 
 	return problems
 end
@@ -993,6 +994,81 @@ function ValidateConfig.round7(config: any, problems: { string })
 	for _, worldEvent in (config.WorldEvents or { events = {} }).events do
 		if worldEvent.seasonalId ~= nil and config.seasonalById[worldEvent.seasonalId] == nil then
 			problem(problems, `Evento global "{worldEvent.id}" ligado a sazonal desconhecido`)
+		end
+	end
+end
+
+-- Rodada 16: rankings semanais, novos globais e prêmio cosmético semanal.
+function ValidateConfig.round16(config: any, problems: { string })
+	local rules = config.Leaderboards
+	if type(rules) ~= "table" then
+		return
+	end
+	local ids: { [string]: boolean } = {}
+	local stores: { [string]: boolean } = {}
+	local function checkBoard(board: any, weekly: boolean)
+		local id = tostring(board.id)
+		if type(board.id) ~= "string" or ids[id] then
+			problem(problems, `Ranking "{id}" sem id ou repetido`)
+		end
+		ids[id] = true
+		-- Decisão de design: nada de ranking de moedas nem de gasto em Robux.
+		local lower = string.lower(id)
+		if
+			string.find(lower, "moeda")
+			or string.find(lower, "coin")
+			or string.find(lower, "robux")
+		then
+			problem(problems, `Ranking "{id}": não existe ranking de moedas/Robux`)
+		end
+		if not isPositiveNumber(board.maxValue) then
+			problem(problems, `Ranking "{id}" precisa de maxValue (sanidade)`)
+		end
+		local storeName = if weekly then board.storePrefix else board.store
+		if type(storeName) ~= "string" or storeName == "" or stores[storeName] then
+			problem(problems, `Ranking "{id}" sem store ou store repetido`)
+		else
+			stores[storeName] = true
+			-- Nome do store da semana: prefixo + "_W" + 6 dígitos <= 50 letras.
+			if #storeName + 8 > 50 then
+				problem(problems, `Ranking "{id}": nome de store longo demais`)
+			end
+		end
+		if weekly then
+			local counters = { captures = true, xp = true, rares = true }
+			if not counters[board.counter or ""] then
+				problem(problems, `Semanal "{id}" precisa de counter captures/xp/rares`)
+			end
+			local titles = (rules.weeklyPrize or {}).titles or {}
+			if type(titles[id]) ~= "string" or titles[id] == "" then
+				problem(problems, `Semanal "{id}" sem título de prêmio`)
+			end
+		end
+	end
+	for _, board in rules.boards or {} do
+		checkBoard(board, false)
+	end
+	for _, board in rules.weekly or {} do
+		checkBoard(board, true)
+	end
+	local prize = rules.weeklyPrize
+	if type(prize) ~= "table" then
+		problem(problems, "Leaderboards.weeklyPrize ausente")
+		return
+	end
+	if not isPositiveNumber(prize.places) or #(prize.colors or {}) < prize.places then
+		problem(problems, "weeklyPrize: places e uma cor por posição")
+	end
+	if type(prize.graceSeconds) ~= "number" or prize.graceSeconds < 0 then
+		problem(problems, "weeklyPrize.graceSeconds inválido")
+	end
+	if not isPositiveNumber(prize.readCount) or prize.readCount < prize.places then
+		problem(problems, "weeklyPrize.readCount precisa cobrir o pódio")
+	end
+	-- Regra de ouro: cosmético de ranking nunca tem preço nem produto.
+	for _, field in { "price", "robux", "productId", "coins" } do
+		if prize[field] ~= nil then
+			problem(problems, `weeklyPrize.{field}: prêmio de ranking não é vendido`)
 		end
 	end
 end

@@ -19,6 +19,7 @@ local Onboarding = loadSibling("Onboarding")
 local CosmeticRules = loadSibling("CosmeticRules")
 local Potential = loadSibling("Potential")
 local Passes = loadSibling("Passes")
+local Rankings = loadSibling("Rankings")
 
 local ProfileData = {}
 
@@ -89,7 +90,7 @@ local function cleanSlime(slime: any, config: any)
 end
 
 -- Devolve a lista de correções feitas (vazia quando o perfil já estava bom).
-function ProfileData.sanitize(data: any, config: any, teamSize: number): { string }
+function ProfileData.sanitize(data: any, config: any, teamSize: number, now: number?): { string }
 	local notes: { string } = {}
 
 	-- Créditos de fusão (Robux): só faixas conhecidas e quantidades válidas.
@@ -318,6 +319,19 @@ function ProfileData.sanitize(data: any, config: any, teamSize: number): { strin
 	end
 	if type(data.tradeLog) ~= "table" then
 		data.tradeLog = {}
+	end
+
+	-- Rodada 16: contadores semanais, prêmio semanal e raros da vida inteira.
+	-- Semana "do futuro" (relógio adiantado) volta para a atual zerada.
+	Rankings.cleanWeekly(data, if type(now) == "number" then now else os.time())
+	Rankings.cleanPrize(data, config)
+	if type(data.lifetime) ~= "table" then
+		data.lifetime = {}
+	end
+	for _, key in { "captures", "auraCaptures", "rareCaptures" } do
+		if data.lifetime[key] ~= nil then
+			data.lifetime[key] = Rankings.sane(data.lifetime[key])
+		end
 	end
 
 	return notes
