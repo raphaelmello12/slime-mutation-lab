@@ -852,12 +852,18 @@ function Hud.mount(remotes: any)
 	Followers.start(Config)
 
 	-- Pistola: cada mochila nova (respawn) precisa ser observada de novo.
-	local hookedTools: { [Tool]: boolean } = setmetatable({}, { __mode = "k" }) :: any
+	-- Rodada 10: marca no próprio Tool (atributo local do cliente). A tabela fraca
+	-- antiga podia perder a entrada com o Tool vivo (indo e voltando da mochila) e
+	-- ligar o Activated duas vezes (dois tiros por clique).
 	local function hookTool(child: Instance)
-		if not child:IsA("Tool") or child.Name ~= GUN_NAME or hookedTools[child] then
+		if
+			not child:IsA("Tool")
+			or child.Name ~= GUN_NAME
+			or child:GetAttribute("GanchoCliente")
+		then
 			return
 		end
-		hookedTools[child] = true
+		child:SetAttribute("GanchoCliente", true)
 		child.Activated:Connect(function()
 			WildFx.beam(child)
 			actions.capture(selectedCharge)
