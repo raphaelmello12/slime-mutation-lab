@@ -114,6 +114,16 @@ local function onMutationStart(player: Player)
 	if profile == nil or rules.notifications.promptOnFirstMutation ~= true then
 		return
 	end
+	-- Rodada 11 (achado do playtest): sem o id de nenhuma string, nada é enviado;
+	-- pedir a permissão agora gastava o pedido (o Roblox limita a 1x/30 dias) e
+	-- marcava `notifyPrompted`, então o jogador nunca seria perguntado de novo.
+	local messages = rules.notifications
+	if
+		(messages.mutationReadyMessageId or "") == ""
+		and (messages.bossEggMessageId or "") == ""
+	then
+		return
+	end
 	local data = profile.Data
 	if data.notifyPrompted == true or not NotifySchedule.enabled(data) then
 		return

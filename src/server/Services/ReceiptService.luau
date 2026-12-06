@@ -258,19 +258,19 @@ local function processReceipt(receiptInfo: any): Enum.ProductPurchaseDecision
 		warn(`[Slime Mutation Lab] Recibo não reconhecido ({outcome}): produto {productId}`)
 		return Enum.ProductPurchaseDecision.NotProcessedYet
 	end
-	if outcome == "granted" then
-		local product = Receipts.findProduct(Config.DevProducts, receiptInfo.ProductId)
-		Remotes.push(player, grantedMessage(product))
-	end
-	if
-		outcome == "granted"
+	local converted = outcome == "granted"
 		and optionsFor(player).restricted
 		and table.find(
 				Config.Policy.paidRandomProducts,
 				(Receipts.findProduct(Config.DevProducts, receiptInfo.ProductId) or {}).id
 			)
 			~= nil
-	then
+	-- Rodada 11: convertido em crédito não diz "Compra recebida: Ovo Premium".
+	if outcome == "granted" and not converted then
+		local product = Receipts.findProduct(Config.DevProducts, receiptInfo.ProductId)
+		Remotes.push(player, grantedMessage(product))
+	end
+	if converted then
 		warn(
 			`[Slime Mutation Lab] Compra aleatória paga em região restrita convertida em crédito direto (jogador {player.UserId}).`
 		)
@@ -332,7 +332,18 @@ local function simulatePurchase(player: Player, productKey: any)
 	local outcome =
 		Receipts.applyProduct(profile.Data, purchaseId, product, os.time(), optionsFor(player))
 	if outcome == "granted" then
-		Remotes.push(player, `[Studio] {grantedMessage(product)}`)
+		local options = optionsFor(player)
+		if
+			options.restricted
+			and table.find(Config.Policy.paidRandomProducts, product.id) ~= nil
+		then
+			Remotes.push(
+				player,
+				"[Studio] Região restrita: o valor virou crédito de compra direta (Slime Épico à Escolha)."
+			)
+		else
+			Remotes.push(player, `[Studio] {grantedMessage(product)}`)
+		end
 		afterConfirmed(player, product)
 	end
 end

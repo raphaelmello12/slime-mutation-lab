@@ -171,7 +171,8 @@ local function productCard(
 	end
 	local width = UDim2.new(1 / count, -4, 1, 0)
 	if product.onceOwned == true or product.owned == true then
-		Ui.button(row, Locale.t("shop.owned"), "disabled", width, function() end)
+		-- Rodada 11: o botão ocupa a linha toda (antes 1/3 com um buraco do lado).
+		Ui.button(row, Locale.t("shop.owned"), "disabled", UDim2.fromScale(1, 1), function() end)
 		return
 	end
 	local productKey = tostring(product.id)
