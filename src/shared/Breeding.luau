@@ -461,6 +461,15 @@ function Breeding.start(
 		tradeLockedUntil = readyAt + lock,
 		breedReadyAt = readyAt + entry.resultCooldown,
 	}
+	-- Rodada 9 (auditoria S4): filho de peça paga também é pago (Compliance).
+	for _, input in consumed do
+		if input.paidRandom == true then
+			child.paidRandom = true
+		end
+		if input.paid == true then
+			child.paid = true
+		end
+	end
 	local summary = {}
 	for _, input in inputs do
 		table.insert(summary, { slimeId = input.slimeId, stars = input.stars })

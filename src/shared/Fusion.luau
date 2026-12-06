@@ -139,6 +139,9 @@ function Fusion.partners(data: any, config: any, uid: string): { string }
 			slime.uid ~= uid
 			and slime.slimeId == base.slimeId
 			and Fusion.starsOf(slime) == Fusion.starsOf(base)
+			-- Rodada 9 (auditoria S10): favorito e cadeado não são consumidos.
+			and slime.favorite ~= true
+			and slime.locked ~= true
 		then
 			table.insert(list, slime.uid)
 		end
@@ -146,7 +149,7 @@ function Fusion.partners(data: any, config: any, uid: string): { string }
 	return list
 end
 
--- Códigos: "missing", "same", "species", "stars", "max", "incubating".
+-- Códigos: "missing", "same", "species", "stars", "max", "protected", "incubating".
 function Fusion.deny(data: any, config: any, uidA: any, uidB: any): string?
 	local a = find(data, uidA)
 	local b = find(data, uidB)
@@ -164,6 +167,10 @@ function Fusion.deny(data: any, config: any, uidA: any, uidB: any): string?
 	end
 	if Fusion.starsOf(a) >= Fusion.maxStars(config) then
 		return "max"
+	end
+	-- Rodada 9 (auditoria S10): B é consumido; favorito/cadeado ficam protegidos.
+	if b.favorite == true or b.locked == true then
+		return "protected"
 	end
 	-- Pais de um ovo na incubadora ficam presos até a coleta (rodada 5).
 	local incubator = data.incubator
@@ -256,6 +263,13 @@ function Fusion.apply(
 	a.ivs = Potential.mergeMax(a, b)
 	a.obtainedAt = math.min(a.obtainedAt or 0, b.obtainedAt or 0)
 	a.inFlask = a.inFlask == true or b.inFlask == true
+	-- Rodada 9 (auditoria S4): marca de compra paga passa adiante (não "lava").
+	if b.paidRandom == true then
+		a.paidRandom = true
+	end
+	if b.paid == true then
+		a.paid = true
+	end
 	if now ~= nil and type(config.Trading) == "table" then
 		a.tradeLockedUntil = now + (config.Trading.lockSeconds or 0)
 	end

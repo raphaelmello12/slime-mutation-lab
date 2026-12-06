@@ -69,7 +69,8 @@ local function cleanSlime(slime: any, config: any)
 		slime.breedReadyAt = nil
 	end
 	-- Rodada 8: favorito, cadeado, origem paga aleatória e usos de reroll.
-	for _, flag in { "favorite", "locked", "paidRandom" } do
+	-- Rodada 9: "paid" = comprado com Robux direto (slime à escolha).
+	for _, flag in { "favorite", "locked", "paidRandom", "paid" } do
 		if slime[flag] ~= true then
 			slime[flag] = nil
 		end
@@ -239,6 +240,12 @@ function ProfileData.sanitize(data: any, config: any, teamSize: number): { strin
 	end
 	data.rerollCredits = math.floor(nonNegative(data.rerollCredits))
 	data.directSlimeCredits = math.floor(nonNegative(data.directSlimeCredits))
+	-- Rodada 9 (auditoria): Sorte do Servidor salva e crédito de política.
+	data.serverLuckCredits = math.floor(nonNegative(data.serverLuckCredits))
+	data.policyRobuxCredit = math.floor(nonNegative(data.policyRobuxCredit))
+	if data.policyLog ~= nil and type(data.policyLog) ~= "table" then
+		data.policyLog = nil
+	end
 	if data.pendingReroll ~= nil and type(data.pendingReroll) ~= "table" then
 		data.pendingReroll = nil
 	end

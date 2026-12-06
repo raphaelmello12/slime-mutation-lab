@@ -37,6 +37,7 @@ local DENY_TEXT: { [string]: string } = {
 	incubating = "Esse slime está na incubadora de mutação. Colete o ovo antes.",
 	stars = "Os dois precisam ter as MESMAS estrelas.",
 	max = "Esse slime já tem o máximo de estrelas.",
+	protected = "O segundo slime é favorito ou tem cadeado (seria consumido). Tire a marca antes.",
 	not_enough_coins = "Moedas insuficientes para a fusão.",
 	no_credit = "Sem crédito de fusão para essa faixa.",
 	bad_method = "Forma de pagamento inválida.",

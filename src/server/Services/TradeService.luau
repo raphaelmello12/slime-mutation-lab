@@ -482,7 +482,13 @@ local function accept(player: Player, value: boolean)
 	if dataA == nil or dataB == nil then
 		return
 	end
-	Trade.accept(trade, side, os.time(), RULES.countdownSeconds, Trade.fingerprint(dataA, dataB, trade))
+	Trade.accept(
+		trade,
+		side,
+		os.time(),
+		RULES.countdownSeconds,
+		Trade.fingerprint(dataA, dataB, trade)
+	)
 	pushBoth(session)
 	if type(trade.countdownEndsAt) == "number" then
 		local version = trade.version

@@ -49,6 +49,15 @@ local function request(player: Player, productKey: any, extra: any)
 	end
 	local data = profile.Data
 	local now = os.time()
+	-- Rodada 9 (auditoria S7): oferta única não é vendida de novo.
+	if
+		product.onceOnly == true
+		and type(data.onceProducts) == "table"
+		and data.onceProducts[product.id] == true
+	then
+		Remotes.push(player, "Oferta única: você já comprou este pacote.")
+		return
+	end
 	if product.rerollCredit == true then
 		local uid = if type(extra) == "table" then extra.uid else nil
 		local elementId = if type(extra) == "table" then extra.elementId else nil
@@ -130,6 +139,9 @@ function PurchaseGate.onDirectSlimeCredit(player: Player)
 		stars = 0,
 		ivs = { hp = iv, atk = iv, def = iv, spAtk = iv, spDef = iv, spd = iv },
 		tradeLockedUntil = os.time() + lock,
+		-- Rodada 9 (auditoria S4): comprado com Robux. Não entra em troca onde
+		-- IsPaidItemTradingAllowed = false.
+		paid = true,
 	})
 	data.directSlimeCredits = credits - 1
 	data.pendingDirectSlime = nil

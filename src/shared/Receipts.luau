@@ -20,6 +20,12 @@ local CosmeticRules = loadSibling("CosmeticRules")
 export type Options = {
 	historyLimit: number,
 	boostCapSeconds: number,
+	-- Rodada 9 (auditoria): política do jogador. Com `restricted`, produto da lista
+	-- `paidRandomIds` não entrega o item aleatório: o valor em Robux vira crédito
+	-- de compra direta (`directPrice` Robux = 1 Slime Épico à Escolha).
+	restricted: boolean?,
+	paidRandomIds: { string }?,
+	directPrice: number?,
 }
 
 local Receipts = {}
@@ -57,6 +63,13 @@ function Receipts.grant(data: any, product: any, now: number, boostCapSeconds: n
 	end
 	if coins > 0 then
 		data.coins = (data.coins or 0) + coins
+	end
+	-- Rodada 9 (auditoria): a Sorte do Servidor vira crédito salvo (liga quando o
+	-- recibo confirma, mesmo se o Roblox reenviar o recibo).
+	if product.serverLuck == true then
+		data.serverLuckCredits = (
+			if type(data.serverLuckCredits) == "number" then data.serverLuckCredits else 0
+		) + 1
 	end
 	if product.trainingCredit == true then
 		data.trainingCredits = (
@@ -128,7 +141,67 @@ function Receipts.grant(data: any, product: any, now: number, boostCapSeconds: n
 	end
 end
 
+local function deepClone(value: any): any
+	if type(value) ~= "table" then
+		return value
+	end
+	local copy = {}
+	for key, inner in value do
+		copy[key] = deepClone(inner)
+	end
+	return copy
+end
+
+local function deepEqual(a: any, b: any): boolean
+	if type(a) ~= "table" or type(b) ~= "table" then
+		return a == b
+	end
+	for key, value in a do
+		if not deepEqual(value, b[key]) then
+			return false
+		end
+	end
+	for key in b do
+		if a[key] == nil then
+			return false
+		end
+	end
+	return true
+end
+
+-- Rodada 9 (auditoria): item aleatório pago comprado por fora da loja numa região
+-- restrita. Não entrega nada aleatório: guarda o valor em Robux e, a cada
+-- `directPrice`, dá 1 crédito de slime direto. Devolve true se converteu.
+function Receipts.convertRestricted(data: any, product: any, options: Options): boolean
+	if options.restricted ~= true or type(options.paidRandomIds) ~= "table" then
+		return false
+	end
+	if table.find(options.paidRandomIds, product.id) == nil then
+		return false
+	end
+	local price = options.directPrice or 249
+	local value = (if type(data.policyRobuxCredit) == "number" then data.policyRobuxCredit else 0)
+		+ (if type(product.robuxLabel) == "number" then product.robuxLabel else 0)
+	local credits = math.floor(value / price)
+	data.policyRobuxCredit = value - credits * price
+	if credits > 0 then
+		data.directSlimeCredits = (
+			if type(data.directSlimeCredits) == "number" then data.directSlimeCredits else 0
+		) + credits
+	end
+	if type(data.policyLog) ~= "table" then
+		data.policyLog = {}
+	end
+	table.insert(data.policyLog, 1, { productId = product.id, credits = credits })
+	while #data.policyLog > 20 do
+		table.remove(data.policyLog)
+	end
+	return true
+end
+
 -- Credita um produto já identificado (Studio: botão Simular, sem productId real).
+-- Rodada 9 (auditoria): a entrega roda numa cópia; se der erro no meio, nada muda
+-- e o id não entra no histórico (o Roblox reenvia e entrega tudo de uma vez).
 function Receipts.applyProduct(
 	data: any,
 	purchaseId: any,
@@ -142,7 +215,26 @@ function Receipts.applyProduct(
 	if Receipts.hasPurchase(data, purchaseId) then
 		return "duplicate"
 	end
-	Receipts.grant(data, product, now, options.boostCapSeconds)
+	local stage = deepClone(data)
+	local ok = pcall(function()
+		if not Receipts.convertRestricted(stage, product, options) then
+			Receipts.grant(stage, product, now, options.boostCapSeconds)
+		end
+	end)
+	if not ok then
+		return "grant_failed"
+	end
+	for key in table.clone(data) do
+		if stage[key] == nil then
+			data[key] = nil
+		end
+	end
+	-- Só troca o que mudou (o inventário e o resto continuam a mesma tabela).
+	for key, value in stage do
+		if not deepEqual(data[key], value) then
+			data[key] = value
+		end
+	end
 	if type(data.purchaseHistory) ~= "table" then
 		data.purchaseHistory = {}
 	end
@@ -153,7 +245,7 @@ function Receipts.applyProduct(
 	return "granted"
 end
 
--- Devolve "granted", "duplicate", "unknown_product" ou "bad_receipt".
+-- Devolve "granted", "duplicate", "unknown_product", "bad_receipt" ou "grant_failed".
 function Receipts.apply(
 	data: any,
 	purchaseId: any,

@@ -20,6 +20,7 @@ local RunService = game:GetService("RunService")
 local Analytics = require(script.Parent.Analytics)
 local DataService = require(script.Parent.DataService)
 local Luck = require(script.Parent.Luck)
+local PolicyGate = require(script.Parent.PolicyGate)
 local RateLimiter = require(script.Parent.RateLimiter)
 local Remotes = require(script.Parent.Parent.Remotes)
 
@@ -63,8 +64,29 @@ function ReceiptService.setTrainingHandler(handler: (Player) -> ())
 	trainingHandler = handler
 end
 
+-- Opções do recibo com a política do jogador (rodada 9, auditoria S3).
+local function optionsFor(player: Player): any
+	local options = table.clone(OPTIONS)
+	local policy = PolicyGate.get(player)
+	options.restricted = policy ~= nil and policy.paidRandomRestricted == true
+	options.paidRandomIds = Config.Policy.paidRandomProducts
+	local direct = Config.devProductsById.slime_escolhido_epico
+	options.directPrice = if direct ~= nil then direct.robuxLabel else nil
+	return options
+end
+
 -- Sorte do Servidor: liga para todos e anuncia o nome de quem comprou.
+-- Rodada 9: consome o crédito salvo no perfil (o recibo só guarda o crédito).
 local function startServerLuck(player: Player)
+	local profile = DataService.getProfile(player)
+	if profile == nil or not profile:IsActive() then
+		return
+	end
+	local credits = profile.Data.serverLuckCredits
+	if type(credits) ~= "number" or credits <= 0 then
+		return
+	end
+	profile.Data.serverLuckCredits = credits - 1
 	local seconds = Luck.startServerBoost(player.DisplayName)
 	local minutes = math.ceil(seconds / 60)
 	for _, other in Players:GetPlayers() do
@@ -74,6 +96,55 @@ local function startServerLuck(player: Player)
 		)
 	end
 end
+
+-- Rodada 9 (auditoria B1): ações que usam créditos salvos. Todas conferem o
+-- crédito antes, então rodar de novo (recibo repetido, volta ao jogo) é seguro.
+local function positive(value: any): boolean
+	return type(value) == "number" and value > 0
+end
+
+local function runPending(player: Player)
+	local profile = DataService.getProfile(player)
+	if profile == nil or not profile:IsActive() then
+		return
+	end
+	local data = profile.Data
+	-- Só chama quem tem crédito E pedido pendente (senão o handler avisaria à toa).
+	local fusion = fusionHandler
+	if fusion ~= nil and type(data.pendingFusion) == "table" then
+		local any = false
+		for _, count in data.fusionCredits or {} do
+			any = any or positive(count)
+		end
+		if any then
+			task.defer(fusion, player)
+		end
+	end
+	local training = trainingHandler
+	if
+		training ~= nil
+		and positive(data.trainingCredits)
+		and type(data.pendingTraining) == "table"
+	then
+		task.defer(training, player)
+	end
+	local reroll = rerollHandler
+	if reroll ~= nil and positive(data.rerollCredits) and data.pendingReroll ~= nil then
+		task.defer(reroll, player)
+	end
+	local direct = directSlimeHandler
+	if
+		direct ~= nil
+		and positive(data.directSlimeCredits)
+		and type(data.pendingDirectSlime) == "table"
+	then
+		task.defer(direct, player)
+	end
+	if positive(data.serverLuckCredits) then
+		task.defer(startServerLuck, player)
+	end
+end
+ReceiptService.runPending = runPending
 
 local function afterConfirmed(player: Player, product: any?)
 	if product == nil then
@@ -96,7 +167,7 @@ local function afterConfirmed(player: Player, product: any?)
 		task.defer(direct, player)
 	end
 	if product.serverLuck == true then
-		startServerLuck(player)
+		task.defer(startServerLuck, player)
 	end
 	-- Analytics: compra (IAP) e moedas que entraram por ela.
 	local profile = DataService.getProfile(player)
@@ -168,9 +239,9 @@ local function processReceipt(receiptInfo: any): Enum.ProductPurchaseDecision
 		receiptInfo.ProductId,
 		Config.DevProducts,
 		os.time(),
-		OPTIONS
+		optionsFor(player)
 	)
-	if outcome == "unknown_product" or outcome == "bad_receipt" then
+	if outcome == "unknown_product" or outcome == "bad_receipt" or outcome == "grant_failed" then
 		local productId = tostring(receiptInfo.ProductId)
 		warn(`[Slime Mutation Lab] Recibo não reconhecido ({outcome}): produto {productId}`)
 		return Enum.ProductPurchaseDecision.NotProcessedYet
@@ -179,11 +250,30 @@ local function processReceipt(receiptInfo: any): Enum.ProductPurchaseDecision
 		local product = Receipts.findProduct(Config.DevProducts, receiptInfo.ProductId)
 		Remotes.push(player, grantedMessage(product))
 	end
+	if
+		outcome == "granted"
+		and optionsFor(player).restricted
+		and table.find(
+				Config.Policy.paidRandomProducts,
+				(Receipts.findProduct(Config.DevProducts, receiptInfo.ProductId) or {}).id
+			)
+			~= nil
+	then
+		warn(
+			`[Slime Mutation Lab] Compra aleatória paga em região restrita convertida em crédito direto (jogador {player.UserId}).`
+		)
+		Remotes.push(
+			player,
+			"Esse item não está disponível na sua região: o valor virou crédito de compra direta (Slime Épico à Escolha)."
+		)
+	end
 
 	local product = Receipts.findProduct(Config.DevProducts, receiptInfo.ProductId)
 	if DataService.isUsingMock() then
 		if outcome == "granted" then
 			afterConfirmed(player, product)
+		elseif outcome == "duplicate" then
+			runPending(player)
 		end
 		return Enum.ProductPurchaseDecision.PurchaseGranted
 	end
@@ -192,6 +282,10 @@ local function processReceipt(receiptInfo: any): Enum.ProductPurchaseDecision
 		-- Só agora (crédito salvo) a fusão pendente pode rodar.
 		if outcome == "granted" then
 			afterConfirmed(player, product)
+		elseif outcome == "duplicate" then
+			-- Rodada 9 (auditoria B1): o 1º save demorou e o Roblox reenviou. O crédito
+			-- já estava salvo; roda agora o que ficou pendente (sorte, fusão...).
+			runPending(player)
 		end
 		return Enum.ProductPurchaseDecision.PurchaseGranted
 	end
@@ -223,7 +317,8 @@ local function simulatePurchase(player: Player, productKey: any)
 		Remotes.push(player, "[Studio] Oferta única já comprada nesta conta.")
 		return
 	end
-	local outcome = Receipts.applyProduct(profile.Data, purchaseId, product, os.time(), OPTIONS)
+	local outcome =
+		Receipts.applyProduct(profile.Data, purchaseId, product, os.time(), optionsFor(player))
 	if outcome == "granted" then
 		Remotes.push(player, `[Studio] {grantedMessage(product)}`)
 		afterConfirmed(player, product)
@@ -235,6 +330,11 @@ function ReceiptService.start()
 
 	DataService.onPlayerReleasing(function(player)
 		simulateLimiter:forget(player)
+	end)
+	-- Rodada 9 (auditoria B1): crédito salvo que não rodou (servidor caiu, recibo
+	-- repetido) roda quando o jogador volta.
+	DataService.onPlayerReady(function(player)
+		task.delay(3, runPending, player)
 	end)
 
 	if RunService:IsStudio() then

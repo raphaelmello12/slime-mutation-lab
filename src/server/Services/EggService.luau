@@ -16,6 +16,7 @@ local RateLimiter = require(script.Parent.RateLimiter)
 local Luck = require(script.Parent.Luck)
 local Progress = require(script.Parent.Progress)
 local Economy = require(script.Parent.Economy)
+local PolicyGate = require(script.Parent.PolicyGate)
 local Remotes = require(script.Parent.Parent.Remotes)
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -63,6 +64,12 @@ end
 local function open(player: Player, data: any, key: any, count: any)
 	if data.tutorialDone ~= true then
 		Remotes.push(player, "Termine o tutorial antes de chocar ovos.")
+		return
+	end
+	-- Rodada 9 (auditoria S3): Ovo Premium é item aleatório pago; em região
+	-- restrita não abre (nem comprado por fora da loja).
+	if key == "premium" and PolicyGate.get(player).paidRandomRestricted == true then
+		Remotes.push(player, "O Ovo Premium não está disponível na sua região.")
 		return
 	end
 	local denial = EggRules.openDeny(data, Config, key, count)

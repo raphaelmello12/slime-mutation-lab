@@ -41,10 +41,10 @@ function Compliance.canOffer(config: any, policy: any, productKey: string): bool
 	return true
 end
 
--- Troca: slime de compra aleatória paga não entra se a política de QUALQUER um
--- dos dois proibir troca de item pago.
+-- Troca: slime de compra paga (aleatória `paidRandom` ou direta `paid`, rodada 9)
+-- não entra se a política de QUALQUER um dos dois proibir troca de item pago.
 function Compliance.tradeSlimeDeny(slime: any, policyA: any, policyB: any): string?
-	if slime == nil or slime.paidRandom ~= true then
+	if slime == nil or (slime.paidRandom ~= true and slime.paid ~= true) then
 		return nil
 	end
 	for _, policy in { policyA, policyB } do
