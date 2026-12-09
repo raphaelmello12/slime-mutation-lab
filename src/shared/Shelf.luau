@@ -5,6 +5,14 @@
 local Shelf = {}
 
 function Shelf.upgradeCost(slotsNow: number, showcase: any): number
+	-- Rodada 5: tabela de preços por slot (fallback: base × slots).
+	local costs = showcase.upgradeCosts
+	if type(costs) == "table" then
+		local price = costs[slotsNow - showcase.baseSlots + 1]
+		if type(price) == "number" then
+			return price
+		end
+	end
 	return showcase.upgradeBaseCost * slotsNow
 end
 

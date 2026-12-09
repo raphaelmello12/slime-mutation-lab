@@ -79,10 +79,16 @@ return function(test, eq, close, config)
 		eq(TypeChart.multiplier(config.TypeChart, "Agua", "Fogo"), 2, "água fogo")
 		eq(TypeChart.multiplier(config.TypeChart, "Fogo", "Agua"), 0.5, "fogo água")
 		eq(TypeChart.multiplier(config.TypeChart, "Normal", "Fogo"), 1, "neutro")
-		eq(TypeChart.multiplier(config.TypeChart, "Eletrico", "Terra"), 0.5, "elétrico terra")
-		eq(Battle.damage(20, 10, 2, 1, 0.45), 35, "dano forte")
-		eq(Battle.damage(20, 10, 0.5, 1, 0.45), 5, "dano fraco")
-		eq(Battle.damage(1, 1000, 1, 1, 0.45), 1, "dano mínimo")
+		eq(TypeChart.multiplier(config.TypeChart, "Eletrico", "Terra"), 0, "elétrico terra")
+		-- Rodada 6: fórmula clássica (nível, poder, A/D, mesmo elemento, tipo, variação).
+		local damage = { divisor = 25, flat = 2 }
+		eq(Battle.damage(1, 40, 10, 10, 1, 1, 1, damage), 5, "neutro: 2,4×40/25+2 = 5,84")
+		eq(Battle.damage(1, 40, 10, 10, 1, 2, 1, damage), 11, "super eficaz dobra")
+		eq(Battle.damage(1, 40, 10, 10, 1.25, 2, 1, damage), 14, "mesmo elemento ×1,25")
+		eq(Battle.damage(1, 40, 10, 10, 1, 0.5, 1, damage), 2, "pouco eficaz")
+		eq(Battle.damage(1, 40, 10, 10, 1, 0, 1, damage), 0, "imune = 0")
+		eq(Battle.damage(1, 40, 1, 1000, 1, 0.5, 0.85, damage), 1, "dano mínimo 1")
+		eq(Battle.damage(11, 40, 10, 10, 1, 1, 1, damage), 12, "nível alto bate mais")
 	end)
 
 	test("poder empilha raridade e mutação e ignora aura", function()
@@ -98,10 +104,11 @@ return function(test, eq, close, config)
 			"só a mutação mais alta"
 		)
 		local stats = config.slimesById.slime_normal_01.baseStats
-		eq(Power.of(stats, 1, "Comum", {}, config), 65, "poder base")
-		local withMutation = Power.of(stats, 1, "Comum", { "Dourado" }, config)
-		eq(withMutation, Power.of(stats, 1, "Comum", { "Dourado" }, config), "estável")
-		if withMutation <= 65 then
+		-- 6 atributos × pesos, com IV neutro (50% = +10%): 64 × 1,1 = 70.
+		eq(Power.of(stats, 0, "Comum", {}, config), 70, "poder base")
+		local withMutation = Power.of(stats, 0, "Comum", { "Dourado" }, config)
+		eq(withMutation, Power.of(stats, 0, "Comum", { "Dourado" }, config), "estável")
+		if withMutation <= 70 then
 			error("mutação deveria aumentar o poder")
 		end
 	end)
@@ -112,7 +119,6 @@ return function(test, eq, close, config)
 				key = key,
 				name = key,
 				elementId = element,
-				level = 1,
 				rarityId = "Comum",
 				mutationIds = {},
 				baseStats = { hp = 80, atk = 20, def = 6, spd = if side == "player" then 30 else 8 },
@@ -175,25 +181,21 @@ return function(test, eq, close, config)
 	end)
 
 	test("captura com carga, pistola e pity", function()
-		local full = Capture.chance(0.45, 1, 1, 1, 1, config.Combat, config.Gun)
-		local low = Capture.chance(0.45, 1, 0, 1, 1, config.Combat, config.Gun)
-		local upgraded = Capture.chance(0.45, 1, 1, 1, 4, config.Combat, config.Gun)
-		local master = Capture.chance(
-			0.45,
-			config.chargesById.carga_mestra.multiplier,
-			1,
-			1,
-			1,
-			config.Combat,
-			config.Gun
-		)
-		close(full, 0.45, 1e-9, "hp cheio")
-		close(low, 0.45 * 1.5, 1e-9, "hp zerado")
+		local rules = config.Combat.capture
+		local basic = Capture.chargeFactor(config.chargesById.carga_basica, rules)
+		local full = Capture.chance(0.45, basic, 1, false, 1, 1, rules, config.Gun)
+		local low = Capture.chance(0.45, basic, 0, false, 1, 1, rules, config.Gun)
+		local stunned = Capture.chance(0.45, basic, 0, true, 1, 1, rules, config.Gun)
+		local upgraded = Capture.chance(0.45, basic, 1, false, 1, 4, rules, config.Gun)
+		close(full, 0.45 * rules.hpFactorFull, 1e-9, "hp cheio")
+		close(low, 0.45 * rules.hpFactorLow, 1e-9, "hp quase zero")
+		close(stunned, math.min(rules.chanceCap, 0.45 * rules.stunnedFactor), 1e-9, "atordoado")
 		close(Capture.gunFactor(1, config.Gun), 1, 1e-9, "nível 1")
 		close(Capture.gunFactor(4, config.Gun), 1.09, 1e-9, "nível 4")
-		close(upgraded, 0.45 * 1.09, 1e-9, "pistola")
-		if master <= full then
-			error("carga mestra deveria capturar mais")
+		close(upgraded, 0.45 * rules.hpFactorFull * 1.09, 1e-9, "pistola")
+		local boa = Capture.chargeFactor(config.chargesById.carga_boa, rules)
+		if boa <= basic then
+			error("carga boa (moedas) deveria capturar mais")
 		end
 		eq(Capture.displayed(0.2, 7, 8), 1, "pity visível")
 		local success, nextPity = Capture.attempt(0, function()
@@ -227,7 +229,12 @@ return function(test, eq, close, config)
 		eq(Shelf.deny(data, 3, "a"), "bad_slot", "slot")
 		data.shelf[1] = "a"
 		eq(Shelf.deny(data, 2, "a"), "duplicate", "duplicado")
-		eq(Shelf.upgradeCost(3, config.Showcase), config.Showcase.upgradeBaseCost * 3, "custo")
+		eq(
+			Shelf.upgradeCost(3, config.Showcase),
+			config.Showcase.upgradeCosts[1],
+			"custo (rodada 5: tabela)"
+		)
+		eq(Shelf.upgradeCost(3, { baseSlots = 3, upgradeBaseCost = 200 }), 600, "custo sem tabela")
 	end)
 
 	test("slime exclusivo do chefe não está em ovo", function()

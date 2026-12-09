@@ -1,32 +1,22 @@
 --!strict
 
--- Frascos de vidro na prateleira. O slime capturado fica dentro.
--- A aura, se houver, é pendurada no corpo do slime.
+-- Frascos de vidro na prateleira do laboratório, só no cliente de cada jogador.
+-- O slime fica dentro do frasco; a aura (Brilho/Prisma), se houver, fica no slime.
+-- Só reconstrói quando a prateleira muda, para não piscar a cada segundo de renda.
 
 local Workspace = game:GetService("Workspace")
 
-local function requireSibling(name: string): any
-	local child = script.Parent:WaitForChild(name)
-	if not child:IsA("ModuleScript") then
-		error(name)
-	end
-	return require(child)
-end
-
-local AuraVisual = requireSibling("AuraVisual")
+local Ui = require(script.Parent:WaitForChild("Ui")) :: any
+local SlimeVisual = require(script.Parent:WaitForChild("SlimeVisual")) :: any
 
 local Showcase = {}
 
-local function colorFrom(channels: any): Color3
-	if type(channels) ~= "table" then
-		return Color3.fromRGB(126, 224, 164)
-	end
-	return Color3.fromRGB(
-		tonumber(channels[1]) or 126,
-		tonumber(channels[2]) or 224,
-		tonumber(channels[3]) or 164
-	)
-end
+local FALLBACK_ANCHOR = CFrame.new(0, 4.4, -19.5)
+local FLASK_HEIGHT = 2.2
+local FLASK_WIDTH = 1.5
+local MAX_SPACING = 2.6
+
+local lastSignature = ""
 
 local function ensureFolder(): Folder
 	local existing = Workspace:FindFirstChild("LabShowcase")
@@ -42,93 +32,147 @@ local function ensureFolder(): Folder
 	return folder
 end
 
-local function flask(parent: Instance, cf: CFrame, slot: any, aurasById: any)
+-- Devolve a âncora, o comprimento da prateleira e se veio do mapa (false = posição padrão).
+local function anchor(): (CFrame, number, boolean)
+	local world = Workspace:FindFirstChild("Mundo")
+	local lab = if world ~= nil then world:FindFirstChild("Laboratorio") else nil
+	local part = if lab ~= nil then lab:FindFirstChild("AncoraPrateleira") else nil
+	if part ~= nil and part:IsA("BasePart") then
+		local attribute = part:GetAttribute("Comprimento")
+		local length: number = if type(attribute) == "number" then attribute else 20
+		return part.CFrame, length, true
+	end
+	return FALLBACK_ANCHOR, 20, false
+end
+
+function Showcase.hasAnchor(): boolean
+	local _, _, found = anchor()
+	return found
+end
+
+local function signature(shelf: { any }): string
+	local _, _, found = anchor()
+	local parts: { string } = { if found then "mapa" else "padrao" }
+	for _, slot in shelf do
+		if type(slot) == "table" then
+			local visual = if type(slot.visual) == "table" then slot.visual else {}
+			local cosmetics = if type(visual.cosmetics) == "table" then visual.cosmetics else {}
+			table.insert(
+				parts,
+				`{tostring(slot.uid)}:{tostring(slot.auraId)}:{table.concat(cosmetics, ",")}:{tostring(
+					slot.stars
+				)}:{tostring(visual.mutationId)}:{tostring(slot.label or slot.displayName)}:{tostring(
+					slot.flaskPerMinute
+				)}:{tostring(slot.empty)}`
+			)
+		end
+	end
+	return table.concat(parts, "|")
+end
+
+local function part(parent: Instance, name: string, size: Vector3, cf: CFrame): Part
+	local piece = Instance.new("Part")
+	piece.Name = name
+	piece.Size = size
+	piece.CFrame = cf
+	piece.Anchored = true
+	piece.CanCollide = false
+	piece.CanQuery = false
+	piece.CastShadow = false
+	piece.TopSurface = Enum.SurfaceType.Smooth
+	piece.BottomSurface = Enum.SurfaceType.Smooth
+	piece.Parent = parent
+	return piece
+end
+
+local function flask(parent: Instance, cf: CFrame, slot: any, config: any)
 	local model = Instance.new("Model")
 	model.Name = `Frasco_{slot.slot or 0}`
+	local empty = slot.empty == true
 
-	local glass = Instance.new("Part")
-	glass.Name = "Vidro"
-	glass.Size = Vector3.new(1.35, 2.15, 1.35)
+	local glass = part(
+		model,
+		"Vidro",
+		Vector3.new(FLASK_HEIGHT, FLASK_WIDTH, FLASK_WIDTH),
+		cf * CFrame.Angles(0, 0, math.rad(90))
+	)
+	glass.Shape = Enum.PartType.Cylinder
 	glass.Material = Enum.Material.Glass
-	glass.Transparency = if slot.empty == true then 0.72 else 0.4
-	glass.Color = Color3.fromRGB(206, 228, 236)
-	glass.Anchored = true
-	glass.CanCollide = false
-	glass.CFrame = cf
-	glass.Parent = model
+	glass.Color = Color3.fromRGB(206, 236, 244)
+	glass.Transparency = if empty then 0.75 else 0.55
 
-	local cork = Instance.new("Part")
-	cork.Name = "Rolha"
-	cork.Size = Vector3.new(0.72, 0.22, 0.72)
+	local cork = part(
+		model,
+		"Rolha",
+		Vector3.new(0.3, 0.8, 0.8),
+		cf * CFrame.new(0, FLASK_HEIGHT / 2 + 0.12, 0) * CFrame.Angles(0, 0, math.rad(90))
+	)
+	cork.Shape = Enum.PartType.Cylinder
 	cork.Color = Color3.fromRGB(122, 78, 46)
 	cork.Material = Enum.Material.Wood
-	cork.Anchored = true
-	cork.CanCollide = false
-	cork.CFrame = cf * CFrame.new(0, 1.15, 0)
-	cork.Parent = model
 
-	local title = if slot.empty == true then "Vazio" else tostring(slot.displayName or "Slime")
+	local title = if empty then "Vazio" else tostring(slot.label or slot.displayName or "Slime")
+	if not empty and type(slot.stars) == "number" and slot.stars > 0 then
+		title ..= " " .. string.rep("★", slot.stars)
+	end
 	if type(slot.auraName) == "string" and slot.auraName ~= "" then
 		title ..= ` · {slot.auraName}`
 	end
-
+	-- Rodada 5: quanto este frasco rende.
+	if not empty and type(slot.flaskPerMinute) == "number" then
+		title ..= "\n+" .. Ui.formatRate(slot.flaskPerMinute) .. " moedas/min"
+	end
 	local billboard = Instance.new("BillboardGui")
-	billboard.Size = UDim2.fromOffset(140, 36)
-	billboard.StudsOffset = Vector3.new(0, 1.7, 0)
-	billboard.AlwaysOnTop = true
+	billboard.Size = UDim2.fromOffset(150, 44)
+	billboard.StudsOffset = Vector3.new(0, FLASK_HEIGHT / 2 + 0.8, 0)
+	billboard.MaxDistance = 40
 	billboard.Parent = glass
-
 	local text = Instance.new("TextLabel")
 	text.BackgroundTransparency = 1
 	text.Size = UDim2.fromScale(1, 1)
-	text.Font = Enum.Font.GothamMedium
-	text.TextSize = 14
-	text.TextColor3 = Color3.fromRGB(236, 240, 248)
+	text.Font = Enum.Font.GothamBold
+	text.TextScaled = true
+	text.TextStrokeTransparency = 0.4
+	text.TextColor3 = if empty then Ui.COLORS.muted else Ui.colorFrom(slot.rarityColor)
 	text.Text = title
+	text.AutoLocalize = false
 	text.Parent = billboard
 
-	if slot.empty ~= true then
-		local blob = Instance.new("Part")
-		blob.Name = "Slime"
-		blob.Shape = Enum.PartType.Ball
-		blob.Size = Vector3.new(0.85, 0.85, 0.85)
-		blob.Color = colorFrom(slot.rarityColor)
-		blob.Material = Enum.Material.SmoothPlastic
-		blob.Anchored = true
-		blob.CanCollide = false
-		blob.CFrame = cf * CFrame.new(0, -0.35, 0)
-		blob.Parent = model
-		local auraId = slot.auraId
-		if type(auraId) == "string" then
-			AuraVisual.attach(blob, auraId, aurasById)
-		end
+	if not empty and type(slot.visual) == "table" then
+		-- Slime com cosméticos e auras dentro do frasco, de frente para o laboratório.
+		local slime = SlimeVisual.build(slot.visual, config, { scale = 0.85, skipTrail = true })
+		slime:PivotTo(
+			cf * CFrame.new(0, -FLASK_HEIGHT / 2 + 0.05, 0) * CFrame.Angles(0, math.pi, 0)
+		)
+		slime.Parent = model
+	end
+	if type(slot.rarityAuraName) == "string" and slot.rarityAuraName ~= "" then
+		text.Text = title .. ` · {slot.rarityAuraName}`
 	end
 
 	model.Parent = parent
 end
 
-function Showcase.render(state: any, aurasById: any)
-	local folder = ensureFolder()
-	folder:ClearAllChildren()
-
-	local bench = Instance.new("Part")
-	bench.Name = "Bancada"
-	bench.Anchored = true
-	bench.CanCollide = true
-	bench.Size = Vector3.new(16, 0.4, 3)
-	bench.Color = Color3.fromRGB(36, 40, 52)
-	bench.CFrame = CFrame.new(0, 0.7, -14)
-	bench.Parent = folder
-
+function Showcase.render(state: any, config: any)
 	local shelf = if type(state) == "table" then state.shelf else nil
 	if type(shelf) ~= "table" then
 		return
 	end
+	local currentSignature = signature(shelf)
+	local folder = ensureFolder()
+	if currentSignature == lastSignature and #folder:GetChildren() > 0 then
+		return
+	end
+	lastSignature = currentSignature
+	folder:ClearAllChildren()
+
+	local base, length = anchor()
 	local count = #shelf
+	local spacing = math.min(MAX_SPACING, (length - 1) / math.max(count, 1))
 	for index, slot in shelf do
 		if type(slot) == "table" then
-			local x = (index - (count + 1) / 2) * 2.3
-			flask(folder, CFrame.new(x, 1.9, -14), slot, aurasById)
+			local x = (index - (count + 1) / 2) * spacing
+			flask(folder, base * CFrame.new(x, 0, 0), slot, config)
 		end
 	end
 end

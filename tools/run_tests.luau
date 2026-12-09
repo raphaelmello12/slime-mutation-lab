@@ -2,6 +2,15 @@
 -- Roda fora do Studio: `lune run tools/run_tests`
 
 local config = require("./load_config")
+
+-- Rodada 6: os productId da config são placeholders (0) até o Raphael criar os
+-- produtos no Creator Hub. Para testar o caminho do recibo, os testes dão ids
+-- fictícios únicos aos produtos (como se já estivessem publicados).
+for index, product in config.DevProducts do
+	if product.productId == 0 then
+		product.productId = 900000 + index
+	end
+end
 local RNG = require("../src/shared/RNG")
 local HatchRoll = require("../src/shared/HatchRoll")
 local HatchRules = require("../src/shared/HatchRules")
@@ -318,9 +327,9 @@ test("renda, resto e teto offline", function()
 	local perSecond = Income.slimePerSecond({
 		slimeId = "slime_normal_01",
 		mutations = { "Dourado" },
-		level = 3,
 	}, config.slimesById, config.mutationsById)
-	eq(perSecond, 1 * 2 * 3, "base * mutação * nível")
+	local base = config.slimesById.slime_normal_01.baseIncome
+	close(perSecond, base * 2, 1e-12, "base * mutação (sem nível de slime)")
 end)
 
 test("limite de pedidos", function()
@@ -397,6 +406,62 @@ end)
 
 local extra = require("./extra_tests")
 extra(test, eq, close, config)
+
+local mvp = require("./mvp_tests")
+mvp(test, eq, close, config)
+
+local round3 = require("./round3_tests")
+round3(test, eq, close, config)
+
+local round4 = require("./round4_tests")
+round4(test, eq, close, config)
+
+local looks = require("./looks_tests")
+looks(test, eq, close, config)
+
+local round5 = require("./round5_tests")
+round5(test, eq, close, config)
+
+local round6 = require("./round6_tests")
+round6(test, eq, close, config)
+local round7 = require("./round7_tests")
+round7(test, eq, close, config)
+-- Rodada 8, parte 2: catálogo de cosméticos.
+local round8Cosmetics = require("./round8_cosmetics_tests")
+round8Cosmetics(test, eq, close, config)
+local round8 = require("./round8_tests")
+round8(test, eq, close, config)
+-- Rodada 9: auditoria, terrenos de caça grandes e testes pesados.
+local round9 = require("./round9_tests")
+round9(test, eq, close, config)
+local round9b = require("./round9b_tests")
+round9b(test, eq, close, config)
+-- Rodada 10: parte 0 (convite, Premium, farm AFK, avisos) e loja.
+local round10 = require("./round10_tests")
+round10(test, eq, close, config)
+
+local round11 = require("./round11_tests")
+round11(test, eq, close, config)
+-- Rodada 12: pistola, áreas, Lendário/Mítico shiny e limite de slimes.
+local round12 = require("./round12_tests")
+round12(test, eq, close, config)
+-- Rodada 13: cargas com aura, mercado de cargas e economia por nível.
+local round13 = require("./round13_tests")
+round13(test, eq, close, config)
+-- Rodada 14: Lendário/Mítico por jogador (anti-azar, reserva, pity individual).
+local round14 = require("./round14_tests")
+round14(test, eq, close, config)
+-- Rodada 15: pendências da rodada 14 (A2, A3, B1) e bateria de bugs.
+local round15 = require("./round15_tests")
+round15(test, eq, close, config)
+local round15Bugs = require("./round15_bugs_tests")
+round15Bugs(test, eq, close, config)
+-- Rodada 16: rankings semanais, novos globais e prêmio cosmético semanal.
+local round16 = require("./round16_tests")
+round16(test, eq, close, config)
+-- Rodada 17: pity por ovo, anti-azar por tempo, laboratório.
+local round17 = require("./round17_tests")
+round17(test, eq, close, config)
 
 test("simulação de 200000 chocas", function()
 	local report = Odds.simulate(200000, 2)

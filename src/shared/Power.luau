@@ -1,9 +1,29 @@
 --!strict
 
 -- Poder de combate. Aura não entra: esta função nem lê esse campo.
--- Atributo efetivo = base * (1 + (nível - 1) * crescimento) * raridade * mutações.
+-- Atributo efetivo = base * (1 + dificuldade * crescimento) * raridade * mutações * IV.
+-- Rodada 7: slime NÃO tem nível no v1 (as estrelas fazem esse papel). `difficulty` só
+-- existe para inimigos de NPC (selvagem por zona, chefe, treinador); slime do jogador = 0.
+-- Estrelas (fusão) multiplicam HP, Ataque e Poder Elemental: 1 + statPerStar × estrelas.
+-- IV (rodada 6): cada atributo × (1 + bonusAtMax × IV/100). Sem IV = 50 (neutro).
+
+local function load(name: string): any
+	local ok, className = pcall(function()
+		return script.ClassName
+	end)
+	if ok and className == "ModuleScript" then
+		return require(script.Parent[name])
+	end
+	return (require :: any)("./" .. name)
+end
+
+local Potential = load("Potential")
 
 local Power = {}
+
+Power.STATS = Potential.STATS
+-- Atributos que as estrelas aumentam.
+Power.STARRED = { hp = true, atk = true, spAtk = true }
 
 function Power.statMultiplier(rarityId: string, mutationIds: { string }, config: any): number
 	local rarity = config.raritiesById[rarityId]
@@ -23,46 +43,70 @@ function Power.statMultiplier(rarityId: string, mutationIds: { string }, config:
 	return total
 end
 
-function Power.levelFactor(level: number, growth: number): number
-	local safe = if level >= 1 then level else 1
-	return 1 + (safe - 1) * growth
+-- Fator da dificuldade de um inimigo de NPC (0 = neutro, igual ao slime do jogador).
+function Power.difficultyFactor(difficulty: number?, growth: number): number
+	local safe = if type(difficulty) == "number" and difficulty > 0 then difficulty else 0
+	return 1 + safe * growth
+end
+
+-- Bônus linear das estrelas (HP e ATK). 0 estrelas = 1.
+function Power.starFactor(rarityId: string, stars: number?, config: any): number
+	local count = if type(stars) == "number" then math.max(0, stars) else 0
+	if count == 0 or type(config.Fusion) ~= "table" then
+		return 1
+	end
+	local entry = config.Fusion.byRarity[rarityId]
+	local perStar = if entry ~= nil and type(entry.statPerStar) == "number"
+		then entry.statPerStar
+		else 0
+	return 1 + perStar * count
 end
 
 function Power.effectiveStats(
 	base: any,
-	level: number,
+	difficulty: number?,
 	rarityId: string,
 	mutationIds: { string },
-	config: any
+	config: any,
+	stars: number?,
+	ivs: any?
 ): any
-	local scale = Power.levelFactor(level, config.Combat.levelGrowth)
+	local scale = Power.difficultyFactor(difficulty, config.Combat.difficultyGrowth)
 		* Power.statMultiplier(rarityId, mutationIds, config)
-	return {
-		hp = base.hp * scale,
-		atk = base.atk * scale,
-		def = base.def * scale,
-		spd = base.spd * scale,
-	}
+	local starred = scale * Power.starFactor(rarityId, stars, config)
+	local result = {}
+	for _, stat in Power.STATS do
+		local baseValue = base[stat]
+		if type(baseValue) ~= "number" then
+			-- Config antiga (4 atributos): Poder/Resistência Elemental espelham ATK/DEF.
+			baseValue = if stat == "spAtk" then base.atk elseif stat == "spDef" then base.def else 0
+		end
+		local iv = if type(ivs) == "table" then ivs[stat] else nil
+		result[stat] = baseValue
+			* (if Power.STARRED[stat] then starred else scale)
+			* Potential.factor(config, iv)
+	end
+	return result
 end
 
 function Power.value(stats: any, weights: any): number
-	return math.floor(
-		stats.hp * weights.hp
-			+ stats.atk * weights.atk
-			+ stats.def * weights.def
-			+ stats.spd * weights.spd
-			+ 1e-6
-	)
+	local total = 0
+	for _, stat in Power.STATS do
+		total += (stats[stat] or 0) * (weights[stat] or 0)
+	end
+	return math.floor(total + 1e-6)
 end
 
 function Power.of(
 	base: any,
-	level: number,
+	difficulty: number?,
 	rarityId: string,
 	mutationIds: { string },
-	config: any
+	config: any,
+	stars: number?,
+	ivs: any?
 ): number
-	local stats = Power.effectiveStats(base, level, rarityId, mutationIds, config)
+	local stats = Power.effectiveStats(base, difficulty, rarityId, mutationIds, config, stars, ivs)
 	return Power.value(stats, config.Combat.weights)
 end
 

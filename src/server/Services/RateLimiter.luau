@@ -5,6 +5,10 @@
 
 local RateLimiter = {}
 
+-- Rodada 9 (auditoria B7): todos os limitadores criados, para esquecer o jogador
+-- de uma vez no PlayerRemoving (mesmo se o perfil nunca carregou).
+local all: { any } = {}
+
 export type Limiter = {
 	allow: (self: Limiter, key: any, now: number) -> boolean,
 	forget: (self: Limiter, key: any) -> (),
@@ -51,7 +55,14 @@ function RateLimiter.new(limit: number, windowSeconds: number): Limiter
 		stamps[key] = nil
 	end
 
+	table.insert(all, limiter)
 	return limiter
+end
+
+function RateLimiter.forgetAll(key: any)
+	for _, limiter in all do
+		limiter:forget(key)
+	end
 end
 
 return RateLimiter

@@ -2,7 +2,7 @@
 
 local Index = require("../src/shared/Index")
 
-return Index.build({
+local config = Index.build({
 	Rarities = require("../src/shared/Config/Rarities"),
 	Mutations = require("../src/shared/Config/Mutations"),
 	Elements = require("../src/shared/Config/Elements"),
@@ -17,4 +17,45 @@ return Index.build({
 	Combat = require("../src/shared/Config/Combat"),
 	Gun = require("../src/shared/Config/Gun"),
 	Showcase = require("../src/shared/Config/Showcase"),
+	Hunting = require("../src/shared/Config/Hunting"),
+	Tutorial = require("../src/shared/Config/Tutorial"),
+	Cosmetics = require("../src/shared/Config/Cosmetics"),
+	CosmeticCatalog = require("../src/shared/Config/CosmeticCatalog"),
+	RarityAuras = require("../src/shared/Config/RarityAuras"),
+	Skills = require("../src/shared/Config/Skills"),
+	Fusion = require("../src/shared/Config/Fusion"),
+	Pacing = require("../src/shared/Config/Pacing"),
+	SlimeLooks = require("../src/shared/Config/SlimeLooks"),
+	Mutants = require("../src/shared/Config/Mutants"),
+	Breeding = require("../src/shared/Config/Breeding"),
+	Trading = require("../src/shared/Config/Trading"),
+	Flasks = require("../src/shared/Config/Flasks"),
+	WorldEvents = require("../src/shared/Config/WorldEvents"),
+	Nicknames = require("../src/shared/Config/Nicknames"),
+	Potential = require("../src/shared/Config/Potential"),
+	Missions = require("../src/shared/Config/Missions"),
+	DexRewards = require("../src/shared/Config/DexRewards"),
+	Trainers = require("../src/shared/Config/Trainers"),
+	Monetization = require("../src/shared/Config/Monetization"),
+	Badges = require("../src/shared/Config/Badges"),
+	Leaderboards = require("../src/shared/Config/Leaderboards"),
+	Audio = require("../src/shared/Config/Audio"),
+	PlayerLevel = require("../src/shared/Config/PlayerLevel"),
+	EventSlimes = require("../src/shared/Config/EventSlimes"),
+	Seasonal = require("../src/shared/Config/Seasonal"),
+	ApexSlimes = require("../src/shared/Config/ApexSlimes"),
+	EggTiers = require("../src/shared/Config/EggTiers"),
+	RarityStyle = require("../src/shared/Config/RarityStyle"),
+	Selling = require("../src/shared/Config/Selling"),
+	Reroll = require("../src/shared/Config/Reroll"),
+	Policy = require("../src/shared/Config/Policy"),
+	Engagement = require("../src/shared/Config/Engagement"),
+	LabUpgrades = require("../src/shared/Config/LabUpgrades"),
+	Shop = require("../src/shared/Config/Shop"),
+	Storage = require("../src/shared/Config/Storage"),
+	Economy = require("../src/shared/Config/Economy"),
 })
+-- Rodada 9 (auditoria S6): os códigos moram no servidor; o servidor (e os testes)
+-- copiam a lista para a config.
+config.Monetization.codes = require("../src/server/CodesList")
+return config

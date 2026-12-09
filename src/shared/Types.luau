@@ -7,7 +7,6 @@ export type SlimeInstance = {
 	uid: string,
 	slimeId: string,
 	mutations: { string },
-	level: number,
 	obtainedAt: number,
 	auraId: string,
 	inFlask: boolean,

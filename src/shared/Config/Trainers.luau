@@ -1,0 +1,183 @@
+--!strict
+
+-- Rodada 6: Treinadores de Elemento. Um NPC por bioma, com time de slimes, luta
+-- por turnos (a mesma do BattleService) e insígnia ao vencer pela 1ª vez.
+-- Nomes, visuais e insígnias são originais.
+--
+-- `badgeId` é o id da Badge do Roblox (Creator Hub → Insígnias). 0 = placeholder:
+-- o jogo só grava a insígnia no perfil (item "Insígnias" no painel Perfil).
+-- `requires`: insígnia de outro treinador necessária antes (ordem da jornada).
+-- Rodada 7: dificuldades calibradas para o time que o jogador PODE usar no nível de
+-- entrada da zona (tools/simulate_battles, seção "Rodada 7").
+-- `team`: { slimeId, dificuldade (0 = neutro; não é nível de slime), estrelas, IV fixo dos 6 atributos }.
+-- `rematchCooldown`: segundos entre lutas de revanche (vitória já obtida).
+
+export type TrainerDef = {
+	id: string,
+	displayName: string,
+	title: string,
+	biomeId: string,
+	order: number,
+	requires: string?,
+	badgeName: string,
+	badgeId: number,
+	color: { number },
+	accentColor: { number },
+	hat: string,
+	greeting: string,
+	defeatLine: string,
+	team: { any },
+	firstReward: any,
+	rematchReward: any,
+	rematchCooldown: number,
+}
+
+local Trainers: { TrainerDef } = {
+	{
+		id = "treinador_clareira",
+		displayName = "Baltazar Musgo",
+		title = "Guarda da Clareira",
+		biomeId = "clareira",
+		order = 1,
+		badgeName = "Insígnia Broto",
+		badgeId = 0,
+		color = { 90, 170, 90 },
+		accentColor = { 220, 200, 120 },
+		hat = "chapeu_largo",
+		greeting = "Toda jornada começa com um broto. Mostre o seu time!",
+		defeatLine = "Você cresceu rápido! Leve a Insígnia Broto.",
+		team = {
+			{ "slime_normal_01", 0, 0, 40 },
+			{ "slime_planta_01", 0, 0, 40 },
+			{ "slime_normal_02", 0, 0, 45 },
+		},
+		firstReward = { coins = 800, charges = { carga_boa = 3 } },
+		rematchReward = { coins = 150 },
+		rematchCooldown = 300,
+	},
+	{
+		id = "treinador_vulcao",
+		displayName = "Cinza Moraes",
+		title = "Ferreira do Vulcão",
+		biomeId = "vulcao",
+		order = 2,
+		requires = "treinador_clareira",
+		badgeName = "Insígnia Brasa",
+		badgeId = 0,
+		color = { 200, 80, 40 },
+		accentColor = { 60, 50, 50 },
+		hat = "capacete",
+		greeting = "Aqui o calor separa curiosos de cientistas.",
+		defeatLine = "Forjado no fogo! A Insígnia Brasa é sua.",
+		team = {
+			{ "slime_fogo_01", 2, 1, 50 },
+			{ "slime_fogo_02", 2, 1, 50 },
+			{ "slime_terra_02", 2, 1, 50 },
+		},
+		firstReward = { coins = 1500, charges = { carga_boa = 4 } },
+		rematchReward = { coins = 250 },
+		rematchCooldown = 300,
+	},
+	{
+		id = "treinador_pantano",
+		displayName = "Capitã Lodovica",
+		title = "Barqueira do Pântano",
+		biomeId = "pantano",
+		order = 3,
+		requires = "treinador_vulcao",
+		badgeName = "Insígnia Maré",
+		badgeId = 0,
+		color = { 60, 140, 190 },
+		accentColor = { 120, 90, 160 },
+		hat = "chapeu_capita",
+		greeting = "O pântano engole quem não sabe nadar. Vamos ver o seu time.",
+		defeatLine = "Você navegou bem! Leve a Insígnia Maré.",
+		team = {
+			{ "slime_agua_02", 0, 2, 55 },
+			{ "slime_veneno_02", 0, 2, 55 },
+			{ "mut_aguape", 0, 1, 55 },
+		},
+		firstReward = { coins = 2500, charges = { carga_super = 1 } },
+		rematchReward = { coins = 400 },
+		rematchCooldown = 300,
+	},
+	{
+		id = "treinador_caverna",
+		displayName = "Quartzo Andrade",
+		title = "Mineiro de Cristal",
+		biomeId = "caverna",
+		order = 4,
+		requires = "treinador_pantano",
+		badgeName = "Insígnia Geodo",
+		badgeId = 0,
+		color = { 150, 130, 110 },
+		accentColor = { 120, 220, 255 },
+		hat = "capacete_mineiro",
+		greeting = "Paciência de rocha. Será que seu time aguenta?",
+		defeatLine = "Duro como diamante! A Insígnia Geodo é sua.",
+		team = {
+			{ "slime_pedra_02", 5, 2, 60 },
+			{ "slime_terra_04", 5, 1, 60 },
+			{ "mut_granizo", 5, 2, 60 },
+		},
+		firstReward = {
+			coins = 4000,
+			charges = { carga_super = 1 },
+			eggTokens = { ovo_caverna = 1 },
+		},
+		rematchReward = { coins = 600 },
+		rematchCooldown = 300,
+	},
+	{
+		id = "treinador_geleira",
+		displayName = "Dona Nevasca",
+		title = "Guardiã da Geleira",
+		biomeId = "geleira",
+		order = 5,
+		requires = "treinador_caverna",
+		badgeName = "Insígnia Floco",
+		badgeId = 0,
+		color = { 170, 225, 255 },
+		accentColor = { 255, 255, 255 },
+		hat = "touca",
+		greeting = "Frio por fora, estratégia por dentro.",
+		defeatLine = "Você derreteu minha defesa! Leve a Insígnia Floco.",
+		team = {
+			{ "slime_gelo_04", 9, 2, 65 },
+			{ "mut_geladinho", 9, 3, 65 },
+			{ "slime_metal_02", 9, 3, 65 },
+		},
+		firstReward = { coins = 6000, charges = { carga_super = 2 } },
+		rematchReward = { coins = 800 },
+		rematchCooldown = 300,
+	},
+	{
+		id = "treinador_planalto",
+		displayName = "Professor Raio Sá",
+		title = "Mestre do Planalto",
+		biomeId = "planalto",
+		order = 6,
+		requires = "treinador_geleira",
+		badgeName = "Insígnia Trovão",
+		badgeId = 0,
+		color = { 255, 220, 60 },
+		accentColor = { 90, 90, 200 },
+		hat = "oculos_raio",
+		greeting = "O último teste. Só os laboratórios mais afiados passam.",
+		defeatLine = "Que time eletrizante! A Insígnia Trovão completa sua jornada.",
+		team = {
+			{ "slime_eletrico_04", 7, 2, 70 },
+			{ "mut_trovoante", 7, 2, 70 },
+			{ "slime_voador_04", 7, 2, 70 },
+		},
+		firstReward = {
+			coins = 10000,
+			charges = { carga_mestra = 1 },
+			title = "Campeão dos Elementos",
+		},
+		rematchReward = { coins = 1200 },
+		rematchCooldown = 300,
+	},
+}
+
+return Trainers

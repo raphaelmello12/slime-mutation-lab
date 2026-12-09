@@ -285,7 +285,10 @@ function Odds.simulate(hatches: number, seed: number): { ok: boolean, lines: { s
 	end
 
 	table.insert(lines, "")
-	table.insert(lines, "Multiplicadores de tipo (tabela original, não copiada de franquia)")
+	table.insert(
+		lines,
+		"Multiplicadores de tipo (matriz no modelo clássico de 18 tipos, só a mecânica)"
+	)
 	expectMultiplier("Fogo", "Planta", 2)
 	expectMultiplier("Fogo", "Agua", 0.5)
 	expectMultiplier("Normal", "Fogo", 1)
@@ -319,11 +322,12 @@ function Odds.simulate(hatches: number, seed: number): { ok: boolean, lines: { s
 
 	local captureChance = Capture.chance(
 		config.raritiesById.Comum.captureBase,
-		config.chargesById.carga_basica.multiplier,
+		Capture.chargeFactor(config.chargesById.carga_basica, config.Combat.capture),
 		0,
+		true,
 		1,
 		1,
-		config.Combat,
+		config.Combat.capture,
 		config.Gun
 	)
 	local captureHits = 0
@@ -334,7 +338,7 @@ function Odds.simulate(hatches: number, seed: number): { ok: boolean, lines: { s
 		end
 	end
 	table.insert(lines, "")
-	table.insert(lines, "Captura Comum, carga básica, HP no fim do golpe, pistola nv 1, sorte 1")
+	table.insert(lines, "Captura Comum atordoado, carga básica, pistola nv 1, sorte 1")
 	addRow(lines, failures, "Aspirado", captureChance, captureHits, hatches)
 
 	table.insert(lines, "")
